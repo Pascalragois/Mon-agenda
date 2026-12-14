@@ -10,6 +10,7 @@ import { domainesAcceptes } from '@/lib/consentement';
 import { dateLimiteResiliation, formatMontant } from '@/lib/contrats';
 import { formatDate } from '@/lib/dates';
 import { categorie as infoCategorie, domaine, domainesAvecOffres } from '@/lib/nomenclature';
+import { estControle } from '@/lib/controles';
 import { useStore } from '@/lib/store';
 
 /** Offres partenaires, rangées par domaine de la nomenclature, pour les seuls domaines acceptés. */
@@ -47,6 +48,7 @@ export default function Offres() {
       {erreur && <Text style={{ color: couleurs.danger }}>Offres indisponibles : serveur injoignable.</Text>}
       {domaines.map((d) => {
         const mesContrats = tout.contrats.filter((c) => domaine(c.categorie).code === d.code);
+        const mesControles = tout.alertes.filter((a) => !a.terminee && estControle(a.categorie) && domaine(a.categorie).code === d.code);
         const liste = offres[d.code] ?? [];
         return (
           <View key={d.code} style={{ gap: 8 }}>
@@ -63,6 +65,12 @@ export default function Offres() {
                 </Text>
               );
             })}
+            {mesControles.map((a) => (
+              <Text key={a.id} style={[styles.carteSousTitre, { paddingHorizontal: 4 }]} onPress={() => router.push(`/alerte/${a.id}`)}>
+                Votre contrôle : {a.titre} · avant le {formatDate(a.date)}
+                {a.organisme ? ` (actuellement ${a.organisme})` : ''}
+              </Text>
+            ))}
             {liste.length === 0 && <Text style={[styles.carteSousTitre, { paddingHorizontal: 4 }]}>Pas d&apos;offre pour le moment.</Text>}
             {liste.map((o) => (
               <Carte key={o.id} accent={d.couleur} onPress={o.lien ? () => Linking.openURL(o.lien!) : undefined}>

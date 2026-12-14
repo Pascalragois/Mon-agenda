@@ -6,14 +6,14 @@ import { confirmer } from '@/components/confirmer';
 import { ChoixDomainesOffres } from '@/components/ChoixDomainesOffres';
 import { couleurs } from '@/components/theme';
 import { Bouton, Carte, Champ, Choix, Formulaire, styles, Titre } from '@/components/ui';
-import { domainesAcceptes, profilComplet } from '@/lib/consentement';
+import { consentementAJour, domainesAcceptes, profilComplet } from '@/lib/consentement';
 import { formatDate } from '@/lib/dates';
 import { changerDomainesOffres } from '@/lib/offres';
 import { useStore } from '@/lib/store';
 import type { TypeCompte } from '@/lib/types';
 
 export default function Profil() {
-  const { profil, tout, espaces, equipe, enregistrerProfil, enregistrerContrat } = useStore();
+  const { profil, tout, espaces, equipe, enregistrerProfil, enregistrerContrat, enregistrerAlerte } = useStore();
   const contrats = tout.contrats;
   const [typeCompte, setTypeCompte] = useState<TypeCompte>(profil.typeCompte ?? 'particulier');
   const [prenom, setPrenom] = useState(profil.prenom);
@@ -53,9 +53,9 @@ export default function Profil() {
   const changerDomaines = async (domaines: string[]) => {
     setMessage(null);
     const retrait = domaines.length < domainesAcceptes(profil).length;
-    if (retrait && !(await confirmer('Ne plus recevoir ces offres ?', 'Les données de vos contrats concernés seront supprimées chez nos partenaires.'))) return;
+    if (retrait && !(await confirmer('Ne plus recevoir ces offres ?', 'Les données de vos contrats et contrôles concernés seront supprimées chez nos partenaires.'))) return;
     try {
-      await changerDomainesOffres({ profil, contrats, enregistrerProfil, enregistrerContrat }, domaines);
+      await changerDomainesOffres({ profil, contrats, alertes: tout.alertes, enregistrerProfil, enregistrerContrat, enregistrerAlerte }, domaines);
       setMessage(domaines.length ? 'Préférences d’offres enregistrées.' : 'Accord retiré, vos données ont été supprimées.');
     } catch {
       setMessage('Serveur injoignable : réessayez plus tard.');
@@ -64,6 +64,8 @@ export default function Profil() {
 
   const acceptes = domainesAcceptes(profil);
   const actifs = contrats.filter((c) => c.recevoirOffres).length;
+  const controlesActifs = tout.alertes.filter((a) => a.recevoirOffres && !a.terminee).length;
+  const accordAncien = !!profil.consentementOffres && !consentementAJour(profil);
 
   return (
     <Formulaire>
@@ -127,8 +129,13 @@ export default function Profil() {
       <Carte>
         <Text style={styles.carteSousTitre}>
           Choisissez les domaines pour lesquels vous acceptez de recevoir des offres de nos partenaires.
-          {acceptes.length ? ` Accord donné le ${formatDate(profil.consentementOffres!.date)} · ${actifs} contrat(s) concerné(s).` : ''}
+          {acceptes.length ? ` Accord donné le ${formatDate(profil.consentementOffres!.date)} · ${actifs} contrat(s) et ${controlesActifs} contrôle(s) concerné(s).` : ''}
         </Text>
+        {accordAncien && (
+          <Text style={[styles.carteSousTitre, { color: couleurs.attention, marginTop: 6 }]}>
+            Le texte de l&apos;accord a changé (offres pour les contrôles obligatoires) : cochez à nouveau vos domaines pour continuer à recevoir des offres.
+          </Text>
+        )}
         {profilComplet(profil) ? (
           <ChoixDomainesOffres espaces={espaces} valeur={acceptes} onChange={changerDomaines} />
         ) : (

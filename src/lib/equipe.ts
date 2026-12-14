@@ -70,7 +70,8 @@ export function versEnvoi(type: TypeFiche, f: Fiche): Envoi {
     ...reste,
     documents: (f.documents ?? []).filter((d) => d.type === 'texte'),
   };
-  if (type === 'contrat') delete donnees.recevoirOffres;
+  // Accord personnel pour les offres : jamais partagé avec les collègues
+  if (type !== 'rdv') delete (donnees as { recevoirOffres?: boolean }).recevoirOffres;
   return { type, id: f.id, donnees, majLe: f.majLe ?? new Date(0).toISOString(), supprime: false };
 }
 

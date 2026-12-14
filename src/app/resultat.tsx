@@ -14,7 +14,7 @@ import { offresAcceptees } from '@/lib/consentement';
 import { dateLimiteResiliation, formatMontant } from '@/lib/contrats';
 import { formatDate, formatDateHeure, libelleEcheance } from '@/lib/dates';
 import { categorie as infoCategorie, domaine } from '@/lib/nomenclature';
-import { synchroniserLead } from '@/lib/offres';
+import { synchroniserLead, synchroniserLeadControle } from '@/lib/offres';
 import { useStore } from '@/lib/store';
 
 type Icone = keyof typeof Ionicons.glyphMap;
@@ -112,6 +112,12 @@ export default function Resultat() {
     ];
     enregistrer = () => enregistrerAlerte(a);
     if (controle) {
+      // Offres d'organismes concurrents si l'utilisateur les accepte pour ce domaine
+      a.recevoirOffres = infoCategorie(a.categorie).comparable && offresAcceptees(profil, a.categorie);
+      enregistrer = async () => {
+        await enregistrerAlerte(a);
+        await synchroniserLeadControle(a, undefined, profil);
+      };
       // Contrôle périodique : prochaine date, équipement, dernier contrôle, répétition
       const enRetard = echeance < new Date();
       const precedent = a.equipement
@@ -142,6 +148,13 @@ export default function Resultat() {
         { icone: 'repeat-outline', texte: `${libellePeriodicite(a.periodiciteMois)} : le suivant sera planifié automatiquement` },
         { icone: 'notifications-outline', texte: `Je vous préviens le ${formatDateHeure(quand.toISOString())}` },
       ];
+      if (a.recevoirOffres) {
+        lignes.push({
+          icone: 'pricetags-outline',
+          texte: `Offres « ${nomDomaine} » activées : des organismes partenaires pourront vous proposer un devis.`,
+          couleur: couleurs.succes,
+        });
+      }
       if (precedent) {
         lignes.push({
           icone: 'swap-horizontal-outline',
@@ -149,8 +162,11 @@ export default function Resultat() {
           couleur: couleurs.succes,
         });
         enregistrer = async () => {
-          await enregistrerAlerte({ ...precedent, terminee: true, dernierControle: a.dernierControle ?? new Date().toISOString() });
+          const fait = { ...precedent, terminee: true, dernierControle: a.dernierControle ?? new Date().toISOString() };
+          await enregistrerAlerte(fait);
+          await synchroniserLeadControle(fait, precedent, profil);
           await enregistrerAlerte(a);
+          await synchroniserLeadControle(a, undefined, profil);
         };
       }
     }

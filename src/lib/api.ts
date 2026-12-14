@@ -2,7 +2,8 @@ import { consentementAJour } from './consentement';
 import { lireTexte } from './lecteur';
 import { dateLimiteResiliation } from './contrats';
 import { dansEspace, domaine, toutesLesCategories, type Espace } from './nomenclature';
-import type { Contrat, Extraction, Profil } from './types';
+import { controleVehicule } from './controles';
+import type { Alerte, Contrat, Extraction, Profil } from './types';
 
 /**
  * En développement, les routes /api sont servies par le serveur Expo (`npx expo start`).
@@ -81,23 +82,29 @@ export async function chargerOffresDomaine(domaine: string) {
   return offres;
 }
 
+/** Coordonnées transmises : professionnelles pour une fiche Pro si renseignées. */
+function contactPour(espace: Espace | undefined, profil: Profil) {
+  const pro = espace === 'pro';
+  return {
+    prenom: profil.prenom,
+    nom: profil.nom,
+    email: (pro && profil.emailPro) || profil.email,
+    telephone: (pro && profil.telephonePro) || profil.telephone,
+    codePostal: profil.codePostal,
+    entreprise: pro ? profil.entreprise : '',
+  };
+}
+
 export async function envoyerLead(contrat: Contrat, profil: Profil) {
   if (!consentementAJour(profil)) throw new Error('Consentement manquant ou à renouveler.');
   await appel('/api/leads', {
     method: 'POST',
     body: JSON.stringify({
+      type: 'contrat',
       contratId: contrat.id,
       appareilId: profil.appareilId,
       espace: contrat.espace ?? 'perso',
-      contact: {
-        prenom: profil.prenom,
-        nom: profil.nom,
-        // Contrat pro : coordonnées professionnelles si renseignées
-        email: (contrat.espace === 'pro' && profil.emailPro) || profil.email,
-        telephone: (contrat.espace === 'pro' && profil.telephonePro) || profil.telephone,
-        codePostal: profil.codePostal,
-        entreprise: contrat.espace === 'pro' ? profil.entreprise : '',
-      },
+      contact: contactPour(contrat.espace, profil),
       contrat: {
         categorie: contrat.categorie ?? 'DIV-AUT',
         partenaire: contrat.partenaire,
@@ -105,6 +112,30 @@ export async function envoyerLead(contrat: Contrat, profil: Profil) {
         periodicite: contrat.periodicite,
         dateFin: contrat.dateFin,
         dateLimiteResiliation: dateLimiteResiliation(contrat)?.toISOString() ?? null,
+      },
+      consentement: profil.consentementOffres,
+    }),
+  });
+}
+
+/** Contrôle obligatoire : les organismes concurrents peuvent proposer un devis avant la prochaine date. */
+export async function envoyerLeadControle(a: Alerte, profil: Profil) {
+  if (!consentementAJour(profil)) throw new Error('Consentement manquant ou à renouveler.');
+  await appel('/api/leads', {
+    method: 'POST',
+    body: JSON.stringify({
+      type: 'controle',
+      contratId: a.id,
+      appareilId: profil.appareilId,
+      espace: a.espace ?? 'perso',
+      contact: contactPour(a.espace, profil),
+      controle: {
+        categorie: a.categorie,
+        organisme: a.organisme ?? '',
+        // Véhicule : l'immatriculation n'est jamais transmise (le type de véhicule est dans la catégorie)
+        equipement: controleVehicule(a.categorie) ? '' : (a.equipement ?? '').slice(0, 120),
+        prochaineDate: a.date,
+        periodiciteMois: a.periodiciteMois ?? null,
       },
       consentement: profil.consentementOffres,
     }),

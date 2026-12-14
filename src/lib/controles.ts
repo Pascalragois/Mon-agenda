@@ -118,6 +118,9 @@ export const ORGANISMES: { nom: string; motif: RegExp }[] = [
   { nom: 'Norisko', motif: /\bnorisko\b/i },
 ];
 
+/** Contrôle d'un véhicule : l'équipement est une immatriculation (jamais transmise aux partenaires). */
+export const controleVehicule = (categorie?: string | null) => /^CTL-(CTV|CTP|POL|TAC)$/.test(categorie ?? '');
+
 export const estControle = (categorie?: string | null) => !!categorie?.startsWith('CTL-');
 
 export function regleControle(categorie?: string | null): RegleControle | null {

@@ -2,7 +2,7 @@ import { domaine, domainesAvecOffres } from './nomenclature';
 import type { Consentement, Profil } from './types';
 
 /** Doit correspondre à VERSION_CONSENTEMENT côté serveur (src/server/leads.ts). */
-export const VERSION_CONSENTEMENT = '2026-12-v3';
+export const VERSION_CONSENTEMENT = '2026-12-v4';
 
 /** Libellés lisibles des domaines acceptés (« Assurances, Télécom »). */
 export function libellesDomaines(codes: string[]) {
@@ -14,9 +14,10 @@ export function libellesDomaines(codes: string[]) {
 export function texteConsentement(domaines: string[]) {
   return (
     `J'accepte de recevoir des offres commerciales de partenaires de Mon Agenda pour : ${libellesDomaines(domaines) || '(aucun domaine)'}. ` +
-    "Pour mes contrats de ces domaines, Mon Agenda peut leur transmettre mes coordonnées (prénom, nom, e-mail, téléphone, code postal ; " +
-    "nom de l'entreprise et coordonnées professionnelles pour les contrats Pro) et les caractéristiques du contrat " +
-    "(type, fournisseur actuel, montant, date d'échéance), afin qu'ils me proposent une offre de remplacement. " +
+    "Pour mes contrats et contrôles obligatoires de ces domaines, Mon Agenda peut leur transmettre mes coordonnées (prénom, nom, e-mail, téléphone, code postal ; " +
+    "nom de l'entreprise et coordonnées professionnelles pour l'espace Pro) et leurs caractéristiques " +
+    "(contrat : type, fournisseur actuel, montant, date d'échéance ; contrôle : type, organisme actuel, équipement contrôlé hors immatriculation, " +
+    "date du prochain contrôle), afin qu'ils me proposent une offre de remplacement ou un devis. " +
     'Ce partage peut être rémunéré. Je peux désactiver un domaine ou un contrat, ou retirer mon accord à tout moment ' +
     'depuis mon profil : mes données sont alors supprimées et ne sont plus transmises.'
   );
@@ -32,7 +33,7 @@ export function domainesAcceptes(p: Profil): string[] {
   return consentementAJour(p) ? p.consentementOffres!.domaines : [];
 }
 
-/** L'utilisateur accepte-t-il les offres pour la catégorie de ce contrat ? */
+/** L'utilisateur accepte-t-il les offres pour la catégorie de ce contrat ou de ce contrôle ? */
 export function offresAcceptees(p: Profil, categorie: string | undefined) {
   return domainesAcceptes(p).includes(domaine(categorie).code);
 }

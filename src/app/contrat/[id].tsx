@@ -32,7 +32,7 @@ function dansUnAn(d: Date) {
 
 export default function FormulaireContrat() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { tout, espaceActif, equipe, profil, brouillon, setBrouillon, enregistrerContrat, supprimerContrat, enregistrerProfil } = useStore();
+  const { tout, espaceActif, equipe, profil, brouillon, setBrouillon, enregistrerContrat, supprimerContrat, enregistrerProfil, enregistrerAlerte } = useStore();
   const existant = tout.contrats.find((c) => c.id === id);
   const espace = existant?.espace ?? espaceActif;
   const [partage, setPartage] = useState(existant?.partage ?? (espace === 'pro' && !!equipe));
@@ -224,7 +224,7 @@ export default function FormulaireContrat() {
                   onPress={async () => {
                     try {
                       await changerDomainesOffres(
-                        { profil, contrats: tout.contrats, enregistrerProfil, enregistrerContrat },
+                        { profil, contrats: tout.contrats, alertes: tout.alertes, enregistrerProfil, enregistrerContrat, enregistrerAlerte },
                         [...domainesAcceptes(profil), infoDomaine(categorie).code],
                       );
                       setRecevoirOffres(true);

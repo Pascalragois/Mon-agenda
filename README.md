@@ -39,6 +39,11 @@ ajouté à l'agenda du téléphone.
   calculée avec la périodicité réglementaire). Rappel 1 mois avant pour prendre rendez-vous. « Contrôle effectué »
   planifie automatiquement le suivant ; scanner le nouveau PV d'un même véhicule ou équipement remplace l'ancienne
   fiche. Les contrôles apparaissent dans « Échéances par service » (en retard, dans les 90 jours) et dans l'export CSV.
+- **Offres pour les contrôles** : avec l'accord « Contrôles & vérifications », chaque contrôle à venir devient un lead
+  (type `controle` : catégorie, organisme actuel, équipement, date du prochain contrôle, périodicité) pour les centres de
+  contrôle technique et organismes concurrents. L'immatriculation n'est jamais transmise. Le lead est retiré quand le
+  contrôle est fait (celui du suivant le remplace), désactivé, supprimé, ou quand l'accord est retiré.
+  Export : `GET /api/admin/leads?type=controle&avant=2027-06-30&format=csv`.
 - **Registre des contrats de l'entreprise, par service** : l'équipe définit ses services (Direction, Achats, RH,
   Informatique… modifiables) ; chaque fiche Pro est rattachée à un service et suivie par une personne. Chacun choisit
   les services qu'il suit : il reçoit les rappels de ces services et ceux des fiches qu'il suit, pas les autres.
@@ -118,7 +123,7 @@ la limitation des tentatives de code, et un stockage des photos/PDF partagés.
 - Consentement libre, spécifique et séparé (déjà en place : texte versionné, horodaté, retirable).
   Le texte doit nommer les catégories de partenaires ; changer `VERSION_CONSENTEMENT` à chaque modification.
 - Les leads Pro (contrats de l'espace Pro) portent la raison sociale et les coordonnées pro du Profil ;
-  le consentement est en version `2026-12-v3` (par domaine) : les utilisateurs déjà inscrits le redonnent.
+  le consentement est en version `2026-12-v4` (par domaine, contrôles obligatoires inclus) : les utilisateurs déjà inscrits le redonnent.
 - Prospection par e-mail/SMS : consentement préalable obligatoire (art. L34-5 CPCE) ; téléphone : Bloctel.
 - Politique de confidentialité, registre des traitements, contrats avec les acheteurs de leads
   (finalité, durée de conservation, interdiction de revente).

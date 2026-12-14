@@ -12,8 +12,10 @@ import { confirmer } from '@/components/confirmer';
 import { Documents } from '@/components/Documents';
 import { PartageEquipe } from '@/components/PartageEquipe';
 import { couleurs } from '@/components/theme';
-import { Bouton, Carte, Champ, Choix, Formulaire, Interrupteur, styles } from '@/components/ui';
-import { partagerParticipation } from '@/lib/api';
+import { Bouton, Carte, Champ, Choix, Formulaire, Interrupteur, styles, Titre } from '@/components/ui';
+import { chargerOffres, partagerParticipation, retirerLeads, type Offre } from '@/lib/api';
+import { domainesAcceptes, offresAcceptees, profilComplet, texteConsentement } from '@/lib/consentement';
+import { changerDomainesOffres, synchroniserLeadControle } from '@/lib/offres';
 import { alerteDepuisBrouillon } from '@/lib/brouillon';
 import { estControle, libellePeriodicite, PERIODICITES_CONTROLE, regleControle } from '@/lib/controles';
 import { ajouterAuCalendrier, lienEtNotes } from '@/lib/calendrier';
@@ -26,7 +28,7 @@ import type { Alerte, DocumentJoint, Priorite } from '@/lib/types';
 
 export default function FormulaireAlerte() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { tout, espaceActif, equipe, profil, brouillon, setBrouillon, setAnnonce, enregistrerAlerte, supprimerAlerte, effectuerControle } = useStore();
+  const { tout, espaceActif, equipe, profil, brouillon, setBrouillon, setAnnonce, enregistrerAlerte, supprimerAlerte, effectuerControle, enregistrerProfil, enregistrerContrat } = useStore();
   const existant = tout.alertes.find((a) => a.id === id);
   const espace = existant?.espace ?? espaceActif;
   const [partage, setPartage] = useState(existant?.partage ?? (espace === 'pro' && !!equipe));
@@ -53,6 +55,8 @@ export default function FormulaireAlerte() {
   const [equipement, setEquipement] = useState(depart.equipement ?? '');
   const [organisme, setOrganisme] = useState(depart.organisme ?? '');
   const [dateFait, setDateFait] = useState<Date | null>(null);
+  const [recevoirOffres, setRecevoirOffres] = useState(depart.recevoirOffres ?? false);
+  const [offres, setOffres] = useState<Offre[]>([]);
 
   // Le brouillon a été consommé par ce formulaire
   useEffect(() => () => setBrouillon(null), [setBrouillon]);
@@ -60,6 +64,21 @@ export default function FormulaireAlerte() {
   const estEvenement = domaine(categorie).nature === 'evenement';
   const controle = estControle(categorie);
   const regle = regleControle(categorie);
+  // Offres d'organismes concurrents pour un contrôle (accord par domaine, comme les contrats)
+  const offrePossible = controle && infoCategorie(categorie).comparable;
+  const domaineAccepte = offresAcceptees(profil, categorie);
+  const libelleDomaine = domaine(categorie).libelle;
+  const afficherOffres = offrePossible && domaineAccepte && recevoirOffres;
+  useEffect(() => {
+    if (!afficherOffres) return;
+    let annule = false;
+    chargerOffres(categorie)
+      .then((o) => !annule && setOffres(o))
+      .catch(() => undefined);
+    return () => {
+      annule = true;
+    };
+  }, [categorie, afficherOffres]);
 
   const changerCategorie = (code: string) => {
     setCategorie(code);
@@ -87,6 +106,7 @@ export default function FormulaireAlerte() {
     equipement: controle ? equipement.trim() : undefined,
     organisme: controle ? organisme.trim() : undefined,
     dernierControle: existant?.dernierControle ?? depart.dernierControle ?? null,
+    recevoirOffres: !!(offrePossible && domaineAccepte && recevoirOffres),
     espace,
     partage,
     service: partage ? service || undefined : undefined,
@@ -136,6 +156,7 @@ export default function FormulaireAlerte() {
   const enregistrer = async () => {
     const alerte = construire();
     await enregistrerAlerte(alerte);
+    await synchroniserLeadControle(alerte, existant, profil);
     if (estEvenement && (partager || existant?.partagerParticipation)) {
       await synchroniserParticipation(alerte, partager);
     }
@@ -145,7 +166,9 @@ export default function FormulaireAlerte() {
   // Contrôle effectué : la fiche est close et le suivant est planifié (date du contrôle + périodicité)
   const validerControle = async () => {
     if (!existant || !dateFait) return;
-    await enregistrerAlerte(construire());
+    const alerte = construire();
+    await enregistrerAlerte(alerte);
+    await synchroniserLeadControle(alerte, existant, profil);
     const suivant = await effectuerControle(existant.id, dateFait);
     setAnnonce(
       suivant
@@ -159,6 +182,7 @@ export default function FormulaireAlerte() {
     if (!existant) return;
     if (await confirmer('Supprimer cette alerte ?', existant.titre)) {
       if (existant.partagerParticipation) await synchroniserParticipation(existant, false);
+      if (existant.recevoirOffres) await retirerLeads(profil.appareilId, existant.id).catch(() => undefined);
       existant.documents?.forEach(supprimerFichier);
       await supprimerAlerte(existant.id);
       router.back();
@@ -277,6 +301,60 @@ export default function FormulaireAlerte() {
                   • {a.pseudo}
                 </Text>
               ))}
+            </Carte>
+          )}
+        </>
+      )}
+
+      {offrePossible && (
+        <>
+          <Titre>Devis d&apos;autres organismes</Titre>
+          {domaineAccepte ? (
+            <>
+              <Interrupteur label="Recevoir des devis pour ce contrôle" valeur={recevoirOffres} onChange={setRecevoirOffres} />
+              {recevoirOffres && (
+                <Text style={[styles.carteSousTitre, { paddingHorizontal: 4 }]}>
+                  Des organismes partenaires pourront vous proposer un devis avant le {formatDate(date.toISOString())}. L&apos;immatriculation
+                  n&apos;est jamais transmise. Désactivez l&apos;option à tout moment pour ne plus être contacté.
+                </Text>
+              )}
+              {afficherOffres &&
+                offres.map((o) => (
+                  <Carte key={o.id} accent="#B91C1C">
+                    <Text style={styles.carteTitre}>{o.titre}</Text>
+                    <Text style={styles.carteSousTitre}>
+                      {o.partenaire}
+                      {o.demo ? ' · démo' : ''}
+                    </Text>
+                    <Text style={styles.carteSousTitre}>{o.argument}</Text>
+                  </Carte>
+                ))}
+            </>
+          ) : (
+            <Carte>
+              <Text style={styles.carteTitre}>Recevoir des offres « {libelleDomaine} » ?</Text>
+              <Text style={[styles.carteSousTitre, { color: couleurs.texte, marginTop: 4 }]}>
+                {texteConsentement([...domainesAcceptes(profil), domaine(categorie).code])}
+              </Text>
+              {profilComplet(profil) ? (
+                <Bouton
+                  label={`J'accepte pour ${libelleDomaine}`}
+                  onPress={async () => {
+                    try {
+                      await changerDomainesOffres(
+                        { profil, contrats: tout.contrats, alertes: tout.alertes, enregistrerProfil, enregistrerContrat, enregistrerAlerte },
+                        [...domainesAcceptes(profil), domaine(categorie).code],
+                      );
+                      setRecevoirOffres(true);
+                      setMessage(null);
+                    } catch {
+                      setMessage('Serveur injoignable : réessayez plus tard.');
+                    }
+                  }}
+                />
+              ) : (
+                <Bouton label="Compléter mon profil (prénom, e-mail, code postal)" variante="secondaire" onPress={() => router.push('/profil')} />
+              )}
             </Carte>
           )}
         </>

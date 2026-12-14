@@ -59,6 +59,7 @@ export type Alerte = Partageable & {
   equipement?: string; // véhicule (immatriculation), appareil, site…
   organisme?: string; // Apave, Bureau Veritas, centre de contrôle technique…
   dernierControle?: string | null; // ISO, date du dernier contrôle effectué
+  recevoirOffres?: boolean; // contrôle : accord pour recevoir des devis d'organismes concurrents
   notificationId?: string | null;
 };
 

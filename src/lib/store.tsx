@@ -14,6 +14,7 @@ import {
   type Fiche,
 } from './equipe';
 import { controleEffectue } from './controles';
+import { synchroniserLeadControle } from './offres';
 import { nouvelId } from './dates';
 import { annuler, planifierAlerte, planifierContrat, planifierRendezVous } from './notifications';
 import { definirPersonnalisees, espacesDuCompte, type Categorie, type Domaine, type Espace } from './nomenclature';
@@ -150,7 +151,7 @@ async function fusionner<T extends Fiche>(type: TypeFiche, liste: T[], el: Eleme
     aEnvoyer: false,
     documents: [...recus, ...fichiersLocaux],
     // L'accord d'offres reste propre à chacun
-    ...(type === 'contrat' ? { recevoirOffres: (local as Contrat | undefined)?.recevoirOffres ?? false } : {}),
+    ...(type !== 'rdv' ? { recevoirOffres: (local as Contrat | Alerte | undefined)?.recevoirOffres ?? false } : {}),
   } as T;
   await annuler(local?.notificationId);
   const notificationId = await planifier(type, recu, equipe);
@@ -340,6 +341,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const { fait: termine, suivant } = controleEffectue(a, fait, nouvelId());
       await enregistrerAlerte(termine);
       if (suivant) await enregistrerAlerte(suivant);
+      // Offres : le lead du contrôle fait est retiré, celui du suivant est envoyé
+      if (a.recevoirOffres) {
+        await synchroniserLeadControle(termine, a, ref.current.profil);
+        if (suivant) await synchroniserLeadControle(suivant, undefined, ref.current.profil);
+      }
       return suivant;
     },
     [enregistrerAlerte],
@@ -351,7 +357,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (!a) return;
       // Contrôle périodique coché : le suivant est planifié automatiquement
       if (!a.terminee && a.periodiciteMois) await effectuerControle(id, new Date());
-      else await enregistrerAlerte({ ...a, terminee: !a.terminee });
+      else {
+        const maj = { ...a, terminee: !a.terminee };
+        await enregistrerAlerte(maj);
+        if (a.recevoirOffres) await synchroniserLeadControle(maj, a, ref.current.profil);
+      }
     },
     [enregistrerAlerte, effectuerControle],
   );
