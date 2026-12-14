@@ -1,11 +1,16 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Stack } from 'expo-router/stack';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { ChampDate } from '@/components/ChampDate';
+import { ChoixCategorie } from '@/components/ChoixCategorie';
+import { Documents } from '@/components/Documents';
 import { confirmer } from '@/components/confirmer';
 import { Bouton, Champ, Choix, Formulaire } from '@/components/ui';
-import { nouvelId } from '@/lib/dates';
+import { notesDepuisExtraction } from '@/lib/brouillon';
+import { depuisDateExtraite, nouvelId } from '@/lib/dates';
+import { supprimerFichier } from '@/lib/documents';
+import type { DocumentJoint } from '@/lib/types';
 import { useStore } from '@/lib/store';
 
 function dateParDefaut() {
@@ -16,15 +21,20 @@ function dateParDefaut() {
 
 export default function FormulaireRendezVous() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { rendezVous, enregistrerRendezVous, supprimerRendezVous } = useStore();
+  const { rendezVous, brouillon: b, setBrouillon, enregistrerRendezVous, supprimerRendezVous } = useStore();
   const existant = rendezVous.find((r) => r.id === id);
+  const brouillon = !existant && id === 'nouveau' ? b : null;
+  const e = brouillon?.extraction;
 
-  const [titre, setTitre] = useState(existant?.titre ?? '');
-  const [date, setDate] = useState(existant ? new Date(existant.date) : dateParDefaut());
+  const [titre, setTitre] = useState(existant?.titre ?? e?.titre ?? '');
+  const [date, setDate] = useState(existant ? new Date(existant.date) : (depuisDateExtraite(e?.date) ?? dateParDefaut()));
+  const [categorie, setCategorie] = useState(existant?.categorie ?? e?.categorie ?? 'DIV-AUT');
+  const [documents, setDocuments] = useState<DocumentJoint[]>(existant?.documents ?? (brouillon ? [brouillon.document] : []));
+  useEffect(() => () => setBrouillon(null), [setBrouillon]);
   const [duree, setDuree] = useState(existant?.dureeMinutes ?? 60);
-  const [lieu, setLieu] = useState(existant?.lieu ?? '');
+  const [lieu, setLieu] = useState(existant?.lieu ?? e?.lieu ?? '');
   const [contact, setContact] = useState(existant?.contact ?? '');
-  const [notes, setNotes] = useState(existant?.notes ?? '');
+  const [notes, setNotes] = useState(existant?.notes ?? (e ? notesDepuisExtraction(e) : ''));
   const [rappel, setRappel] = useState<number | null>(existant ? existant.rappelMinutes : 30);
 
   const enregistrer = async () => {
@@ -37,6 +47,8 @@ export default function FormulaireRendezVous() {
       contact: contact.trim(),
       notes: notes.trim(),
       rappelMinutes: rappel,
+      categorie,
+      documents,
       notificationId: existant?.notificationId,
     });
     router.back();
@@ -45,6 +57,7 @@ export default function FormulaireRendezVous() {
   const supprimer = async () => {
     if (!existant) return;
     if (await confirmer('Supprimer ce rendez-vous ?', existant.titre)) {
+      existant.documents?.forEach(supprimerFichier);
       await supprimerRendezVous(existant.id);
       router.back();
     }
@@ -53,7 +66,8 @@ export default function FormulaireRendezVous() {
   return (
     <Formulaire>
       <Stack.Screen options={{ title: existant ? 'Modifier le rendez-vous' : 'Nouveau rendez-vous' }} />
-      <Champ label="Titre *" value={titre} onChangeText={setTitre} placeholder="Ex. Visite client Dupont" autoFocus={!existant} />
+      <Champ label="Titre *" value={titre} onChangeText={setTitre} placeholder="Ex. Visite client Dupont" autoFocus={!existant && !brouillon} />
+      <ChoixCategorie valeur={categorie} onChange={setCategorie} />
       <ChampDate label="Date et heure" valeur={date} onChange={setDate} />
       <Choix<number>
         label="Durée"
@@ -82,6 +96,7 @@ export default function FormulaireRendezVous() {
         ]}
       />
       <Champ label="Notes" value={notes} onChangeText={setNotes} multiline placeholder="Ordre du jour, documents à apporter…" />
+      <Documents documents={documents} onRetirer={(d) => setDocuments((l) => l.filter((x) => x.id !== d.id))} />
       <Bouton label="Enregistrer" onPress={enregistrer} desactive={!titre.trim()} />
       {existant && <Bouton label="Supprimer" variante="danger" onPress={supprimer} />}
     </Formulaire>

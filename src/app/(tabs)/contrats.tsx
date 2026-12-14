@@ -3,7 +3,9 @@ import { useState } from 'react';
 import { FlatList, Text, TextInput, View } from 'react-native';
 
 import { couleurs } from '@/components/theme';
-import { Badge, BoutonAjout, Carte, styles, Vide } from '@/components/ui';
+import { PastilleCategorie } from '@/components/ChoixCategorie';
+import { Badge, BoutonAjout, BoutonScanner, Carte, FiltreDomaines, styles, Vide } from '@/components/ui';
+import { DOMAINES, domaine } from '@/lib/nomenclature';
 import {
   COULEURS_STATUT,
   formatMontant,
@@ -19,9 +21,12 @@ const SUFFIXE = { mensuel: '/mois', trimestriel: '/trim.', annuel: '/an', unique
 export default function ListeContrats() {
   const { contrats } = useStore();
   const [recherche, setRecherche] = useState('');
+  const [filtreDomaine, setFiltreDomaine] = useState<string | null>(null);
+  const domainesPresents = DOMAINES.filter((d) => contrats.some((c) => domaine(c.categorie).code === d.code));
 
   const q = recherche.trim().toLowerCase();
   const liste = contrats
+    .filter((c) => !filtreDomaine || domaine(c.categorie).code === filtreDomaine)
     .filter((c) => !q || [c.nom, c.partenaire, c.reference].some((s) => s.toLowerCase().includes(q)))
     .map((c) => ({ c, statut: statutContrat(c) }))
     .sort((a, b) => ORDRE[a.statut] - ORDRE[b.statut] || (a.c.dateFin ?? '9').localeCompare(b.c.dateFin ?? '9'));
@@ -33,6 +38,7 @@ export default function ListeContrats() {
         keyExtractor={({ c }) => c.id}
         contentContainerStyle={styles.liste}
         ListHeaderComponent={
+          <View style={{ gap: 10 }}>
           <View style={styles.champ}>
             <TextInput
               placeholder="Rechercher un contrat, un partenaire…"
@@ -42,6 +48,8 @@ export default function ListeContrats() {
               style={styles.input}
             />
           </View>
+          <FiltreDomaines domaines={domainesPresents} valeur={filtreDomaine} onChange={setFiltreDomaine} />
+          </View>
         }
         renderItem={({ item: { c, statut } }) => (
           <Carte accent={COULEURS_STATUT[statut]} onPress={() => router.push(`/contrat/${c.id}`)}>
@@ -49,6 +57,7 @@ export default function ListeContrats() {
               <Text style={[styles.carteTitre, { flex: 1 }]}>{c.nom}</Text>
               <Badge texte={LIBELLES_STATUT[statut]} couleur={COULEURS_STATUT[statut]} />
             </View>
+            <PastilleCategorie code={c.categorie} />
             {!!c.partenaire && <Text style={styles.carteSousTitre}>{c.partenaire}</Text>}
             <Text style={styles.carteSousTitre}>
               {c.montant != null ? `${formatMontant(c.montant)}${SUFFIXE[c.periodicite]} · ` : ''}
@@ -63,6 +72,7 @@ export default function ListeContrats() {
           />
         }
       />
+      <BoutonScanner onPress={() => router.push('/capture')} />
       <BoutonAjout label="Nouveau contrat" onPress={() => router.push('/contrat/nouveau')} />
     </View>
   );

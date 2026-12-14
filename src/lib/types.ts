@@ -1,3 +1,12 @@
+export type DocumentJoint = {
+  id: string;
+  nom: string;
+  type: 'image' | 'pdf' | 'texte';
+  uri?: string; // fichier local (image / pdf)
+  texte?: string; // texte collé
+  ajouteLe: string; // ISO
+};
+
 export type RendezVous = {
   id: string;
   titre: string;
@@ -7,6 +16,8 @@ export type RendezVous = {
   contact: string;
   notes: string;
   rappelMinutes: number | null; // null = pas de rappel
+  categorie?: string;
+  documents?: DocumentJoint[];
   notificationId?: string | null;
 };
 
@@ -19,6 +30,13 @@ export type Alerte = {
   priorite: Priorite;
   notes: string;
   terminee: boolean;
+  categorie?: string; // code nomenclature, ex. EVT-MAR
+  documents?: DocumentJoint[];
+  // Spécifique aux invitations
+  lieu?: string;
+  organisateurs?: string[];
+  dateLimiteReponse?: string | null;
+  partagerParticipation?: boolean;
   notificationId?: string | null;
 };
 
@@ -27,7 +45,7 @@ export type Periodicite = 'mensuel' | 'trimestriel' | 'annuel' | 'unique';
 export type Contrat = {
   id: string;
   nom: string;
-  partenaire: string; // fournisseur / client
+  partenaire: string; // fournisseur / opérateur actuel
   reference: string;
   montant: number | null;
   periodicite: Periodicite;
@@ -36,11 +54,63 @@ export type Contrat = {
   preavisJours: number; // délai de résiliation
   reconductionTacite: boolean;
   notes: string;
+  categorie?: string; // ex. TEL-MOB, ASS-AUTO
+  documents?: DocumentJoint[];
+  recevoirOffres?: boolean; // consentement à être recontacté par des concurrents
   notificationId?: string | null;
+};
+
+export type Consentement = {
+  version: string;
+  texte: string;
+  date: string; // ISO
+};
+
+export type Profil = {
+  appareilId: string; // identifiant anonyme généré à l'installation
+  prenom: string;
+  nom: string;
+  email: string;
+  telephone: string;
+  codePostal: string;
+  pseudo: string; // nom affiché aux autres invités
+  consentementOffres: Consentement | null;
 };
 
 export type Donnees = {
   rendezVous: RendezVous[];
   alertes: Alerte[];
   contrats: Contrat[];
+  profil: Profil;
+};
+
+/** Résultat renvoyé par /api/analyser (voir src/server/extraction.ts). */
+export type Extraction = {
+  nature: 'invitation' | 'contrat' | 'rendez_vous' | 'rappel';
+  categorie: string;
+  titre: string;
+  resume: string;
+  date: string | null;
+  lieu: string | null;
+  organisateurs: string[];
+  date_limite_reponse: string | null;
+  contrat: {
+    partenaire: string | null;
+    reference: string | null;
+    montant: number | null;
+    periodicite: Periodicite | null;
+    date_debut: string | null;
+    date_fin: string | null;
+    preavis_jours: number | null;
+    reconduction_tacite: boolean | null;
+    date_limite_resiliation: string | null;
+    explication_resiliation: string;
+  } | null;
+  points_a_verifier: string[];
+};
+
+/** Brouillon pré-rempli par l'analyse d'un document, consommé par les formulaires. */
+export type Brouillon = {
+  extraction: Extraction;
+  document: DocumentJoint;
 };

@@ -1,0 +1,99 @@
+import Anthropic from '@anthropic-ai/sdk';
+import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
+import { z } from 'zod';
+
+import { CODES_CATEGORIES, nomenclatureTexte } from '@/lib/nomenclature';
+import type { Extraction } from '@/lib/types';
+
+const dateOuNull = z
+  .string()
+  .nullable()
+  .describe('Date au format AAAA-MM-JJ, ou AAAA-MM-JJTHH:MM si une heure est connue. null si inconnue.');
+
+const SchemaExtraction = z.object({
+  nature: z.enum(['invitation', 'contrat', 'rendez_vous', 'rappel']),
+  categorie: z.enum(CODES_CATEGORIES).describe('Code de la nomenclature le plus précis possible'),
+  titre: z.string().describe('Titre court, ex. « Mariage de Julie et Marc » ou « Forfait mobile Free 100 Go »'),
+  resume: z.string().describe('2 à 3 phrases utiles pour la personne : quoi, quand, où, ce qu’il faut faire'),
+  date: dateOuNull.describe(
+    "Invitation/rendez-vous : date (et heure) de l'événement. Contrat : date à laquelle il faut agir pour résilier. Rappel : échéance.",
+  ),
+  lieu: z.string().nullable(),
+  organisateurs: z.array(z.string()).describe('Hôtes ou organisateurs (ex. les mariés). Vide sinon.'),
+  date_limite_reponse: dateOuNull.describe('Date limite de réponse (RSVP) pour une invitation'),
+  contrat: z
+    .object({
+      partenaire: z.string().nullable().describe('Opérateur, assureur ou fournisseur'),
+      reference: z.string().nullable().describe('Numéro de contrat / client / ligne'),
+      montant: z.number().nullable().describe('Montant TTC en euros par période'),
+      periodicite: z.enum(['mensuel', 'trimestriel', 'annuel', 'unique']).nullable(),
+      date_debut: dateOuNull,
+      date_fin: dateOuNull.describe("Fin de la période d'engagement ou date d'échéance / de reconduction"),
+      preavis_jours: z.number().int().nullable().describe('Préavis de résiliation en jours'),
+      reconduction_tacite: z.boolean().nullable(),
+      date_limite_resiliation: dateOuNull.describe('Dernier jour pour résilier sans être reconduit / sans frais'),
+      explication_resiliation: z
+        .string()
+        .describe('Comment la date limite a été déterminée, et comment résilier (courrier, espace client, loi Chatel/Hamon…)'),
+    })
+    .nullable()
+    .describe('Renseigné uniquement si nature = contrat'),
+  points_a_verifier: z
+    .array(z.string())
+    .describe("Informations absentes, illisibles ou déduites que l'utilisateur doit vérifier"),
+});
+
+// Le type partagé côté app doit rester compatible avec le schéma.
+const _verif: z.infer<typeof SchemaExtraction> extends Extraction ? true : never = true;
+void _verif;
+
+const SYSTEM = `Tu lis des documents personnels envoyés par un particulier français (photo d'invitation, contrat, facture, courrier, texte copié) et tu en extrais les informations pour son agenda.
+
+Règles :
+- N'invente rien. Si une information n'est pas dans le document, mets null et ajoute-la dans points_a_verifier.
+- Quand une année manque, choisis la prochaine occurrence après la date du jour fournie, et signale-le dans points_a_verifier.
+- Pour un contrat avec reconduction tacite, date_limite_resiliation = date d'échéance moins le préavis. Si le document ne donne pas le préavis, appuie-toi sur le droit français applicable (loi Chatel, loi Hamon pour les assurances après un an, résiliation possible à tout moment pour les forfaits mobiles sans engagement…) en le disant dans explication_resiliation et dans points_a_verifier.
+- Pour un contrat, le champ date (au niveau principal) reprend date_limite_resiliation, ou à défaut date_fin.
+- Classe le document avec la nomenclature suivante (code DOMAINE-CATÉGORIE) :
+${nomenclatureTexte()}`;
+
+export type SourceDocument =
+  | { type: 'image'; mediaType: 'image/jpeg' | 'image/png' | 'image/webp' | 'image/gif'; base64: string }
+  | { type: 'pdf'; base64: string }
+  | { type: 'texte'; texte: string };
+
+export class ExtractionImpossible extends Error {}
+
+let client: Anthropic | null = null;
+
+export async function extraire(source: SourceDocument, aujourdhui: string): Promise<Extraction> {
+  client ??= new Anthropic();
+
+  const contenu: Anthropic.Beta.BetaContentBlockParam[] = [];
+  if (source.type === 'image') {
+    contenu.push({ type: 'image', source: { type: 'base64', media_type: source.mediaType, data: source.base64 } });
+  } else if (source.type === 'pdf') {
+    contenu.push({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: source.base64 } });
+  } else {
+    contenu.push({ type: 'text', text: `<document>\n${source.texte}\n</document>` });
+  }
+  contenu.push({ type: 'text', text: `Date du jour : ${aujourdhui}. Extrais les informations de ce document.` });
+
+  const reponse = await client.beta.messages.parse({
+    model: 'claude-opus-5-5',
+    max_tokens: 16000,
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    output_config: { effort: 'medium', format: betaZodOutputFormat(SchemaExtraction) },
+    system: SYSTEM,
+    messages: [{ role: 'user', content: contenu }],
+  });
+
+  if (reponse.stop_reason === 'refusal') {
+    throw new ExtractionImpossible("Le document n'a pas pu être analysé.");
+  }
+  if (reponse.stop_reason === 'max_tokens' || !reponse.parsed_output) {
+    throw new ExtractionImpossible("L'analyse n'a pas abouti. Réessayez avec une photo plus nette.");
+  }
+  return reponse.parsed_output;
+}

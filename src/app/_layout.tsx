@@ -25,6 +25,7 @@ export default function RootLayout() {
         <Stack.Screen name="rendez-vous/[id]" options={{ title: 'Rendez-vous', presentation: 'modal' }} />
         <Stack.Screen name="alerte/[id]" options={{ title: 'Alerte', presentation: 'modal' }} />
         <Stack.Screen name="contrat/[id]" options={{ title: 'Contrat', presentation: 'modal' }} />
+        <Stack.Screen name="capture" options={{ title: 'Scanner un document', presentation: 'modal' }} />
       </Stack>
     </StoreProvider>
   );

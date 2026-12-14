@@ -4,7 +4,9 @@ import { useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 
 import { couleurs } from '@/components/theme';
-import { Badge, BoutonAjout, Carte, Choix, styles, Vide } from '@/components/ui';
+import { PastilleCategorie } from '@/components/ChoixCategorie';
+import { Badge, BoutonAjout, BoutonScanner, Carte, Choix, FiltreDomaines, styles, Vide } from '@/components/ui';
+import { DOMAINES, domaine } from '@/lib/nomenclature';
 import { formatDateHeure, libelleEcheance } from '@/lib/dates';
 import { useStore } from '@/lib/store';
 import type { Priorite } from '@/lib/types';
@@ -20,10 +22,13 @@ type Filtre = 'actives' | 'terminees';
 export default function ListeAlertes() {
   const { alertes, basculerAlerte } = useStore();
   const [filtre, setFiltre] = useState<Filtre>('actives');
+  const [filtreDomaine, setFiltreDomaine] = useState<string | null>(null);
+  const domainesPresents = DOMAINES.filter((d) => alertes.some((a) => domaine(a.categorie).code === d.code));
   const maintenant = new Date();
 
   const liste = alertes
     .filter((a) => (filtre === 'actives' ? !a.terminee : a.terminee))
+    .filter((a) => !filtreDomaine || domaine(a.categorie).code === filtreDomaine)
     .sort((a, b) => a.date.localeCompare(b.date));
 
   return (
@@ -33,6 +38,7 @@ export default function ListeAlertes() {
         keyExtractor={(a) => a.id}
         contentContainerStyle={styles.liste}
         ListHeaderComponent={
+          <View style={{ gap: 10 }}>
           <Choix<Filtre>
             label="Afficher"
             valeur={filtre}
@@ -42,6 +48,8 @@ export default function ListeAlertes() {
               { valeur: 'terminees', libelle: 'Terminées' },
             ]}
           />
+          <FiltreDomaines domaines={domainesPresents} valeur={filtreDomaine} onChange={setFiltreDomaine} />
+          </View>
         }
         renderItem={({ item }) => {
           const enRetard = !item.terminee && new Date(item.date) < maintenant;
@@ -60,6 +68,7 @@ export default function ListeAlertes() {
                   />
                 </Pressable>
                 <View style={{ flex: 1, gap: 2 }}>
+                  <PastilleCategorie code={item.categorie} />
                   <Text
                     style={[
                       styles.carteTitre,
@@ -84,6 +93,7 @@ export default function ListeAlertes() {
           />
         }
       />
+      <BoutonScanner onPress={() => router.push('/capture')} />
       <BoutonAjout label="Nouvelle alerte" onPress={() => router.push('/alerte/nouveau')} />
     </View>
   );

@@ -19,15 +19,34 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "output": "server"
     },
     "plugins": [
-      "expo-router",
+      [
+        "expo-router",
+        {
+          "origin": "https://VOTRE-DOMAINE.expo.app"
+        }
+      ],
       "@react-native-community/datetimepicker",
       [
         "expo-notifications",
         {
           "color": "#2563EB"
+        }
+      ],
+      "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Mon Agenda utilise l’appareil photo pour lire vos invitations et contrats."
+        }
+      ],
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "Mon Agenda ajoute les dates importantes (résiliation, événements) à votre calendrier."
         }
       ]
     ],

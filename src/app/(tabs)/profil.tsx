@@ -1,0 +1,79 @@
+import { useState } from 'react';
+import { Text } from 'react-native';
+
+import { confirmer } from '@/components/confirmer';
+import { couleurs } from '@/components/theme';
+import { Bouton, Carte, Champ, Formulaire, styles, Titre } from '@/components/ui';
+import { retirerLeads } from '@/lib/api';
+import { TEXTE_CONSENTEMENT } from '@/lib/consentement';
+import { formatDate } from '@/lib/dates';
+import { useStore } from '@/lib/store';
+
+export default function Profil() {
+  const { profil, contrats, enregistrerProfil, enregistrerContrat } = useStore();
+  const [prenom, setPrenom] = useState(profil.prenom);
+  const [nom, setNom] = useState(profil.nom);
+  const [email, setEmail] = useState(profil.email);
+  const [telephone, setTelephone] = useState(profil.telephone);
+  const [codePostal, setCodePostal] = useState(profil.codePostal);
+  const [pseudo, setPseudo] = useState(profil.pseudo);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const emailValide = !email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  const cpValide = !codePostal || /^\d{5}$/.test(codePostal);
+
+  const enregistrer = async () => {
+    await enregistrerProfil({ ...profil, prenom: prenom.trim(), nom: nom.trim(), email: email.trim(), telephone: telephone.trim(), codePostal: codePostal.trim(), pseudo: pseudo.trim() });
+    setMessage('Profil enregistré.');
+  };
+
+  const retirerConsentement = async () => {
+    if (!(await confirmer('Retirer votre accord ?', 'Vos données seront supprimées chez nos partenaires et vous ne recevrez plus d’offres.'))) return;
+    try {
+      await retirerLeads(profil.appareilId);
+    } catch {
+      setMessage('Serveur injoignable : réessayez plus tard.');
+      return;
+    }
+    for (const c of contrats.filter((x) => x.recevoirOffres)) await enregistrerContrat({ ...c, recevoirOffres: false });
+    await enregistrerProfil({ ...profil, consentementOffres: null });
+    setMessage('Accord retiré, vos données ont été supprimées.');
+  };
+
+  const actifs = contrats.filter((c) => c.recevoirOffres).length;
+
+  return (
+    <Formulaire>
+      <Titre>Mes coordonnées</Titre>
+      <Text style={[styles.carteSousTitre, { paddingHorizontal: 4 }]}>
+        Elles restent sur votre téléphone. Elles ne sont transmises que si vous activez « Recevoir des offres » sur un contrat.
+      </Text>
+      <Champ label="Prénom" value={prenom} onChangeText={setPrenom} autoComplete="given-name" />
+      <Champ label="Nom" value={nom} onChangeText={setNom} autoComplete="family-name" />
+      <Champ label="E-mail" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
+      <Champ label="Téléphone" value={telephone} onChangeText={setTelephone} keyboardType="phone-pad" autoComplete="tel" />
+      <Champ label="Code postal" value={codePostal} onChangeText={setCodePostal} keyboardType="number-pad" maxLength={5} />
+      <Titre>Événements</Titre>
+      <Champ label="Pseudo visible par les autres invités" value={pseudo} onChangeText={setPseudo} placeholder="Ex. Pascal R." />
+      {(!emailValide || !cpValide) && <Text style={{ color: couleurs.danger }}>E-mail ou code postal invalide.</Text>}
+      <Bouton label="Enregistrer" onPress={enregistrer} desactive={!emailValide || !cpValide} />
+
+      <Titre>Offres partenaires</Titre>
+      <Carte>
+        {profil.consentementOffres ? (
+          <>
+            <Text style={styles.carteTitre}>Accord donné le {formatDate(profil.consentementOffres.date)}</Text>
+            <Text style={styles.carteSousTitre}>{actifs} contrat(s) partagé(s) avec nos partenaires.</Text>
+            <Text style={[styles.carteSousTitre, { marginTop: 6 }]}>{TEXTE_CONSENTEMENT}</Text>
+            <Bouton label="Retirer mon accord et supprimer mes données" variante="danger" onPress={retirerConsentement} />
+          </>
+        ) : (
+          <Text style={styles.carteSousTitre}>
+            Aucun accord donné. Vous pouvez l&apos;activer contrat par contrat (Télécom, Énergie, Assurances…).
+          </Text>
+        )}
+      </Carte>
+      {message && <Text style={{ color: couleurs.texteDoux, paddingHorizontal: 4 }}>{message}</Text>}
+    </Formulaire>
+  );
+}

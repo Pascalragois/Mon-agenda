@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { randomUUID } from 'expo-crypto';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
@@ -7,13 +8,33 @@ import {
   planifierContrat,
   planifierRendezVous,
 } from './notifications';
-import type { Alerte, Contrat, Donnees, RendezVous } from './types';
+import type { Alerte, Brouillon, Contrat, Donnees, Profil, RendezVous } from './types';
 
 const CLE = 'mon-agenda/donnees/v1';
-const VIDE: Donnees = { rendezVous: [], alertes: [], contrats: [] };
+const PROFIL_VIDE: Profil = {
+  appareilId: '',
+  prenom: '',
+  nom: '',
+  email: '',
+  telephone: '',
+  codePostal: '',
+  pseudo: '',
+  consentementOffres: null,
+};
+const VIDE: Donnees = { rendezVous: [], alertes: [], contrats: [], profil: PROFIL_VIDE };
+
+/** Complète les données d'une ancienne version et génère l'identifiant anonyme de l'appareil. */
+function normaliser(brut: Partial<Donnees>): Donnees {
+  const profil = { ...PROFIL_VIDE, ...brut.profil };
+  if (!profil.appareilId) profil.appareilId = randomUUID();
+  return { ...VIDE, ...brut, profil };
+}
 
 type Store = Donnees & {
   pret: boolean;
+  brouillon: Brouillon | null;
+  setBrouillon: (b: Brouillon | null) => void;
+  enregistrerProfil: (p: Profil) => Promise<void>;
   enregistrerRendezVous: (rdv: RendezVous) => Promise<void>;
   supprimerRendezVous: (id: string) => Promise<void>;
   enregistrerAlerte: (a: Alerte) => Promise<void>;
@@ -36,18 +57,21 @@ function remplacer<T extends { id: string }>(liste: T[], el: T) {
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [donnees, setDonnees] = useState<Donnees>(VIDE);
   const [pret, setPret] = useState(false);
+  const [brouillon, setBrouillon] = useState<Brouillon | null>(null);
   // Copie synchrone des données, pour enchaîner les mises à jour sans attendre un rendu
   const ref = useRef(VIDE);
 
   useEffect(() => {
     AsyncStorage.getItem(CLE)
       .then((brut) => {
-        if (brut) {
-          ref.current = { ...VIDE, ...JSON.parse(brut) };
-          setDonnees(ref.current);
-        }
+        ref.current = normaliser(brut ? JSON.parse(brut) : {});
+        setDonnees(ref.current);
       })
-      .catch((e) => console.warn('Lecture impossible', e))
+      .catch((e) => {
+        console.warn('Lecture impossible', e);
+        ref.current = normaliser({});
+        setDonnees(ref.current);
+      })
       .finally(() => setPret(true));
   }, []);
 
@@ -122,10 +146,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [sauver],
   );
 
+  const enregistrerProfil = useCallback(
+    async (profil: Profil) => {
+      await sauver({ ...ref.current, profil });
+    },
+    [sauver],
+  );
+
   const valeur = useMemo<Store>(
     () => ({
       ...donnees,
       pret,
+      brouillon,
+      setBrouillon,
+      enregistrerProfil,
       enregistrerRendezVous,
       supprimerRendezVous,
       enregistrerAlerte,
@@ -137,6 +171,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [
       donnees,
       pret,
+      brouillon,
+      setBrouillon,
+      enregistrerProfil,
       enregistrerRendezVous,
       supprimerRendezVous,
       enregistrerAlerte,

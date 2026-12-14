@@ -63,6 +63,44 @@ export function BoutonAjout({ onPress, label }: { onPress: () => void; label: st
   );
 }
 
+export function BoutonScanner({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Scanner un document"
+      onPress={onPress}
+      style={({ pressed }) => [styles.fab, styles.fabSecondaire, pressed && { opacity: 0.8 }]}
+    >
+      <Ionicons name="scan-outline" size={24} color={couleurs.primaire} />
+    </Pressable>
+  );
+}
+
+export function FiltreDomaines({
+  domaines,
+  valeur,
+  onChange,
+}: {
+  domaines: { code: string; libelle: string; couleur: string }[];
+  valeur: string | null;
+  onChange: (v: string | null) => void;
+}) {
+  if (domaines.length < 2) return null;
+  const options = [{ code: null as string | null, libelle: 'Tout', couleur: couleurs.primaire }, ...domaines];
+  return (
+    <View style={styles.choix}>
+      {options.map((d) => {
+        const actif = d.code === valeur;
+        return (
+          <Pressable key={d.code ?? 'tout'} onPress={() => onChange(d.code)} style={[styles.pastille, { backgroundColor: actif ? d.couleur : couleurs.carte }]}>
+            <Text style={[styles.pastilleTexte, actif && { color: '#fff' }]}>{d.libelle}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 export function Bouton({
   label,
   onPress,
@@ -146,10 +184,15 @@ export function Interrupteur({
   onChange: (v: boolean) => void;
 }) {
   return (
-    <View style={[styles.champ, styles.ligne]}>
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityState={{ checked: valeur }}
+      onPress={() => onChange(!valeur)}
+      style={[styles.champ, styles.ligne]}
+    >
       <Text style={[styles.label, { marginBottom: 0, flex: 1 }]}>{label}</Text>
       <Switch value={valeur} onValueChange={onChange} />
-    </View>
+    </Pressable>
   );
 }
 
@@ -213,6 +256,16 @@ export const styles = StyleSheet.create({
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 4 },
     elevation: 4,
+  },
+  fabSecondaire: {
+    bottom: 94,
+    width: 50,
+    height: 50,
+    right: 24,
+    borderRadius: 25,
+    backgroundColor: couleurs.carte,
+    borderWidth: 1,
+    borderColor: couleurs.primaireClair,
   },
   bouton: { borderRadius: 10, paddingVertical: 14, alignItems: 'center', marginTop: espace.s },
   boutonTexte: { fontSize: 16, fontWeight: '600' },

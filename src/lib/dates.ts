@@ -45,3 +45,11 @@ export function ajouterJours(iso: string, jours: number) {
 export function nouvelId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 }
+
+/** Convertit une date extraite ("AAAA-MM-JJ" ou "AAAA-MM-JJTHH:MM") en Date locale. */
+export function depuisDateExtraite(s: string | null | undefined, heureParDefaut = 9): Date | null {
+  const m = s?.match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/);
+  if (!m) return null;
+  const d = new Date(+m[1], +m[2] - 1, +m[3], m[4] ? +m[4] : heureParDefaut, m[5] ? +m[5] : 0);
+  return isNaN(d.getTime()) ? null : d;
+}

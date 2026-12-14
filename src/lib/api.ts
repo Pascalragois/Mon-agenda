@@ -1,0 +1,101 @@
+import { dateLimiteResiliation } from './contrats';
+import type { Contrat, Extraction, Profil } from './types';
+
+/**
+ * En développement, les routes /api sont servies par le serveur Expo (`npx expo start`).
+ * En production, définir EXPO_PUBLIC_API_URL (ex. https://mon-agenda.expo.app) ou l'option `origin` du plugin expo-router.
+ */
+const BASE = process.env.EXPO_PUBLIC_API_URL ?? '';
+
+async function appel<T>(chemin: string, init?: RequestInit): Promise<T> {
+  let reponse: Response;
+  try {
+    reponse = await fetch(BASE + chemin, {
+      ...init,
+      headers: { 'content-type': 'application/json', ...init?.headers },
+    });
+  } catch {
+    throw new Error('Pas de connexion au serveur.');
+  }
+  const corps = await reponse.json().catch(() => ({}));
+  if (!reponse.ok) throw new Error(corps.erreur ?? `Erreur ${reponse.status}`);
+  return corps as T;
+}
+
+export type SourceAnalyse =
+  | { type: 'image'; mediaType: 'image/jpeg' | 'image/png' | 'image/webp' | 'image/gif'; base64: string }
+  | { type: 'pdf'; base64: string }
+  | { type: 'texte'; texte: string };
+
+const aujourdhui = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+export async function analyserDocument(source: SourceAnalyse) {
+  const { extraction } = await appel<{ extraction: Extraction }>('/api/analyser', {
+    method: 'POST',
+    body: JSON.stringify({ source, aujourdhui: aujourdhui() }),
+  });
+  return extraction;
+}
+
+export type Offre = {
+  id: string;
+  partenaire: string;
+  titre: string;
+  prixMensuel: number | null;
+  argument: string;
+  lien: string | null;
+  demo: boolean;
+};
+
+export async function chargerOffres(categorie: string) {
+  const { offres } = await appel<{ offres: Offre[] }>(`/api/offres?categorie=${encodeURIComponent(categorie)}`);
+  return offres;
+}
+
+export async function envoyerLead(contrat: Contrat, profil: Profil) {
+  if (!profil.consentementOffres) throw new Error('Consentement manquant.');
+  await appel('/api/leads', {
+    method: 'POST',
+    body: JSON.stringify({
+      contratId: contrat.id,
+      appareilId: profil.appareilId,
+      contact: {
+        prenom: profil.prenom,
+        nom: profil.nom,
+        email: profil.email,
+        telephone: profil.telephone,
+        codePostal: profil.codePostal,
+      },
+      contrat: {
+        categorie: contrat.categorie ?? 'DIV-AUT',
+        partenaire: contrat.partenaire,
+        montant: contrat.montant,
+        periodicite: contrat.periodicite,
+        dateFin: contrat.dateFin,
+        dateLimiteResiliation: dateLimiteResiliation(contrat)?.toISOString() ?? null,
+      },
+      consentement: profil.consentementOffres,
+    }),
+  });
+}
+
+export async function retirerLeads(appareilId: string, contratId?: string) {
+  const q = new URLSearchParams({ appareilId, ...(contratId ? { contratId } : {}) });
+  await appel(`/api/leads?${q}`, { method: 'DELETE' });
+}
+
+export async function partagerParticipation(p: {
+  empreinte: string;
+  appareilId: string;
+  pseudo: string;
+  partager: boolean;
+}) {
+  const { autres } = await appel<{ autres: { pseudo: string }[] }>('/api/evenements/participation', {
+    method: 'POST',
+    body: JSON.stringify(p),
+  });
+  return autres;
+}

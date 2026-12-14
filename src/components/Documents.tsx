@@ -1,0 +1,54 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Image, Pressable, Text, View } from 'react-native';
+
+import { ouvrirDocument } from '@/lib/documents';
+import type { DocumentJoint } from '@/lib/types';
+import { couleurs } from './theme';
+import { styles } from './ui';
+
+export function Documents({
+  documents,
+  onRetirer,
+}: {
+  documents: DocumentJoint[];
+  onRetirer?: (doc: DocumentJoint) => void;
+}) {
+  if (documents.length === 0) return null;
+  return (
+    <View style={styles.champ}>
+      <Text style={styles.label}>Documents ({documents.length})</Text>
+      <View style={{ gap: 10 }}>
+        {documents.map((doc) => (
+          <View key={doc.id} style={[styles.ligne, { alignItems: 'flex-start' }]}>
+            <Pressable onPress={() => ouvrirDocument(doc)} style={[styles.ligne, { flex: 1, alignItems: 'flex-start' }]}>
+              {doc.type === 'image' && doc.uri ? (
+                <Image source={{ uri: doc.uri }} style={{ width: 56, height: 56, borderRadius: 6, backgroundColor: couleurs.fond }} />
+              ) : (
+                <View style={{ width: 56, height: 56, borderRadius: 6, backgroundColor: couleurs.fond, alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name={doc.type === 'pdf' ? 'document-attach-outline' : 'reader-outline'} size={26} color={couleurs.texteDoux} />
+                </View>
+              )}
+              <View style={{ flex: 1 }}>
+                <Text style={styles.carteTitre} numberOfLines={1}>
+                  {doc.nom}
+                </Text>
+                {doc.type === 'texte' ? (
+                  <Text style={styles.carteSousTitre} numberOfLines={3}>
+                    {doc.texte}
+                  </Text>
+                ) : (
+                  <Text style={styles.carteSousTitre}>Appuyer pour ouvrir</Text>
+                )}
+              </View>
+            </Pressable>
+            {onRetirer && (
+              <Pressable hitSlop={10} onPress={() => onRetirer(doc)} accessibilityLabel="Retirer le document">
+                <Ionicons name="close-circle-outline" size={22} color={couleurs.texteDoux} />
+              </Pressable>
+            )}
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}

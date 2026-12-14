@@ -55,6 +55,17 @@ export default function Accueil() {
         {maintenant.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
       </Text>
 
+      <Carte accent={couleurs.primaire} onPress={() => router.push('/capture')}>
+        <View style={styles.ligne}>
+          <Ionicons name="scan-outline" size={28} color={couleurs.primaire} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.carteTitre}>Scanner une invitation ou un contrat</Text>
+            <Text style={styles.carteSousTitre}>Photo, PDF ou texte copié : les dates sont ajoutées automatiquement</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={couleurs.texteDoux} />
+        </View>
+      </Carte>
+
       <View style={[styles.ligne, { alignItems: 'stretch' }]}>
         <Compteur valeur={rdvAujourdhui.length} libelle="RDV aujourd'hui" couleur={couleurs.rdv} />
         <Compteur valeur={alertesActives.length} libelle="Alertes actives" couleur={couleurs.alerte} />

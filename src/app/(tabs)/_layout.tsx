@@ -24,6 +24,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="rendez-vous" options={{ title: 'Rendez-vous', tabBarIcon: icone('calendar-outline') }} />
       <Tabs.Screen name="alertes" options={{ title: 'Alertes', tabBarIcon: icone('notifications-outline') }} />
       <Tabs.Screen name="contrats" options={{ title: 'Contrats', tabBarIcon: icone('document-text-outline') }} />
+      <Tabs.Screen name="profil" options={{ title: 'Profil', tabBarIcon: icone('person-circle-outline') }} />
     </Tabs>
   );
 }
