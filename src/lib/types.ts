@@ -54,6 +54,11 @@ export type Alerte = Partageable & {
   organisateurs?: string[];
   dateLimiteReponse?: string | null;
   partagerParticipation?: boolean;
+  // Contrôles périodiques (CTL-*) : contrôle technique, extincteurs, VGP…
+  periodiciteMois?: number | null; // le suivant est planifié à la date du contrôle + N mois
+  equipement?: string; // véhicule (immatriculation), appareil, site…
+  organisme?: string; // Apave, Bureau Veritas, centre de contrôle technique…
+  dernierControle?: string | null; // ISO, date du dernier contrôle effectué
   notificationId?: string | null;
 };
 
@@ -156,6 +161,15 @@ export type Extraction = {
     reconduction_tacite: boolean | null;
     date_limite_resiliation: string | null;
     explication_resiliation: string;
+  } | null;
+  /** Contrôle périodique (contrôle technique, extincteurs, VGP…), si le document en est un. */
+  controle?: {
+    organisme: string | null;
+    equipement: string | null;
+    date_controle: string | null;
+    prochaine_date: string | null;
+    periodicite_mois: number | null;
+    resultat: string | null;
   } | null;
   points_a_verifier: string[];
   /** Fournisseur reconnu (Free, EDF, AXA…), ajouté par le lecteur. */

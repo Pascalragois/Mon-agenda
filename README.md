@@ -31,6 +31,14 @@ ajouté à l'agenda du téléphone.
   toutes les minutes et à chaque modification ; la modification la plus récente l'emporte, les suppressions sont propagées.
   L'espace Perso n'est jamais partagé ; l'accord d'offres reste personnel ; les photos/PDF restent sur le téléphone
   de leur auteur (seuls les textes sont partagés). Quitter l'équipe retire les fiches des collègues de l'appareil.
+- **Contrôles obligatoires** (domaine « Contrôles & vérifications », Perso et Pro) : contrôle technique voiture /
+  utilitaire (2 ans) et poids lourd (1 an), pollution, chronotachygraphe, extincteurs (1 an), VGP des appareils de
+  levage (6 mois), installations électriques, sécurité incendie, portes automatiques, chaudière. Le lecteur reconnaît
+  le procès-verbal ou le rapport (Apave, Bureau Veritas, Socotec, Dekra, Sicli, Autosur…), l'immatriculation ou
+  l'équipement, la date du contrôle, le résultat (contre-visite sous 2 mois) et la date du prochain contrôle (lue, ou
+  calculée avec la périodicité réglementaire). Rappel 1 mois avant pour prendre rendez-vous. « Contrôle effectué »
+  planifie automatiquement le suivant ; scanner le nouveau PV d'un même véhicule ou équipement remplace l'ancienne
+  fiche. Les contrôles apparaissent dans « Échéances par service » (en retard, dans les 90 jours) et dans l'export CSV.
 - **Registre des contrats de l'entreprise, par service** : l'équipe définit ses services (Direction, Achats, RH,
   Informatique… modifiables) ; chaque fiche Pro est rattachée à un service et suivie par une personne. Chacun choisit
   les services qu'il suit : il reçoit les rappels de ces services et ceux des fiches qu'il suit, pas les autres.

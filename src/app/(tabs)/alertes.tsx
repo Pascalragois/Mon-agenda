@@ -8,6 +8,7 @@ import { PastilleCategorie } from '@/components/ChoixCategorie';
 import { Badge, BoutonAjout, BoutonScanner, Carte, Choix, FiltreDomaines, styles, Vide } from '@/components/ui';
 import { domaine, tousLesDomaines } from '@/lib/nomenclature';
 import { formatDateHeure, libelleEcheance } from '@/lib/dates';
+import { libellePeriodicite } from '@/lib/controles';
 import { useStore } from '@/lib/store';
 import type { Priorite } from '@/lib/types';
 
@@ -20,7 +21,8 @@ const COULEUR_PRIORITE: Record<Priorite, string> = {
 type Filtre = 'actives' | 'terminees';
 
 export default function ListeAlertes() {
-  const { alertes, basculerAlerte } = useStore();
+  const { alertes, basculerAlerte, espaceActif } = useStore();
+  const nbControles = alertes.filter((a) => !a.terminee && a.periodiciteMois).length;
   const [filtre, setFiltre] = useState<Filtre>('actives');
   const [filtreDomaine, setFiltreDomaine] = useState<string | null>(null);
   const domainesPresents = tousLesDomaines().filter((d) => alertes.some((a) => domaine(a.categorie).code === d.code));
@@ -49,6 +51,13 @@ export default function ListeAlertes() {
             ]}
           />
           <FiltreDomaines domaines={domainesPresents} valeur={filtreDomaine} onChange={setFiltreDomaine} />
+          {espaceActif === 'pro' && nbControles > 0 && (
+            <Pressable onPress={() => router.push('/echeancier')} style={[styles.carte, styles.ligne]}>
+              <Ionicons name="checkmark-done-circle-outline" size={20} color="#B91C1C" />
+              <Text style={[styles.carteTitre, { flex: 1 }]}>{nbControles} contrôle(s) obligatoire(s) par service</Text>
+              <Ionicons name="chevron-forward" size={18} color={couleurs.texteDoux} />
+            </Pressable>
+          )}
           </View>
         }
         renderItem={({ item }) => {
@@ -58,7 +67,7 @@ export default function ListeAlertes() {
               <View style={styles.ligne}>
                 <Pressable
                   hitSlop={10}
-                  accessibilityLabel={item.terminee ? 'Marquer comme active' : 'Marquer comme terminée'}
+                  accessibilityLabel={item.terminee ? 'Marquer comme active' : item.periodiciteMois ? 'Contrôle effectué' : 'Marquer comme terminée'}
                   onPress={() => basculerAlerte(item.id)}
                 >
                   <Ionicons
@@ -80,6 +89,11 @@ export default function ListeAlertes() {
                   <Text style={[styles.carteSousTitre, enRetard && { color: couleurs.danger }]}>
                     {formatDateHeure(item.date)} · {libelleEcheance(item.date)}
                   </Text>
+                  {item.periodiciteMois ? (
+                    <Text style={styles.carteSousTitre}>
+                      {[item.equipement, libellePeriodicite(item.periodiciteMois)].filter(Boolean).join(' · ')}
+                    </Text>
+                  ) : null}
                 </View>
                 {item.priorite === 'haute' && <Badge texte="Urgent" couleur={couleurs.danger} />}
               </View>

@@ -8,6 +8,7 @@
  *
  * Utilisé par l'app quand le serveur est injoignable, et par le serveur quand Claude n'est pas configuré.
  */
+import { ajouterMois as ajouterMoisControle, estControle, reconnaitreControle, reconnaitreOrganisme, regleControle, type RegleControle } from './controles';
 import { preciserCategorie, reconnaitreFournisseur, regleResiliation } from './fournisseurs';
 import { categorie as infoCategorie, codesDeLEspace, type Espace } from './nomenclature';
 import type { Extraction, Periodicite } from './types';
@@ -231,10 +232,99 @@ function lieuDe(texte: string): string | null {
   return m?.[1].trim() ?? null;
 }
 
+const IMMATRICULATION = /\b([A-Z]{2})[- ]?(\d{3})[- ]?([A-Z]{2})\b/;
+
+function equipementDe(texte: string): string | null {
+  const immat = texte.match(IMMATRICULATION);
+  if (immat) return `${immat[1]}-${immat[2]}-${immat[3]}`;
+  const m = texte.match(/(?:[ée]quipement|appareil|mat[ée]riel|machine|d[ée]signation|v[ée]hicule|site|b[âa]timent)\s*(?:contr[ôo]l[ée]|v[ée]rifi[ée])?\s*:\s*([^\n;]{3,60})/i);
+  return m?.[1].trim() ?? null;
+}
+
+/** Contrôle périodique : contrôle technique, extincteurs, VGP, électricité… */
+function lireControle(texte: string, t: string, aujourdhui: Date, aujourdhuiISO: string, regle: RegleControle): Extraction {
+  const points: string[] = [];
+  const dates = trouverDates(texte, aujourdhui).map((d) => {
+    const avant = t.slice(Math.max(0, d.index - 60), d.index);
+    const indices: [string, RegExp][] = [
+      ['circulation', /mise en circulation|immatricul\w*|fabrication|mise en service/g],
+      ['prochain', /prochain\w*|avant le|a presenter|limite|jusqu|validite|valable|echeance|au plus tard|a effectuer|a realiser/g],
+      ['controle', /controle|verification|visite|intervention|effectue|realise|verifie|passage/g],
+    ];
+    let role = 'autre';
+    let pos = -1;
+    for (const [r, motif] of indices) for (const m of avant.matchAll(motif)) if (m.index! > pos) [role, pos] = [r, m.index!];
+    return { ...d, role };
+  });
+  const lue = (r: string) => dates.find((d) => d.role === r)?.date ?? null;
+  let fait = lue('controle') ?? dates.find((d) => d.role === 'autre')?.date ?? null;
+  let prochaine = lue('prochain');
+  if (fait && prochaine && fait > prochaine) [fait, prochaine] = [prochaine, fait];
+  if (fait && fait > aujourdhui && !prochaine) {
+    // Une seule date, dans le futur : c'est la date du prochain contrôle
+    [fait, prochaine] = [null, fait];
+  }
+
+  const contreVisite = /contre-visite (?:obligatoire|requise|a effectuer|a presenter)|defavorable/.test(t) && !/sans contre-visite|pas de contre-visite/.test(t);
+  let resultat: string | null = null;
+  if (contreVisite) {
+    resultat = 'Défavorable : contre-visite à faire sous 2 mois';
+    if (fait) prochaine = ajouterMoisControle(fait, 2);
+    points.push('Contre-visite obligatoire dans les 2 mois : la date du rappel est celle de la contre-visite.');
+  } else if (/favorable|conforme|aucune (?:anomalie|observation)|sans (?:reserve|observation)/.test(t)) {
+    resultat = /non[- ]conforme|avec (?:reserves|observations)|anomalies? (?:relevees|constatees)/.test(t) ? 'Observations à lever' : 'Favorable';
+  }
+  if (!prochaine && fait) {
+    prochaine = ajouterMoisControle(fait, regle.periodiciteMois);
+    points.push(`Prochaine date calculée : ${regle.periodiciteMois} mois après le contrôle du ${fait.toLocaleDateString('fr-FR')}.`);
+  }
+  if (!prochaine) points.push('Aucune date trouvée : indiquez la date du prochain contrôle.');
+  if (prochaine && prochaine < aujourdhui) points.push(`Contrôle en retard depuis le ${prochaine.toLocaleDateString('fr-FR')} : à faire au plus vite.`);
+
+  const organisme = reconnaitreOrganisme(texte);
+  const equipement = equipementDe(texte);
+  if (!equipement && /^CTL-(CTV|CTP|POL|TAC)$/.test(regle.categorie)) points.push('Immatriculation non trouvée : indiquez le véhicule.');
+  const titre = `${regle.court}${equipement ? ` ${equipement}` : ''}`;
+  const resume = [
+    fait ? `Dernier contrôle le ${fait.toLocaleDateString('fr-FR')}${organisme ? ` par ${organisme}` : ''}${resultat ? ` (${resultat.toLowerCase()})` : ''}.` : '',
+    prochaine ? `Prochain contrôle avant le ${prochaine.toLocaleDateString('fr-FR')}.` : '',
+    regle.regle,
+  ]
+    .filter(Boolean)
+    .join(' ');
+  return completerExtraction(
+    {
+      nature: 'rappel',
+      categorie: regle.categorie,
+      titre,
+      resume,
+      date: prochaine ? versTexte(prochaine) : null,
+      lieu: null,
+      organisateurs: [],
+      date_limite_reponse: null,
+      contrat: null,
+      controle: {
+        organisme,
+        equipement,
+        date_controle: fait ? versTexte(fait) : null,
+        prochaine_date: prochaine ? versTexte(prochaine) : null,
+        periodicite_mois: regle.periodiciteMois,
+        resultat,
+      },
+      points_a_verifier: points.filter(Boolean),
+      fournisseur: organisme,
+      moteur: 'local',
+    },
+    aujourdhuiISO,
+  );
+}
+
 /** Lecture d'un texte par règles (sans IA). */
 export function lireTexte(texte: string, aujourdhuiISO: string, espace: Espace = 'perso'): Extraction {
   const aujourdhui = new Date(`${aujourdhuiISO}T12:00:00`);
   const t = sansAccents(texte).toLowerCase();
+  const ctl = reconnaitreControle(t);
+  if (ctl) return lireControle(texte, t, aujourdhui, aujourdhuiISO, ctl);
   const fournisseur = reconnaitreFournisseur(texte);
   const nature = natureDe(t, !!fournisseur);
   const points: string[] = [];
@@ -336,6 +426,7 @@ export function lireTexte(texte: string, aujourdhuiISO: string, espace: Espace =
  * échéance annuelle d'une assurance, date limite de résiliation = échéance − préavis.
  */
 export function completerExtraction(e: Extraction, aujourdhuiISO: string): Extraction {
+  if (estControle(e.categorie)) return completerControle(e);
   if (e.nature !== 'contrat' || !e.contrat) return e;
   const aujourdhui = new Date(`${aujourdhuiISO}T12:00:00`);
   const c = { ...e.contrat };
@@ -389,6 +480,37 @@ export function completerExtraction(e: Extraction, aujourdhuiISO: string): Extra
     fournisseur,
     contrat: { ...c, explication_resiliation: explications.join(' ') },
     date: c.date_limite_resiliation ?? c.date_fin ?? null,
+    points_a_verifier: [...new Set(points)],
+  };
+}
+
+/** Contrôle périodique lu par Claude ou par les règles : périodicité par défaut et date du prochain contrôle. */
+function completerControle(e: Extraction): Extraction {
+  const regle = regleControle(e.categorie);
+  const c = {
+    organisme: null,
+    equipement: null,
+    date_controle: null,
+    prochaine_date: null,
+    periodicite_mois: null,
+    resultat: null,
+    ...e.controle,
+  };
+  c.organisme ??= reconnaitreOrganisme(`${e.titre} ${e.resume}`);
+  c.periodicite_mois ??= regle?.periodiciteMois ?? 12;
+  const points = [...e.points_a_verifier];
+  if (!c.prochaine_date && c.date_controle) {
+    c.prochaine_date = versTexte(ajouterMoisControle(new Date(`${c.date_controle.slice(0, 10)}T09:00:00`), c.periodicite_mois));
+    points.push(`Prochaine date calculée : ${c.periodicite_mois} mois après le contrôle.`);
+  }
+  if (!c.prochaine_date && e.date) c.prochaine_date = e.date;
+  return {
+    ...e,
+    nature: 'rappel',
+    contrat: null,
+    controle: c,
+    fournisseur: e.fournisseur ?? c.organisme,
+    date: c.prochaine_date ?? e.date,
     points_a_verifier: [...new Set(points)],
   };
 }

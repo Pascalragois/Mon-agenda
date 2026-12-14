@@ -1,3 +1,4 @@
+import { ajouterMois, estControle, regleControle } from './controles';
 import { depuisDateExtraite, joursAvant, nouvelId } from './dates';
 import type { Alerte, Brouillon, Contrat, Espace, Extraction, RendezVous } from './types';
 
@@ -47,6 +48,13 @@ export function contratDepuisBrouillon(brouillon: Brouillon | null, espace: Espa
   };
 }
 
+/** Minutes entre l'échéance et le même jour du mois précédent, à 9 h. */
+export function rappelUnMoisAvant(echeance: Date) {
+  const r = ajouterMois(echeance, -1);
+  r.setHours(9, 0, 0, 0);
+  return Math.max(0, Math.round((echeance.getTime() - r.getTime()) / 60000));
+}
+
 function demainNeufHeures() {
   const d = new Date();
   d.setDate(d.getDate() + 1);
@@ -57,13 +65,24 @@ function demainNeufHeures() {
 /** Alerte (invitation, devoir, tâche) pré-remplie depuis un document analysé (ou vide). */
 export function alerteDepuisBrouillon(brouillon: Brouillon | null, espace: Espace): Alerte {
   const e = brouillon?.extraction;
+  const date = depuisDateExtraite(e?.date) ?? demainNeufHeures();
+  const ctl = e && estControle(e.categorie) ? e.controle : null;
   return {
     id: nouvelId(),
     titre: e?.titre ?? '',
-    date: (depuisDateExtraite(e?.date) ?? demainNeufHeures()).toISOString(),
-    // Document scanné : prévenir la veille ; alerte saisie à la main : à l'heure indiquée
-    rappelMinutes: e ? 1440 : 0,
-    priorite: 'normale',
+    date: date.toISOString(),
+    // Contrôle : prévenir 1 mois avant pour prendre rendez-vous ; autre document scanné : la veille ;
+    // alerte saisie à la main : à l'heure indiquée
+    rappelMinutes: ctl ? rappelUnMoisAvant(date) : e ? 1440 : 0,
+    ...(e && estControle(e.categorie)
+      ? {
+          periodiciteMois: ctl?.periodicite_mois ?? regleControle(e.categorie)?.periodiciteMois ?? 12,
+          equipement: ctl?.equipement ?? '',
+          organisme: ctl?.organisme ?? e.fournisseur ?? '',
+          dernierControle: depuisDateExtraite(ctl?.date_controle)?.toISOString() ?? null,
+        }
+      : {}),
+    priorite: e && estControle(e.categorie) ? 'haute' : 'normale',
     notes: e ? notesDepuisExtraction(e) : '',
     terminee: false,
     categorie: e?.categorie ?? 'DIV-AUT',

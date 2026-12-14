@@ -4,11 +4,12 @@ import { useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 
 import { PastilleCategorie } from '@/components/ChoixCategorie';
-import { ChoixRappel, PRESETS_ALERTE, PRESETS_CONTRAT, rappelContratParDefaut } from '@/components/ChoixRappel';
+import { ChoixRappel, PRESETS_ALERTE, PRESETS_CONTRAT, PRESETS_CONTROLE, rappelContratParDefaut } from '@/components/ChoixRappel';
 import { BandeauEspace } from '@/components/SelecteurEspace';
 import { couleurs } from '@/components/theme';
 import { Badge, Bouton, Carte, styles } from '@/components/ui';
 import { alerteDepuisBrouillon, contratDepuisBrouillon, rendezVousDepuisBrouillon } from '@/lib/brouillon';
+import { estControle, libellePeriodicite } from '@/lib/controles';
 import { offresAcceptees } from '@/lib/consentement';
 import { dateLimiteResiliation, formatMontant } from '@/lib/contrats';
 import { formatDate, formatDateHeure, libelleEcheance } from '@/lib/dates';
@@ -31,7 +32,7 @@ const SUFFIXE = { mensuel: ' / mois', trimestriel: ' / trimestre', annuel: ' / a
 
 /** Ce que le lecteur a compris du document, et l'alerte qui sera créée : un geste pour enregistrer. */
 export default function Resultat() {
-  const { brouillon, setBrouillon, setAnnonce, espaceActif, equipe, espaces, profil, enregistrerContrat, enregistrerAlerte, enregistrerRendezVous } = useStore();
+  const { tout, brouillon, setBrouillon, setAnnonce, espaceActif, equipe, espaces, profil, enregistrerContrat, enregistrerAlerte, enregistrerRendezVous } = useStore();
   const versFormulaire = useRef(false);
   const [enCours, setEnCours] = useState(false);
   // Date du rappel choisie par l'utilisateur (null = proposée par l'app)
@@ -95,7 +96,8 @@ export default function Resultat() {
     const echeance = new Date(a.date);
     if (rappel) a.rappelMinutes = Math.round((echeance.getTime() - rappel.getTime()) / 60000);
     const quand = new Date(echeance.getTime() - (a.rappelMinutes ?? 0) * 60000);
-    choixRappel = { echeance, valeur: quand, presets: PRESETS_ALERTE, libelle: "l'échéance" };
+    const controle = estControle(a.categorie);
+    choixRappel = { echeance, valeur: quand, presets: controle ? PRESETS_CONTROLE : PRESETS_ALERTE, libelle: "l'échéance" };
     cible = '/alerte/nouveau';
     const avecHeure = /T\d{2}:\d{2}/.test(e.date ?? '');
     lignes = [
@@ -109,6 +111,49 @@ export default function Resultat() {
       { icone: 'notifications-outline', texte: `Je vous préviens le ${formatDateHeure(quand.toISOString())}` },
     ];
     enregistrer = () => enregistrerAlerte(a);
+    if (controle) {
+      // Contrôle périodique : prochaine date, équipement, dernier contrôle, répétition
+      const enRetard = echeance < new Date();
+      const precedent = a.equipement
+        ? tout.alertes.find(
+            (x) =>
+              !x.terminee &&
+              x.categorie === a.categorie &&
+              (x.espace ?? 'perso') === a.espace &&
+              x.equipement?.trim().toLowerCase() === a.equipement!.trim().toLowerCase(),
+          )
+        : undefined;
+      lignes = [
+        {
+          icone: 'calendar-outline',
+          texte: `Prochain contrôle avant le ${formatDate(a.date)} (${libelleEcheance(a.date)})`,
+          fort: true,
+          couleur: enRetard ? couleurs.danger : couleurs.attention,
+        },
+        ...(a.equipement ? [{ icone: 'construct-outline' as Icone, texte: a.equipement }] : []),
+        ...(a.dernierControle
+          ? [
+              {
+                icone: 'checkmark-done-outline' as Icone,
+                texte: `Dernier contrôle le ${formatDate(a.dernierControle)}${a.organisme ? ` par ${a.organisme}` : ''}${e.controle?.resultat ? ` · ${e.controle.resultat}` : ''}`,
+              },
+            ]
+          : []),
+        { icone: 'repeat-outline', texte: `${libellePeriodicite(a.periodiciteMois)} : le suivant sera planifié automatiquement` },
+        { icone: 'notifications-outline', texte: `Je vous préviens le ${formatDateHeure(quand.toISOString())}` },
+      ];
+      if (precedent) {
+        lignes.push({
+          icone: 'swap-horizontal-outline',
+          texte: `Remplace le contrôle prévu le ${formatDate(precedent.date)} (marqué comme fait)`,
+          couleur: couleurs.succes,
+        });
+        enregistrer = async () => {
+          await enregistrerAlerte({ ...precedent, terminee: true, dernierControle: a.dernierControle ?? new Date().toISOString() });
+          await enregistrerAlerte(a);
+        };
+      }
+    }
   }
 
   if (partage) lignes.push({ icone: 'people-outline', texte: `Partagé avec l'équipe « ${equipe!.nom} »${affectation.service ? ` · ${affectation.service}` : ''} · suivi par ${equipe!.pseudo}`, couleur: '#0F766E' });

@@ -13,6 +13,8 @@ import {
   type Envoi,
   type Fiche,
 } from './equipe';
+import { controleEffectue } from './controles';
+import { nouvelId } from './dates';
 import { annuler, planifierAlerte, planifierContrat, planifierRendezVous } from './notifications';
 import { definirPersonnalisees, espacesDuCompte, type Categorie, type Domaine, type Espace } from './nomenclature';
 import type { Alerte, Brouillon, Contrat, Donnees, EquipeLocale, Profil, RendezVous, TypeFiche } from './types';
@@ -85,6 +87,8 @@ type Store = Donnees & {
   enregistrerAlerte: (a: Alerte) => Promise<void>;
   supprimerAlerte: (id: string) => Promise<void>;
   basculerAlerte: (id: string) => Promise<void>;
+  /** Contrôle périodique effectué : clôt la fiche et planifie le suivant (renvoie le suivant). */
+  effectuerControle: (id: string, fait: Date) => Promise<Alerte | null>;
   enregistrerContrat: (c: Contrat) => Promise<void>;
   supprimerContrat: (id: string) => Promise<void>;
   /** Équipe Pro : installation après création / adhésion, départ, synchronisation manuelle. */
@@ -329,12 +333,27 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const enregistrerContrat = useCallback((c: Contrat) => enregistrerFiche('contrat', c), [enregistrerFiche]);
   const supprimerContrat = useCallback((id: string) => supprimerFiche('contrat', id), [supprimerFiche]);
 
+  const effectuerControle = useCallback(
+    async (id: string, fait: Date) => {
+      const a = ref.current.alertes.find((x) => x.id === id);
+      if (!a) return null;
+      const { fait: termine, suivant } = controleEffectue(a, fait, nouvelId());
+      await enregistrerAlerte(termine);
+      if (suivant) await enregistrerAlerte(suivant);
+      return suivant;
+    },
+    [enregistrerAlerte],
+  );
+
   const basculerAlerte = useCallback(
     async (id: string) => {
       const a = ref.current.alertes.find((x) => x.id === id);
-      if (a) await enregistrerAlerte({ ...a, terminee: !a.terminee });
+      if (!a) return;
+      // Contrôle périodique coché : le suivant est planifié automatiquement
+      if (!a.terminee && a.periodiciteMois) await effectuerControle(id, new Date());
+      else await enregistrerAlerte({ ...a, terminee: !a.terminee });
     },
-    [enregistrerAlerte],
+    [enregistrerAlerte, effectuerControle],
   );
 
   const enregistrerProfil = useCallback(
@@ -445,6 +464,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       enregistrerAlerte,
       supprimerAlerte,
       basculerAlerte,
+      effectuerControle,
       enregistrerContrat,
       supprimerContrat,
       installerEquipe,
@@ -465,6 +485,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       enregistrerAlerte,
       supprimerAlerte,
       basculerAlerte,
+      effectuerControle,
       enregistrerContrat,
       supprimerContrat,
       installerEquipe,

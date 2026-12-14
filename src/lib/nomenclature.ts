@@ -38,6 +38,7 @@ const DOMAINES_BASE: Domaine[] = [
   { code: 'BAN', libelle: 'Banque & crédit', icone: 'card-outline', couleur: '#0F766E', nature: 'contrat' },
   { code: 'ABO', libelle: 'Abonnements', icone: 'tv-outline', couleur: '#EA580C', nature: 'contrat' },
   { code: 'VEH', libelle: 'Véhicule', icone: 'car-outline', couleur: '#475569', nature: 'contrat' },
+  { code: 'CTL', libelle: 'Contrôles & vérifications', icone: 'checkmark-done-circle-outline', couleur: '#B91C1C', nature: 'rappel' },
   { code: 'LOG', libelle: 'Logement', icone: 'home-outline', couleur: '#65A30D', nature: 'contrat', espaces: ['perso'] },
   { code: 'EDU', libelle: 'École & études', icone: 'school-outline', couleur: '#0891B2', nature: 'rappel', espaces: ['perso'] },
   { code: 'SAN', libelle: 'Santé', icone: 'medkit-outline', couleur: '#DC2626', nature: 'rappel', espaces: ['perso'] },
@@ -95,7 +96,19 @@ const CATEGORIES_BASE: Categorie[] = [
   c('ABO-AUT', 'Autre abonnement'),
 
   c('VEH-LOA', 'Leasing / LOA / LLD', true),
-  c('VEH-ENT', 'Entretien / contrôle technique'),
+  c('VEH-ENT', 'Entretien véhicule'),
+
+  c('CTL-CTV', 'Contrôle technique voiture / utilitaire'),
+  c('CTL-CTP', 'Contrôle technique camion / poids lourd'),
+  c('CTL-POL', 'Contrôle pollution (utilitaire)'),
+  c('CTL-TAC', 'Chronotachygraphe'),
+  c('CTL-LEV', 'Appareils de levage (VGP)', true),
+  c('CTL-EXT', 'Extincteurs / RIA', true),
+  c('CTL-INC', 'Alarme incendie / désenfumage', true),
+  c('CTL-ELE', 'Installations électriques', true),
+  c('CTL-POR', 'Portes et portails automatiques', true),
+  c('CTL-CHA', 'Chaudière / climatisation / ramonage', true),
+  c('CTL-AUT', 'Autre contrôle périodique'),
 
   c('LOG-BAIL', 'Bail / loyer'),
   c('LOG-ENT', 'Entretien (chaudière, alarme…)', true),

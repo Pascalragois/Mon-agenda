@@ -37,6 +37,14 @@ export const PRESETS_ALERTE: PresetRappel[] = [
   { libelle: '1 semaine avant', calcul: (e) => minutesAvant(e, 10080) },
 ];
 
+/** Contrôle périodique : le temps de prendre rendez-vous avec l'organisme ou le centre. */
+export const PRESETS_CONTROLE: PresetRappel[] = [
+  { libelle: '1 semaine avant', calcul: (e) => joursAvant(e, 7) },
+  { libelle: '2 semaines avant', calcul: (e) => joursAvant(e, 14) },
+  { libelle: '1 mois avant', calcul: (e) => moisAvant(e, 1) },
+  { libelle: '2 mois avant', calcul: (e) => moisAvant(e, 2) },
+];
+
 /** Rappel par défaut d'un contrat : 7 jours avant la date limite, à 9 h. */
 export const rappelContratParDefaut = (limite: Date) => joursAvant(limite, 7);
 

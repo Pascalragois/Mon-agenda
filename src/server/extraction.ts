@@ -41,6 +41,17 @@ function schemaExtraction(codes: [string, ...string[]]) {
     })
     .nullable()
     .describe('Renseigné uniquement si nature = contrat'),
+  controle: z
+    .object({
+      organisme: z.string().nullable().describe('Organisme ou centre de contrôle (Apave, Bureau Veritas, Socotec, Dekra, Autosur…)'),
+      equipement: z.string().nullable().describe('Véhicule (immatriculation AB-123-CD), appareil ou site contrôlé'),
+      date_controle: dateOuNull.describe('Date à laquelle le contrôle a été effectué'),
+      prochaine_date: dateOuNull.describe('Date limite du prochain contrôle (ou de la contre-visite)'),
+      periodicite_mois: z.number().int().nullable().describe('Périodicité réglementaire en mois'),
+      resultat: z.string().nullable().describe('Favorable, défavorable / contre-visite, observations à lever…'),
+    })
+    .nullable()
+    .describe('Renseigné uniquement pour un contrôle périodique (catégorie CTL-*)'),
   points_a_verifier: z
     .array(z.string())
     .describe("Informations absentes, illisibles ou déduites que l'utilisateur doit vérifier"),
@@ -62,6 +73,7 @@ Règles :
 - Pour un contrat, identifie précisément le fournisseur (ex. « Free », « Orange », « AXA », « EDF ») dans contrat.partenaire, et la prochaine date d'échéance ou de renouvellement dans date_fin. Si l'échéance lue est déjà passée et que le contrat se reconduit, donne la prochaine.
 - Pour un contrat, le champ date (au niveau principal) reprend date_limite_resiliation, ou à défaut date_fin.
 - Un devoir, une consigne de travail, un formulaire à renvoyer ou une démarche à faire est un « rappel » : date = date limite (de rendu, d'envoi…), titre = ce qu'il faut faire (ex. « Rendre l'exposé d'histoire »), résumé = consignes utiles (matière, professeur, format attendu, pages…).
+- Un procès-verbal ou rapport de contrôle périodique (contrôle technique d'une voiture, d'un utilitaire ou d'un camion, chronotachygraphe, vérification des extincteurs, VGP des appareils de levage, installations électriques, sécurité incendie, portes automatiques, entretien de chaudière) est un « rappel » de catégorie CTL-* : remplis controle ; date = prochaine_date. Si la date du prochain contrôle n'est pas écrite, calcule-la avec la périodicité réglementaire française (voiture / utilitaire : 2 ans ; poids lourd : 1 an ; chronotachygraphe : 2 ans ; extincteurs : 1 an ; VGP levage mobile : 6 mois ; électricité : 1 an) et signale-le dans points_a_verifier. Contrôle technique défavorable : contre-visite dans les 2 mois. Titre : type de contrôle + véhicule ou équipement (ex. « Contrôle technique AB-123-CD », « VGP chariot élévateur Linde »).
 - Si des catégories personnelles de l'utilisateur sont fournies et correspondent mieux au document, utilise-les.
 - Classe le document avec la nomenclature suivante (code DOMAINE-CATÉGORIE) :
 ${nomenclatureTexte()}`;

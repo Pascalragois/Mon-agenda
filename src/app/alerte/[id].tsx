@@ -6,7 +6,7 @@ import { Platform, Text, View } from 'react-native';
 
 import { ChampDate } from '@/components/ChampDate';
 import { ChoixCategorie } from '@/components/ChoixCategorie';
-import { ChoixRappel, PRESETS_ALERTE } from '@/components/ChoixRappel';
+import { ChoixRappel, PRESETS_ALERTE, PRESETS_CONTROLE } from '@/components/ChoixRappel';
 import { BandeauEspace } from '@/components/SelecteurEspace';
 import { confirmer } from '@/components/confirmer';
 import { Documents } from '@/components/Documents';
@@ -15,6 +15,7 @@ import { couleurs } from '@/components/theme';
 import { Bouton, Carte, Champ, Choix, Formulaire, Interrupteur, styles } from '@/components/ui';
 import { partagerParticipation } from '@/lib/api';
 import { alerteDepuisBrouillon } from '@/lib/brouillon';
+import { estControle, libellePeriodicite, PERIODICITES_CONTROLE, regleControle } from '@/lib/controles';
 import { ajouterAuCalendrier, lienEtNotes } from '@/lib/calendrier';
 import { formatDate } from '@/lib/dates';
 import { supprimerFichier } from '@/lib/documents';
@@ -25,7 +26,7 @@ import type { Alerte, DocumentJoint, Priorite } from '@/lib/types';
 
 export default function FormulaireAlerte() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { tout, espaceActif, equipe, profil, brouillon, setBrouillon, enregistrerAlerte, supprimerAlerte } = useStore();
+  const { tout, espaceActif, equipe, profil, brouillon, setBrouillon, setAnnonce, enregistrerAlerte, supprimerAlerte, effectuerControle } = useStore();
   const existant = tout.alertes.find((a) => a.id === id);
   const espace = existant?.espace ?? espaceActif;
   const [partage, setPartage] = useState(existant?.partage ?? (espace === 'pro' && !!equipe));
@@ -47,11 +48,26 @@ export default function FormulaireAlerte() {
   const [partager, setPartager] = useState(depart.partagerParticipation ?? false);
   const [autresInvites, setAutresInvites] = useState<{ pseudo: string }[] | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  // Contrôle périodique (contrôle technique, extincteurs, VGP…)
+  const [periodicite, setPeriodicite] = useState<number | null>(depart.periodiciteMois ?? null);
+  const [equipement, setEquipement] = useState(depart.equipement ?? '');
+  const [organisme, setOrganisme] = useState(depart.organisme ?? '');
+  const [dateFait, setDateFait] = useState<Date | null>(null);
 
   // Le brouillon a été consommé par ce formulaire
   useEffect(() => () => setBrouillon(null), [setBrouillon]);
 
   const estEvenement = domaine(categorie).nature === 'evenement';
+  const controle = estControle(categorie);
+  const regle = regleControle(categorie);
+
+  const changerCategorie = (code: string) => {
+    setCategorie(code);
+    // Nouvelle catégorie de contrôle : périodicité réglementaire par défaut
+    const r = regleControle(code);
+    if (r && (!periodicite || regleControle(categorie)?.periodiciteMois === periodicite)) setPeriodicite(r.periodiciteMois);
+    if (!r) setPeriodicite(null);
+  };
 
   const construire = (): Alerte => ({
     id: existant?.id ?? idNouveau,
@@ -67,6 +83,10 @@ export default function FormulaireAlerte() {
     organisateurs: organisateurs.split(',').map((s) => s.trim()).filter(Boolean),
     dateLimiteReponse: depart.dateLimiteReponse ?? null,
     partagerParticipation: estEvenement && partager,
+    periodiciteMois: controle ? periodicite : null,
+    equipement: controle ? equipement.trim() : undefined,
+    organisme: controle ? organisme.trim() : undefined,
+    dernierControle: existant?.dernierControle ?? depart.dernierControle ?? null,
     espace,
     partage,
     service: partage ? service || undefined : undefined,
@@ -122,6 +142,19 @@ export default function FormulaireAlerte() {
     router.back();
   };
 
+  // Contrôle effectué : la fiche est close et le suivant est planifié (date du contrôle + périodicité)
+  const validerControle = async () => {
+    if (!existant || !dateFait) return;
+    await enregistrerAlerte(construire());
+    const suivant = await effectuerControle(existant.id, dateFait);
+    setAnnonce(
+      suivant
+        ? `Contrôle enregistré. Prochain « ${suivant.titre} » avant le ${formatDate(suivant.date)} : vous serez prévenu.`
+        : 'Contrôle enregistré.',
+    );
+    router.back();
+  };
+
   const supprimer = async () => {
     if (!existant) return;
     if (await confirmer('Supprimer cette alerte ?', existant.titre)) {
@@ -162,14 +195,50 @@ export default function FormulaireAlerte() {
         </Carte>
       )}
       <Champ label="Titre *" value={titre} onChangeText={setTitre} placeholder="Ex. Mariage de Julie et Marc" autoFocus={!existant && !brouillon} />
-      <ChoixCategorie valeur={categorie} onChange={setCategorie} />
-      <ChampDate label={estEvenement ? "Date de l'événement" : 'Échéance (à faire / à rendre pour le)'} valeur={date} onChange={setDate} />
+      <ChoixCategorie valeur={categorie} onChange={changerCategorie} />
+      {controle && (
+        <>
+          <Champ
+            label="Véhicule / équipement"
+            value={equipement}
+            onChangeText={setEquipement}
+            placeholder="Ex. AB-123-CD, chariot élévateur Linde, extincteurs entrepôt"
+          />
+          <Champ label="Organisme / centre de contrôle" value={organisme} onChangeText={setOrganisme} placeholder="Ex. Apave, Bureau Veritas, Dekra" />
+        </>
+      )}
+      <ChampDate
+        label={controle ? 'Prochain contrôle avant le' : estEvenement ? "Date de l'événement" : 'Échéance (à faire / à rendre pour le)'}
+        valeur={date}
+        onChange={setDate}
+      />
       <ChoixRappel
         echeance={date}
         valeur={new Date(date.getTime() - rappel * 60000)}
         onChange={(d) => setRappel(Math.round((date.getTime() - d.getTime()) / 60000))}
-        presets={PRESETS_ALERTE}
+        presets={controle ? PRESETS_CONTROLE : PRESETS_ALERTE}
       />
+      {controle && (
+        <>
+          <Choix<number>
+            label="Répéter"
+            valeur={periodicite ?? 0}
+            onChange={(v) => setPeriodicite(v || null)}
+            options={[...PERIODICITES_CONTROLE.map((m) => ({ valeur: m, libelle: libellePeriodicite(m) })), { valeur: 0, libelle: 'Jamais' }]}
+          />
+          <Carte accent="#B91C1C">
+            {regle && <Text style={styles.carteSousTitre}>{regle.regle}</Text>}
+            {depart.dernierControle && (
+              <Text style={styles.carteSousTitre}>Dernier contrôle le {formatDate(depart.dernierControle)}.</Text>
+            )}
+            <Text style={[styles.carteSousTitre, { color: couleurs.texte }]}>
+              {periodicite
+                ? `Quand le contrôle est fait, le suivant est planifié automatiquement (${libellePeriodicite(periodicite).toLowerCase()}).`
+                : 'Pas de répétition : choisissez une périodicité pour que le suivant soit planifié.'}
+            </Text>
+          </Carte>
+        </>
+      )}
 
       {estEvenement && (
         <>
@@ -235,7 +304,18 @@ export default function FormulaireAlerte() {
         onResponsable={setResponsable}
       />
       <Documents documents={documents} onRetirer={(d) => setDocuments((l) => l.filter((x) => x.id !== d.id))} />
-      {existant && <Interrupteur label="Terminée" valeur={terminee} onChange={setTerminee} />}
+      {existant && controle && periodicite && !existant.terminee ? (
+        dateFait ? (
+          <Carte accent={couleurs.succes}>
+            <ChampDate label="Date du contrôle effectué" valeur={dateFait} onChange={setDateFait} />
+            <Bouton label="Valider et planifier le suivant" onPress={validerControle} />
+          </Carte>
+        ) : (
+          <Bouton label="Contrôle effectué" variante="secondaire" onPress={() => setDateFait(new Date())} />
+        )
+      ) : (
+        existant && <Interrupteur label="Terminée" valeur={terminee} onChange={setTerminee} />
+      )}
       {message && <Text style={{ color: couleurs.texteDoux, paddingHorizontal: 4 }}>{message}</Text>}
       <Bouton label="Enregistrer" onPress={enregistrer} desactive={!titre.trim()} />
       {Platform.OS !== 'web' && <Bouton label="Ajouter à l'agenda du téléphone (avec le document)" variante="secondaire" onPress={versCalendrier} />}
