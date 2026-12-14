@@ -1,20 +1,72 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Pressable, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, Text, TextInput, View } from 'react-native';
 
-import { categorie, categoriesDuDomaine, DOMAINES, type Domaine } from '@/lib/nomenclature';
+import {
+  categorie,
+  categoriesDuDomaine,
+  COULEURS_PERSO,
+  domaine as domaineDe,
+  ICONES_PERSO,
+  nouveauDomaine,
+  nouvelleCategorie,
+  tousLesDomaines,
+  type Domaine,
+} from '@/lib/nomenclature';
+import { useStore } from '@/lib/store';
 import { couleurs } from './theme';
 import { styles } from './ui';
+
+type Icone = keyof typeof Ionicons.glyphMap;
 
 type Props = {
   valeur: string;
   onChange: (code: string) => void;
-  /** Domaines proposés (par défaut : tous) */
+  /** Domaines proposés (par défaut : tous). Les domaines personnels sont toujours proposés. */
   natures?: Domaine['nature'][];
 };
 
+function PastilleAjout({ libelle, onPress }: { libelle: string; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={[styles.pastille, styles.ligne, { gap: 4, borderWidth: 1, borderStyle: 'dashed', borderColor: couleurs.primaire, backgroundColor: couleurs.carte }]}
+    >
+      <Ionicons name="add" size={14} color={couleurs.primaire} />
+      <Text style={[styles.pastilleTexte, { color: couleurs.primaire }]}>{libelle}</Text>
+    </Pressable>
+  );
+}
+
 export function ChoixCategorie({ valeur, onChange, natures }: Props) {
-  const domaines = DOMAINES.filter((d) => !natures || natures.includes(d.nature));
-  const domaineActif = categorie(valeur).domaine;
+  const { domainesPerso, categoriesPerso, enregistrerNomenclature } = useStore();
+  const [creation, setCreation] = useState<'domaine' | 'categorie' | null>(null);
+  const [libelle, setLibelle] = useState('');
+  const [couleur, setCouleur] = useState(COULEURS_PERSO[0]);
+  const [icone, setIcone] = useState(ICONES_PERSO[0]);
+
+  const domaines = tousLesDomaines().filter((d) => d.perso || !natures || natures.includes(d.nature));
+  const domaineActif = domaineDe(valeur).code;
+
+  const fermer = () => {
+    setCreation(null);
+    setLibelle('');
+  };
+
+  const creer = async () => {
+    if (!libelle.trim()) return;
+    if (creation === 'domaine') {
+      const d = nouveauDomaine(libelle, couleur, icone);
+      const c = nouvelleCategorie(d.code, 'Général');
+      await enregistrerNomenclature([...domainesPerso, d], [...categoriesPerso, c]);
+      onChange(c.code);
+    } else {
+      const c = nouvelleCategorie(domaineActif, libelle);
+      await enregistrerNomenclature(domainesPerso, [...categoriesPerso, c]);
+      onChange(c.code);
+    }
+    fermer();
+  };
 
   return (
     <View style={styles.champ}>
@@ -25,14 +77,18 @@ export function ChoixCategorie({ valeur, onChange, natures }: Props) {
           return (
             <Pressable
               key={d.code}
-              onPress={() => onChange(categoriesDuDomaine(d.code)[0].code)}
+              onPress={() => {
+                const premiere = categoriesDuDomaine(d.code)[0];
+                if (premiere) onChange(premiere.code);
+              }}
               style={[styles.pastille, styles.ligne, { gap: 4 }, actif && { backgroundColor: d.couleur }]}
             >
-              <Ionicons name={d.icone as keyof typeof Ionicons.glyphMap} size={14} color={actif ? '#fff' : d.couleur} />
+              <Ionicons name={d.icone as Icone} size={14} color={actif ? '#fff' : d.couleur} />
               <Text style={[styles.pastilleTexte, actif && { color: '#fff' }]}>{d.libelle}</Text>
             </Pressable>
           );
         })}
+        <PastilleAjout libelle="Nouveau domaine" onPress={() => setCreation('domaine')} />
       </View>
       <View style={[styles.choix, { marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: couleurs.bordure }]}>
         {categoriesDuDomaine(domaineActif).map((c) => {
@@ -43,17 +99,69 @@ export function ChoixCategorie({ valeur, onChange, natures }: Props) {
             </Pressable>
           );
         })}
+        <PastilleAjout libelle="Nouvelle catégorie" onPress={() => setCreation('categorie')} />
       </View>
+
+      {creation && (
+        <View style={{ marginTop: 12, padding: 12, borderRadius: 10, backgroundColor: couleurs.fond, gap: 10 }}>
+          <Text style={styles.label}>
+            {creation === 'domaine' ? 'Nouveau domaine' : `Nouvelle catégorie dans « ${domaineDe(valeur).libelle} »`}
+          </Text>
+          <TextInput
+            autoFocus
+            value={libelle}
+            onChangeText={setLibelle}
+            onSubmitEditing={creer}
+            placeholder={creation === 'domaine' ? 'Ex. Sport, Association, Enfants…' : 'Ex. Exposé, Club de foot…'}
+            placeholderTextColor={couleurs.texteDoux}
+            style={[styles.input, { backgroundColor: couleurs.carte, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8 }]}
+          />
+          {creation === 'domaine' && (
+            <>
+              <View style={styles.choix}>
+                {COULEURS_PERSO.map((c) => (
+                  <Pressable
+                    key={c}
+                    accessibilityLabel={`Couleur ${c}`}
+                    onPress={() => setCouleur(c)}
+                    style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: c, borderWidth: couleur === c ? 3 : 0, borderColor: couleurs.texte }}
+                  />
+                ))}
+              </View>
+              <View style={styles.choix}>
+                {ICONES_PERSO.map((i) => (
+                  <Pressable
+                    key={i}
+                    accessibilityLabel={`Icône ${i}`}
+                    onPress={() => setIcone(i)}
+                    style={[styles.pastille, icone === i && { backgroundColor: couleur }]}
+                  >
+                    <Ionicons name={i as Icone} size={18} color={icone === i ? '#fff' : couleur} />
+                  </Pressable>
+                ))}
+              </View>
+            </>
+          )}
+          <View style={[styles.ligne, { justifyContent: 'flex-end', gap: 16 }]}>
+            <Pressable onPress={fermer}>
+              <Text style={{ color: couleurs.texteDoux, fontWeight: '600' }}>Annuler</Text>
+            </Pressable>
+            <Pressable onPress={creer} disabled={!libelle.trim()}>
+              <Text style={{ color: libelle.trim() ? couleurs.primaire : couleurs.texteDoux, fontWeight: '700' }}>Créer</Text>
+            </Pressable>
+          </View>
+        </View>
+      )}
     </View>
   );
 }
 
 export function PastilleCategorie({ code }: { code?: string }) {
   const c = categorie(code);
-  const d = DOMAINES.find((x) => x.code === c.domaine)!;
+  const d = domaineDe(code);
   return (
     <View style={[styles.ligne, { gap: 4 }]}>
-      <Ionicons name={d.icone as keyof typeof Ionicons.glyphMap} size={13} color={d.couleur} />
+      <Ionicons name={d.icone as Icone} size={13} color={d.couleur} />
       <Text style={{ fontSize: 12, color: d.couleur, fontWeight: '600' }}>{c.libelle}</Text>
     </View>
   );

@@ -1,4 +1,5 @@
 import { dateLimiteResiliation } from './contrats';
+import { domaine, toutesLesCategories } from './nomenclature';
 import type { Contrat, Extraction, Profil } from './types';
 
 /**
@@ -35,7 +36,13 @@ const aujourdhui = () => {
 export async function analyserDocument(source: SourceAnalyse) {
   const { extraction } = await appel<{ extraction: Extraction }>('/api/analyser', {
     method: 'POST',
-    body: JSON.stringify({ source, aujourdhui: aujourdhui() }),
+    body: JSON.stringify({
+      source,
+      aujourdhui: aujourdhui(),
+      categoriesPerso: toutesLesCategories()
+        .filter((c) => c.perso)
+        .map((c) => ({ code: c.code, libelle: c.libelle, domaine: domaine(c.code).libelle })),
+    }),
   });
   return extraction;
 }

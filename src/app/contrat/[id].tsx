@@ -11,7 +11,7 @@ import { couleurs } from '@/components/theme';
 import { Badge, Bouton, Carte, Champ, Choix, Formulaire, Interrupteur, styles, Titre } from '@/components/ui';
 import { chargerOffres, envoyerLead, retirerLeads, type Offre } from '@/lib/api';
 import { notesDepuisExtraction } from '@/lib/brouillon';
-import { ajouterAuCalendrier } from '@/lib/calendrier';
+import { ajouterAuCalendrier, lienEtNotes } from '@/lib/calendrier';
 import { TEXTE_CONSENTEMENT, nouveauConsentement } from '@/lib/consentement';
 import { dateLimiteResiliation, formatMontant } from '@/lib/contrats';
 import { depuisDateExtraite, formatDate, joursAvant, libelleEcheance, nouvelId } from '@/lib/dates';
@@ -64,6 +64,7 @@ export default function FormulaireContrat() {
   const { contrats, profil, brouillon, setBrouillon, enregistrerContrat, supprimerContrat, enregistrerProfil } = useStore();
   const existant = contrats.find((c) => c.id === id);
   const depart = initial(existant, id === 'nouveau' ? brouillon : null);
+  const [idNouveau] = useState(() => depart.id); // identifiant stable d'une nouvelle fiche
 
   const [nom, setNom] = useState(depart.nom);
   const [partenaire, setPartenaire] = useState(depart.partenaire);
@@ -102,7 +103,7 @@ export default function FormulaireContrat() {
   const montantValide = montantNum === null || !isNaN(montantNum);
 
   const brouillonContrat: Contrat = {
-    id: existant?.id ?? depart.id,
+    id: existant?.id ?? idNouveau,
     nom: nom.trim(),
     partenaire: partenaire.trim(),
     reference: reference.trim(),
@@ -143,11 +144,18 @@ export default function FormulaireContrat() {
 
   const versCalendrier = async () => {
     if (!limite) return;
+    await enregistrerContrat(brouillonContrat);
+    const { url, notes: n } = lienEtNotes(
+      `/contrat/${brouillonContrat.id}`,
+      `Dernier jour pour résilier avant reconduction.\n${reference ? `Réf. ${reference}\n` : ''}${notes}`,
+      documents,
+    );
     const ok = await ajouterAuCalendrier({
       titre: `Résilier « ${nom.trim()} » (${partenaire.trim() || 'contrat'})`,
       debut: limite,
       journeeEntiere: true,
-      notes: `Dernier jour pour résilier avant reconduction.\n${reference ? `Réf. ${reference}\n` : ''}${notes}`,
+      notes: n,
+      url,
       rappelJoursAvant: 15,
     });
     setMessage(ok ? 'Date limite ajoutée au calendrier du téléphone (rappel 15 jours avant).' : "Impossible d'accéder au calendrier.");

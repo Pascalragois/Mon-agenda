@@ -1,12 +1,15 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Stack } from 'expo-router/stack';
 import { useEffect, useState } from 'react';
+import { Platform, Text } from 'react-native';
 
 import { ChampDate } from '@/components/ChampDate';
 import { ChoixCategorie } from '@/components/ChoixCategorie';
 import { Documents } from '@/components/Documents';
 import { confirmer } from '@/components/confirmer';
+import { couleurs } from '@/components/theme';
 import { Bouton, Champ, Choix, Formulaire } from '@/components/ui';
+import { ajouterAuCalendrier, lienEtNotes } from '@/lib/calendrier';
 import { notesDepuisExtraction } from '@/lib/brouillon';
 import { depuisDateExtraite, nouvelId } from '@/lib/dates';
 import { supprimerFichier } from '@/lib/documents';
@@ -37,9 +40,11 @@ export default function FormulaireRendezVous() {
   const [notes, setNotes] = useState(existant?.notes ?? (e ? notesDepuisExtraction(e) : ''));
   const [rappel, setRappel] = useState<number | null>(existant ? existant.rappelMinutes : 30);
 
-  const enregistrer = async () => {
-    await enregistrerRendezVous({
-      id: existant?.id ?? nouvelId(),
+  const [idNouveau] = useState(nouvelId);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const construire = () => ({
+      id: existant?.id ?? idNouveau,
       titre: titre.trim(),
       date: date.toISOString(),
       dureeMinutes: duree,
@@ -50,8 +55,27 @@ export default function FormulaireRendezVous() {
       categorie,
       documents,
       notificationId: existant?.notificationId,
-    });
+  });
+
+  const enregistrer = async () => {
+    await enregistrerRendezVous(construire());
     router.back();
+  };
+
+  const versCalendrier = async () => {
+    const rdv = construire();
+    await enregistrerRendezVous(rdv);
+    const { url, notes: n } = lienEtNotes(`/rendez-vous/${rdv.id}`, rdv.notes, rdv.documents);
+    const ok = await ajouterAuCalendrier({
+      titre: rdv.titre,
+      debut: new Date(rdv.date),
+      fin: new Date(new Date(rdv.date).getTime() + rdv.dureeMinutes * 60000),
+      lieu: rdv.lieu || undefined,
+      notes: n,
+      url,
+      rappelMinutesAvant: rdv.rappelMinutes ?? undefined,
+    });
+    setMessage(ok ? "Ajouté à l'agenda du téléphone." : "Impossible d'accéder au calendrier.");
   };
 
   const supprimer = async () => {
@@ -97,7 +121,11 @@ export default function FormulaireRendezVous() {
       />
       <Champ label="Notes" value={notes} onChangeText={setNotes} multiline placeholder="Ordre du jour, documents à apporter…" />
       <Documents documents={documents} onRetirer={(d) => setDocuments((l) => l.filter((x) => x.id !== d.id))} />
+      {message && <Text style={{ color: couleurs.texteDoux, paddingHorizontal: 4 }}>{message}</Text>}
       <Bouton label="Enregistrer" onPress={enregistrer} desactive={!titre.trim()} />
+      {Platform.OS !== 'web' && (
+        <Bouton label="Ajouter à l'agenda du téléphone (avec le document)" variante="secondaire" onPress={versCalendrier} desactive={!titre.trim()} />
+      )}
       {existant && <Bouton label="Supprimer" variante="danger" onPress={supprimer} />}
     </Formulaire>
   );

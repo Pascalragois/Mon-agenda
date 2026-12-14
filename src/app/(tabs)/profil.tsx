@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Text } from 'react-native';
 
@@ -57,6 +58,9 @@ export default function Profil() {
       <Champ label="Pseudo visible par les autres invités" value={pseudo} onChangeText={setPseudo} placeholder="Ex. Pascal R." />
       {(!emailValide || !cpValide) && <Text style={{ color: couleurs.danger }}>E-mail ou code postal invalide.</Text>}
       <Bouton label="Enregistrer" onPress={enregistrer} desactive={!emailValide || !cpValide} />
+
+      <Titre>Rangement</Titre>
+      <Bouton label="Mes catégories (créer, renommer, supprimer)" variante="secondaire" onPress={() => router.push('/categories')} />
 
       <Titre>Offres partenaires</Titre>
       <Carte>

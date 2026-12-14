@@ -1,5 +1,18 @@
 import * as Calendar from 'expo-calendar';
+import * as Linking from 'expo-linking';
 import { Platform } from 'react-native';
+
+import type { DocumentJoint } from './types';
+
+/**
+ * Lien qui rouvre la fiche dans Mon Agenda (avec ses documents) depuis l'événement du calendrier,
+ * et notes complétées par la liste des documents joints.
+ */
+export function lienEtNotes(chemin: string, notes: string, documents: DocumentJoint[] = []) {
+  const url = Linking.createURL(chemin);
+  const docs = documents.length ? `\n\n📎 Document(s) : ${documents.map((d) => d.nom).join(', ')}` : '';
+  return { url, notes: `${notes}${docs}\n\nOuvrir dans Mon Agenda : ${url}`.trim() };
+}
 
 /** Ajoute un événement dans le calendrier du téléphone. Renvoie false si impossible. */
 export async function ajouterAuCalendrier(e: {
@@ -9,7 +22,9 @@ export async function ajouterAuCalendrier(e: {
   journeeEntiere?: boolean;
   lieu?: string;
   notes?: string;
+  url?: string;
   rappelJoursAvant?: number;
+  rappelMinutesAvant?: number;
 }): Promise<boolean> {
   if (Platform.OS === 'web') return false;
   const { status } = await Calendar.requestCalendarPermissions();
@@ -33,7 +48,13 @@ export async function ajouterAuCalendrier(e: {
     allDay: e.journeeEntiere ?? false,
     location: e.lieu,
     notes: e.notes,
-    alarms: e.rappelJoursAvant ? [{ relativeOffset: -e.rappelJoursAvant * 24 * 60 }] : undefined,
+    url: e.url,
+    alarms:
+      e.rappelMinutesAvant != null
+        ? [{ relativeOffset: -e.rappelMinutesAvant }]
+        : e.rappelJoursAvant
+          ? [{ relativeOffset: -e.rappelJoursAvant * 24 * 60 }]
+          : undefined,
   });
   return true;
 }

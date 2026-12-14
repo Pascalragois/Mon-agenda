@@ -1,6 +1,7 @@
 /**
  * Nomenclature de rangement : DOMAINE-CATÉGORIE (ex. TEL-MOB, ASS-AUTO, EVT-MAR).
  * `comparable` = un concurrent peut proposer une offre de remplacement (éligible aux offres partenaires).
+ * L'utilisateur peut ajouter ses propres domaines et catégories (`perso: true`), enregistrés sur son téléphone.
  * Ce fichier est partagé entre l'app et le serveur (route /api/analyser).
  */
 export type Domaine = {
@@ -9,6 +10,7 @@ export type Domaine = {
   icone: string; // nom Ionicons
   couleur: string;
   nature: 'evenement' | 'contrat' | 'rappel';
+  perso?: boolean;
 };
 
 export type Categorie = {
@@ -16,9 +18,10 @@ export type Categorie = {
   domaine: string;
   libelle: string;
   comparable: boolean;
+  perso?: boolean;
 };
 
-export const DOMAINES: Domaine[] = [
+const DOMAINES_BASE: Domaine[] = [
   { code: 'EVT', libelle: 'Événements & invitations', icone: 'gift-outline', couleur: '#DB2777', nature: 'evenement' },
   { code: 'TEL', libelle: 'Télécom', icone: 'phone-portrait-outline', couleur: '#2563EB', nature: 'contrat' },
   { code: 'ENE', libelle: 'Énergie & eau', icone: 'flash-outline', couleur: '#CA8A04', nature: 'contrat' },
@@ -27,6 +30,8 @@ export const DOMAINES: Domaine[] = [
   { code: 'ABO', libelle: 'Abonnements', icone: 'tv-outline', couleur: '#EA580C', nature: 'contrat' },
   { code: 'VEH', libelle: 'Véhicule', icone: 'car-outline', couleur: '#475569', nature: 'contrat' },
   { code: 'LOG', libelle: 'Logement', icone: 'home-outline', couleur: '#65A30D', nature: 'contrat' },
+  { code: 'EDU', libelle: 'École & études', icone: 'school-outline', couleur: '#0891B2', nature: 'rappel' },
+  { code: 'TRA', libelle: 'Travail', icone: 'briefcase-outline', couleur: '#4F46E5', nature: 'rappel' },
   { code: 'SAN', libelle: 'Santé', icone: 'medkit-outline', couleur: '#DC2626', nature: 'rappel' },
   { code: 'ADM', libelle: 'Administratif', icone: 'folder-open-outline', couleur: '#64748B', nature: 'rappel' },
   { code: 'DIV', libelle: 'Divers', icone: 'ellipsis-horizontal-circle-outline', couleur: '#94A3B8', nature: 'rappel' },
@@ -39,7 +44,7 @@ const c = (code: string, libelle: string, comparable = false): Categorie => ({
   comparable,
 });
 
-export const CATEGORIES: Categorie[] = [
+const CATEGORIES_BASE: Categorie[] = [
   c('EVT-MAR', 'Mariage / PACS'),
   c('EVT-ANN', 'Anniversaire'),
   c('EVT-BAP', 'Baptême / communion'),
@@ -81,6 +86,16 @@ export const CATEGORIES: Categorie[] = [
   c('LOG-BAIL', 'Bail / loyer'),
   c('LOG-ENT', 'Entretien (chaudière, alarme…)', true),
 
+  c('EDU-DEV', 'Devoir à rendre'),
+  c('EDU-EXA', 'Contrôle / examen'),
+  c('EDU-INS', 'Inscription / dossier'),
+  c('EDU-REU', 'Réunion / parents-profs'),
+  c('EDU-AUT', 'Autre (école)'),
+
+  c('TRA-TAC', 'Tâche / échéance'),
+  c('TRA-REU', 'Réunion'),
+  c('TRA-ADM', 'Démarche RH / note de frais'),
+
   c('SAN-RDV', 'Rendez-vous médical'),
   c('SAN-VAC', 'Vaccin / suivi'),
 
@@ -91,24 +106,86 @@ export const CATEGORIES: Categorie[] = [
   c('DIV-AUT', 'Divers'),
 ];
 
-export const CODES_CATEGORIES = CATEGORIES.map((x) => x.code) as [string, ...string[]];
+/** Codes de base (stables) : utilisés par le serveur pour valider les leads. */
+export const CODES_CATEGORIES = CATEGORIES_BASE.map((x) => x.code) as [string, ...string[]];
+
+// Domaines et catégories créés par l'utilisateur (mis à jour par le store)
+let domainesPerso: Domaine[] = [];
+let categoriesPerso: Categorie[] = [];
+
+export function definirPersonnalisees(domaines: Domaine[], categories: Categorie[]) {
+  domainesPerso = domaines.map((d) => ({ ...d, perso: true }));
+  categoriesPerso = categories.map((c) => ({ ...c, comparable: false, perso: true }));
+}
+
+export function tousLesDomaines(): Domaine[] {
+  const divers = DOMAINES_BASE[DOMAINES_BASE.length - 1];
+  return [...DOMAINES_BASE.slice(0, -1), ...domainesPerso, divers];
+}
+
+export function toutesLesCategories(): Categorie[] {
+  return [...CATEGORIES_BASE, ...categoriesPerso];
+}
 
 export function categorie(code?: string | null): Categorie {
-  return CATEGORIES.find((x) => x.code === code) ?? CATEGORIES[CATEGORIES.length - 1];
+  return toutesLesCategories().find((x) => x.code === code) ?? CATEGORIES_BASE[CATEGORIES_BASE.length - 1];
 }
 
 export function domaine(code?: string | null): Domaine {
   const d = categorie(code).domaine;
-  return DOMAINES.find((x) => x.code === d) ?? DOMAINES[DOMAINES.length - 1];
+  return tousLesDomaines().find((x) => x.code === d) ?? DOMAINES_BASE[DOMAINES_BASE.length - 1];
 }
 
 export function categoriesDuDomaine(codeDomaine: string) {
-  return CATEGORIES.filter((x) => x.domaine === codeDomaine);
+  return toutesLesCategories().filter((x) => x.domaine === codeDomaine);
 }
+
+const sansAccents = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '');
+
+/** Code unique à partir d'un libellé : « Sport » -> SPO, puis SPO2… */
+function codeUnique(base: string, longueur: number, existants: string[]) {
+  const racine = (sansAccents(base).slice(0, longueur) || 'PER').padEnd(3, 'X');
+  let code = racine;
+  for (let i = 2; existants.includes(code); i++) code = `${racine}${i}`;
+  return code;
+}
+
+export function nouveauDomaine(libelle: string, couleur: string, icone: string): Domaine {
+  const code = codeUnique(libelle, 3, tousLesDomaines().map((d) => d.code));
+  return { code, libelle: libelle.trim(), couleur, icone, nature: 'rappel', perso: true };
+}
+
+export function nouvelleCategorie(codeDomaine: string, libelle: string): Categorie {
+  const existants = toutesLesCategories().map((c) => c.code);
+  const suffixe = codeUnique(libelle, 4, []);
+  let code = `${codeDomaine}-${suffixe}`;
+  for (let i = 2; existants.includes(code); i++) code = `${codeDomaine}-${suffixe}${i}`;
+  return { code, domaine: codeDomaine, libelle: libelle.trim(), comparable: false, perso: true };
+}
+
+/** Couleurs et icônes proposées pour un nouveau domaine. */
+export const COULEURS_PERSO = ['#0EA5E9', '#14B8A6', '#F59E0B', '#EF4444', '#8B5CF6', '#EC4899', '#84CC16', '#6B7280'];
+export const ICONES_PERSO = [
+  'star-outline',
+  'football-outline',
+  'musical-notes-outline',
+  'airplane-outline',
+  'paw-outline',
+  'heart-outline',
+  'construct-outline',
+  'people-outline',
+  'book-outline',
+  'cart-outline',
+];
 
 /** Texte compact injecté dans le prompt d'extraction. */
 export function nomenclatureTexte() {
-  return DOMAINES.map(
-    (d) => `${d.code} ${d.libelle}: ` + categoriesDuDomaine(d.code).map((x) => `${x.code} (${x.libelle})`).join(', '),
+  return DOMAINES_BASE.map(
+    (d) => `${d.code} ${d.libelle}: ` + CATEGORIES_BASE.filter((x) => x.domaine === d.code).map((x) => `${x.code} (${x.libelle})`).join(', '),
   ).join('\n');
 }

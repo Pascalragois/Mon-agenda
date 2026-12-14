@@ -1,3 +1,5 @@
+import type { Categorie, Domaine } from './nomenclature';
+
 export type DocumentJoint = {
   id: string;
   nom: string;
@@ -26,7 +28,8 @@ export type Priorite = 'basse' | 'normale' | 'haute';
 export type Alerte = {
   id: string;
   titre: string;
-  date: string; // ISO
+  date: string; // ISO : échéance (date de rendu, date de l'événement…)
+  rappelMinutes?: number; // notification X minutes avant l'échéance (0 = à l'heure)
   priorite: Priorite;
   notes: string;
   terminee: boolean;
@@ -82,6 +85,8 @@ export type Donnees = {
   alertes: Alerte[];
   contrats: Contrat[];
   profil: Profil;
+  domainesPerso: Domaine[];
+  categoriesPerso: Categorie[];
 };
 
 /** Résultat renvoyé par /api/analyser (voir src/server/extraction.ts). */

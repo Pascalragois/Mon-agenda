@@ -66,7 +66,10 @@ export function planifierRendezVous(rdv: RendezVous) {
 
 export function planifierAlerte(a: Alerte) {
   if (a.terminee) return Promise.resolve(null);
-  return planifier(`🔔 ${a.titre}`, a.notes || 'Alerte', new Date(a.date));
+  const avant = a.rappelMinutes ?? 0;
+  const quand = new Date(new Date(a.date).getTime() - avant * 60 * 1000);
+  const corps = avant > 0 ? `Échéance : ${formatDate(a.date)} à ${formatHeure(a.date)}` : a.notes.split('\n')[0] || 'Alerte';
+  return planifier(`🔔 ${a.titre}`, corps, quand);
 }
 
 /** Rappel 7 jours avant la date limite de résiliation, à 9h. */

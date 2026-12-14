@@ -3,7 +3,10 @@ import { router } from 'expo-router';
 import { ScrollView, Text, View } from 'react-native';
 
 import { couleurs } from '@/components/theme';
+import { PastilleCategorie } from '@/components/ChoixCategorie';
 import { Carte, styles, Titre } from '@/components/ui';
+import { elementsAgenda, type ElementAgenda } from '@/lib/agenda';
+import { domaine } from '@/lib/nomenclature';
 import {
   COULEURS_STATUT,
   coutAnnuel,
@@ -23,18 +26,31 @@ function Compteur({ valeur, libelle, couleur }: { valeur: number | string; libel
   );
 }
 
+function LigneAgenda({ e, avecJour }: { e: ElementAgenda; avecJour?: boolean }) {
+  const quand = avecJour ? (e.journeeEntiere ? formatDate(e.date) : formatDateHeure(e.date)) : e.journeeEntiere ? '' : formatHeure(e.date);
+  return (
+    <Carte accent={domaine(e.categorie).couleur} onPress={() => router.push(e.route)}>
+      <View style={styles.ligne}>
+        <Text style={[styles.carteTitre, { flex: 1 }]}>{e.titre}</Text>
+        {e.nbDocuments > 0 && <Ionicons name="attach" size={18} color={couleurs.primaire} />}
+      </View>
+      <PastilleCategorie code={e.categorie} />
+      {!!quand && <Text style={styles.carteSousTitre}>{quand}</Text>}
+    </Carte>
+  );
+}
+
 export default function Accueil() {
   const { rendezVous, alertes, contrats } = useStore();
   const maintenant = new Date();
 
-  const rdvAujourdhui = rendezVous
-    .filter((r) => memeJour(new Date(r.date), maintenant))
-    .sort((a, b) => a.date.localeCompare(b.date));
-
-  const prochainsRdv = rendezVous
-    .filter((r) => new Date(r.date) > maintenant && !memeJour(new Date(r.date), maintenant))
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .slice(0, 3);
+  const finSemaine = new Date(maintenant.getFullYear(), maintenant.getMonth(), maintenant.getDate() + 7).toISOString();
+  const debutJour = new Date(maintenant.getFullYear(), maintenant.getMonth(), maintenant.getDate()).toISOString();
+  const aVenir = elementsAgenda(rendezVous, alertes, contrats).filter(
+    (e) => !e.terminee && e.date >= debutJour && e.date < finSemaine,
+  );
+  const aujourdhui = aVenir.filter((e) => memeJour(new Date(e.date), maintenant));
+  const semaine = aVenir.filter((e) => !memeJour(new Date(e.date), maintenant));
 
   const alertesActives = alertes
     .filter((a) => !a.terminee)
@@ -67,20 +83,15 @@ export default function Accueil() {
       </Carte>
 
       <View style={[styles.ligne, { alignItems: 'stretch' }]}>
-        <Compteur valeur={rdvAujourdhui.length} libelle="RDV aujourd'hui" couleur={couleurs.rdv} />
+        <Compteur valeur={aujourdhui.length} libelle="Aujourd'hui" couleur={couleurs.rdv} />
         <Compteur valeur={alertesActives.length} libelle="Alertes actives" couleur={couleurs.alerte} />
         <Compteur valeur={contratsASurveiller.length} libelle="Contrats à revoir" couleur={couleurs.contrat} />
       </View>
 
       <Titre>{"Aujourd'hui"}</Titre>
-      {rdvAujourdhui.length === 0 && <Text style={styles.carteSousTitre}>{"Aucun rendez-vous aujourd'hui."}</Text>}
-      {rdvAujourdhui.map((r) => (
-        <Carte key={r.id} accent={couleurs.rdv} onPress={() => router.push(`/rendez-vous/${r.id}`)}>
-          <Text style={styles.carteTitre}>
-            {formatHeure(r.date)} · {r.titre}
-          </Text>
-          {!!r.lieu && <Text style={styles.carteSousTitre}>📍 {r.lieu}</Text>}
-        </Carte>
+      {aujourdhui.length === 0 && <Text style={styles.carteSousTitre}>{"Rien de prévu aujourd'hui."}</Text>}
+      {aujourdhui.map((e) => (
+        <LigneAgenda key={e.cle} e={e} />
       ))}
 
       {enRetard.length > 0 && (
@@ -97,14 +108,11 @@ export default function Accueil() {
         </>
       )}
 
-      {prochainsRdv.length > 0 && (
+      {semaine.length > 0 && (
         <>
-          <Titre>Prochains rendez-vous</Titre>
-          {prochainsRdv.map((r) => (
-            <Carte key={r.id} accent={couleurs.rdv} onPress={() => router.push(`/rendez-vous/${r.id}`)}>
-              <Text style={styles.carteTitre}>{r.titre}</Text>
-              <Text style={styles.carteSousTitre}>{formatDateHeure(r.date)}</Text>
-            </Carte>
+          <Titre>Dans les 7 prochains jours</Titre>
+          {semaine.map((e) => (
+            <LigneAgenda key={e.cle} e={e} avecJour />
           ))}
         </>
       )}

@@ -8,6 +8,7 @@ import {
   planifierContrat,
   planifierRendezVous,
 } from './notifications';
+import { definirPersonnalisees, type Categorie, type Domaine } from './nomenclature';
 import type { Alerte, Brouillon, Contrat, Donnees, Profil, RendezVous } from './types';
 
 const CLE = 'mon-agenda/donnees/v1';
@@ -21,13 +22,22 @@ const PROFIL_VIDE: Profil = {
   pseudo: '',
   consentementOffres: null,
 };
-const VIDE: Donnees = { rendezVous: [], alertes: [], contrats: [], profil: PROFIL_VIDE };
+const VIDE: Donnees = {
+  rendezVous: [],
+  alertes: [],
+  contrats: [],
+  profil: PROFIL_VIDE,
+  domainesPerso: [],
+  categoriesPerso: [],
+};
 
 /** Complète les données d'une ancienne version et génère l'identifiant anonyme de l'appareil. */
 function normaliser(brut: Partial<Donnees>): Donnees {
   const profil = { ...PROFIL_VIDE, ...brut.profil };
   if (!profil.appareilId) profil.appareilId = randomUUID();
-  return { ...VIDE, ...brut, profil };
+  const donnees = { ...VIDE, ...brut, profil };
+  definirPersonnalisees(donnees.domainesPerso, donnees.categoriesPerso);
+  return donnees;
 }
 
 type Store = Donnees & {
@@ -35,6 +45,7 @@ type Store = Donnees & {
   brouillon: Brouillon | null;
   setBrouillon: (b: Brouillon | null) => void;
   enregistrerProfil: (p: Profil) => Promise<void>;
+  enregistrerNomenclature: (domaines: Domaine[], categories: Categorie[]) => Promise<void>;
   enregistrerRendezVous: (rdv: RendezVous) => Promise<void>;
   supprimerRendezVous: (id: string) => Promise<void>;
   enregistrerAlerte: (a: Alerte) => Promise<void>;
@@ -77,6 +88,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const sauver = useCallback(async (suivant: Donnees) => {
     ref.current = suivant;
+    definirPersonnalisees(suivant.domainesPerso, suivant.categoriesPerso);
     setDonnees(suivant);
     await AsyncStorage.setItem(CLE, JSON.stringify(suivant));
   }, []);
@@ -153,6 +165,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [sauver],
   );
 
+  const enregistrerNomenclature = useCallback(
+    async (domainesPerso: Domaine[], categoriesPerso: Categorie[]) => {
+      await sauver({ ...ref.current, domainesPerso, categoriesPerso });
+    },
+    [sauver],
+  );
+
   const valeur = useMemo<Store>(
     () => ({
       ...donnees,
@@ -160,6 +179,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       brouillon,
       setBrouillon,
       enregistrerProfil,
+      enregistrerNomenclature,
       enregistrerRendezVous,
       supprimerRendezVous,
       enregistrerAlerte,
@@ -174,6 +194,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       brouillon,
       setBrouillon,
       enregistrerProfil,
+      enregistrerNomenclature,
       enregistrerRendezVous,
       supprimerRendezVous,
       enregistrerAlerte,

@@ -5,7 +5,7 @@ import { FlatList, Text, TextInput, View } from 'react-native';
 import { couleurs } from '@/components/theme';
 import { PastilleCategorie } from '@/components/ChoixCategorie';
 import { Badge, BoutonAjout, BoutonScanner, Carte, FiltreDomaines, styles, Vide } from '@/components/ui';
-import { DOMAINES, domaine } from '@/lib/nomenclature';
+import { domaine, tousLesDomaines } from '@/lib/nomenclature';
 import {
   COULEURS_STATUT,
   formatMontant,
@@ -22,7 +22,7 @@ export default function ListeContrats() {
   const { contrats } = useStore();
   const [recherche, setRecherche] = useState('');
   const [filtreDomaine, setFiltreDomaine] = useState<string | null>(null);
-  const domainesPresents = DOMAINES.filter((d) => contrats.some((c) => domaine(c.categorie).code === d.code));
+  const domainesPresents = tousLesDomaines().filter((d) => contrats.some((c) => domaine(c.categorie).code === d.code));
 
   const q = recherche.trim().toLowerCase();
   const liste = contrats

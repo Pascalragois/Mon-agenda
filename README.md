@@ -1,6 +1,20 @@
 # Mon Agenda — rendez-vous, alertes, contrats
 
-Application mobile Expo (SDK 58, Expo Router, TypeScript) pour gérer :
+Application mobile Expo (SDK 58, Expo Router, TypeScript) : le rappel de tout ce qu'on a à faire,
+avec le document qui va avec. Exemple : un élève scanne la consigne d'un devoir, l'app crée l'alerte
+« à rendre le 18 » avec un rappel 2 jours avant, le document reste attaché et l'ensemble peut être
+ajouté à l'agenda du téléphone.
+
+- **Agenda** : vue unique, jour par jour, des rendez-vous, alertes / devoirs / invitations et dates
+  limites de résiliation ; un trombone signale les documents joints.
+- **Alertes** : une échéance + un rappel (à l'heure, 1 h avant, la veille, 2 jours, 1 semaine).
+- **Agenda du téléphone** : export de l'alerte, du rendez-vous ou de la date de résiliation, avec la liste
+  des documents et un lien qui rouvre la fiche (et ses documents) dans l'app.
+- **Nomenclature personnalisable** : en plus des catégories proposées (dont École & études, Travail),
+  l'utilisateur crée ses domaines et catégories depuis n'importe quelle fiche ou depuis Profil › Mes catégories ;
+  elles sont transmises à la lecture automatique pour le classement.
+
+Fonctions détaillées :
 
 - **Rendez-vous** : date/heure, durée, lieu, contact, notes, rappel (15 min, 30 min, 1 h, la veille).
 - **Alertes** : échéances et tâches avec priorité, notification à l'heure prévue, marquage « terminée ».

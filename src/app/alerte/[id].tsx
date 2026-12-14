@@ -12,8 +12,8 @@ import { couleurs } from '@/components/theme';
 import { Bouton, Carte, Champ, Choix, Formulaire, Interrupteur, styles } from '@/components/ui';
 import { partagerParticipation } from '@/lib/api';
 import { notesDepuisExtraction } from '@/lib/brouillon';
-import { ajouterAuCalendrier } from '@/lib/calendrier';
-import { depuisDateExtraite, formatDate, nouvelId } from '@/lib/dates';
+import { ajouterAuCalendrier, lienEtNotes } from '@/lib/calendrier';
+import { depuisDateExtraite, formatDate, formatDateHeure, nouvelId } from '@/lib/dates';
 import { supprimerFichier } from '@/lib/documents';
 import { empreinteEvenement } from '@/lib/evenements';
 import { categorie as infoCategorie, domaine } from '@/lib/nomenclature';
@@ -35,6 +35,8 @@ function initial(existant: Alerte | undefined, brouillon: ReturnType<typeof useS
     id: nouvelId(),
     titre: e?.titre ?? '',
     date: (depuisDateExtraite(e?.date) ?? dateParDefaut()).toISOString(),
+    // Document scanné : prévenir la veille ; alerte saisie à la main : à l'heure indiquée
+    rappelMinutes: e ? 1440 : 0,
     priorite: 'normale',
     notes: e ? notesDepuisExtraction(e) : '',
     terminee: false,
@@ -52,10 +54,12 @@ export default function FormulaireAlerte() {
   const { alertes, profil, brouillon, setBrouillon, enregistrerAlerte, supprimerAlerte } = useStore();
   const existant = alertes.find((a) => a.id === id);
   const depart = initial(existant, id === 'nouveau' ? brouillon : null);
+  const [idNouveau] = useState(() => depart.id); // identifiant stable d'une nouvelle fiche
 
   const [titre, setTitre] = useState(depart.titre);
   const [date, setDate] = useState(new Date(depart.date));
   const [priorite, setPriorite] = useState<Priorite>(depart.priorite);
+  const [rappel, setRappel] = useState(depart.rappelMinutes ?? 0);
   const [notes, setNotes] = useState(depart.notes);
   const [terminee, setTerminee] = useState(depart.terminee);
   const [categorie, setCategorie] = useState(depart.categorie ?? 'DIV-AUT');
@@ -72,12 +76,13 @@ export default function FormulaireAlerte() {
   const estEvenement = domaine(categorie).nature === 'evenement';
 
   const construire = (): Alerte => ({
-    id: existant?.id ?? depart.id,
+    id: existant?.id ?? idNouveau,
     titre: titre.trim(),
     date: date.toISOString(),
     priorite,
     notes: notes.trim(),
     terminee,
+    rappelMinutes: rappel,
     categorie,
     documents,
     lieu: lieu.trim(),
@@ -145,12 +150,16 @@ export default function FormulaireAlerte() {
   };
 
   const versCalendrier = async () => {
+    const alerte = construire();
+    await enregistrerAlerte(alerte); // la fiche doit exister pour que le lien du calendrier l'ouvre
+    const { url, notes: notesAgenda } = lienEtNotes(`/alerte/${alerte.id}`, alerte.notes, alerte.documents);
     const ok = await ajouterAuCalendrier({
-      titre: titre.trim(),
+      titre: alerte.titre,
       debut: date,
-      lieu: lieu.trim() || undefined,
-      notes: notes.trim() || undefined,
-      rappelJoursAvant: estEvenement ? 7 : 1,
+      lieu: alerte.lieu || undefined,
+      notes: notesAgenda,
+      url,
+      rappelMinutesAvant: rappel,
     });
     setMessage(ok ? 'Ajouté au calendrier du téléphone.' : "Impossible d'accéder au calendrier.");
   };
@@ -169,7 +178,24 @@ export default function FormulaireAlerte() {
       )}
       <Champ label="Titre *" value={titre} onChangeText={setTitre} placeholder="Ex. Mariage de Julie et Marc" autoFocus={!existant && !brouillon} />
       <ChoixCategorie valeur={categorie} onChange={setCategorie} />
-      <ChampDate label={estEvenement ? "Date de l'événement" : 'Me prévenir le'} valeur={date} onChange={setDate} />
+      <ChampDate label={estEvenement ? "Date de l'événement" : 'Échéance (à faire / à rendre pour le)'} valeur={date} onChange={setDate} />
+      <Choix<number>
+        label="Me prévenir"
+        valeur={rappel}
+        onChange={setRappel}
+        options={[
+          { valeur: 0, libelle: "À l'heure" },
+          { valeur: 60, libelle: '1 h avant' },
+          { valeur: 1440, libelle: 'La veille' },
+          { valeur: 2880, libelle: '2 jours avant' },
+          { valeur: 10080, libelle: '1 semaine avant' },
+        ]}
+      />
+      {rappel > 0 && (
+        <Text style={[styles.carteSousTitre, { paddingHorizontal: 4 }]}>
+          Notification le {formatDateHeure(new Date(date.getTime() - rappel * 60000).toISOString())}
+        </Text>
+      )}
 
       {estEvenement && (
         <>
@@ -228,7 +254,7 @@ export default function FormulaireAlerte() {
       {existant && <Interrupteur label="Terminée" valeur={terminee} onChange={setTerminee} />}
       {message && <Text style={{ color: couleurs.texteDoux, paddingHorizontal: 4 }}>{message}</Text>}
       <Bouton label="Enregistrer" onPress={enregistrer} desactive={!titre.trim()} />
-      {Platform.OS !== 'web' && <Bouton label="Ajouter au calendrier du téléphone" variante="secondaire" onPress={versCalendrier} />}
+      {Platform.OS !== 'web' && <Bouton label="Ajouter à l'agenda du téléphone (avec le document)" variante="secondaire" onPress={versCalendrier} />}
       {existant && <Bouton label="Supprimer" variante="danger" onPress={supprimer} />}
     </Formulaire>
   );

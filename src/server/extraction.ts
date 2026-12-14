@@ -10,13 +10,14 @@ const dateOuNull = z
   .nullable()
   .describe('Date au format AAAA-MM-JJ, ou AAAA-MM-JJTHH:MM si une heure est connue. null si inconnue.');
 
-const SchemaExtraction = z.object({
+function schemaExtraction(codes: [string, ...string[]]) {
+  return z.object({
   nature: z.enum(['invitation', 'contrat', 'rendez_vous', 'rappel']),
-  categorie: z.enum(CODES_CATEGORIES).describe('Code de la nomenclature le plus précis possible'),
+  categorie: z.enum(codes).describe('Code de la nomenclature le plus précis possible'),
   titre: z.string().describe('Titre court, ex. « Mariage de Julie et Marc » ou « Forfait mobile Free 100 Go »'),
   resume: z.string().describe('2 à 3 phrases utiles pour la personne : quoi, quand, où, ce qu’il faut faire'),
   date: dateOuNull.describe(
-    "Invitation/rendez-vous : date (et heure) de l'événement. Contrat : date à laquelle il faut agir pour résilier. Rappel : échéance.",
+    "Invitation/rendez-vous : date (et heure) de l'événement. Contrat : date à laquelle il faut agir pour résilier. Rappel (devoir, tâche, démarche) : date limite / date de rendu.",
   ),
   lieu: z.string().nullable(),
   organisateurs: z.array(z.string()).describe('Hôtes ou organisateurs (ex. les mariés). Vide sinon.'),
@@ -41,11 +42,14 @@ const SchemaExtraction = z.object({
   points_a_verifier: z
     .array(z.string())
     .describe("Informations absentes, illisibles ou déduites que l'utilisateur doit vérifier"),
-});
+  });
+}
 
 // Le type partagé côté app doit rester compatible avec le schéma.
-const _verif: z.infer<typeof SchemaExtraction> extends Extraction ? true : never = true;
+const _verif: z.infer<ReturnType<typeof schemaExtraction>> extends Extraction ? true : never = true;
 void _verif;
+
+export type CategoriePerso = { code: string; libelle: string; domaine: string };
 
 const SYSTEM = `Tu lis des documents personnels envoyés par un particulier français (photo d'invitation, contrat, facture, courrier, texte copié) et tu en extrais les informations pour son agenda.
 
@@ -54,6 +58,8 @@ Règles :
 - Quand une année manque, choisis la prochaine occurrence après la date du jour fournie, et signale-le dans points_a_verifier.
 - Pour un contrat avec reconduction tacite, date_limite_resiliation = date d'échéance moins le préavis. Si le document ne donne pas le préavis, appuie-toi sur le droit français applicable (loi Chatel, loi Hamon pour les assurances après un an, résiliation possible à tout moment pour les forfaits mobiles sans engagement…) en le disant dans explication_resiliation et dans points_a_verifier.
 - Pour un contrat, le champ date (au niveau principal) reprend date_limite_resiliation, ou à défaut date_fin.
+- Un devoir, une consigne de travail, un formulaire à renvoyer ou une démarche à faire est un « rappel » : date = date limite (de rendu, d'envoi…), titre = ce qu'il faut faire (ex. « Rendre l'exposé d'histoire »), résumé = consignes utiles (matière, professeur, format attendu, pages…).
+- Si des catégories personnelles de l'utilisateur sont fournies et correspondent mieux au document, utilise-les.
 - Classe le document avec la nomenclature suivante (code DOMAINE-CATÉGORIE) :
 ${nomenclatureTexte()}`;
 
@@ -66,7 +72,11 @@ export class ExtractionImpossible extends Error {}
 
 let client: Anthropic | null = null;
 
-export async function extraire(source: SourceDocument, aujourdhui: string): Promise<Extraction> {
+export async function extraire(
+  source: SourceDocument,
+  aujourdhui: string,
+  categoriesPerso: CategoriePerso[] = [],
+): Promise<Extraction> {
   client ??= new Anthropic();
 
   const contenu: Anthropic.Beta.BetaContentBlockParam[] = [];
@@ -77,14 +87,18 @@ export async function extraire(source: SourceDocument, aujourdhui: string): Prom
   } else {
     contenu.push({ type: 'text', text: `<document>\n${source.texte}\n</document>` });
   }
-  contenu.push({ type: 'text', text: `Date du jour : ${aujourdhui}. Extrais les informations de ce document.` });
+  const perso = categoriesPerso.length
+    ? `\nCatégories personnelles de l'utilisateur : ${categoriesPerso.map((c) => `${c.code} (${c.domaine} › ${c.libelle})`).join(', ')}.`
+    : '';
+  contenu.push({ type: 'text', text: `Date du jour : ${aujourdhui}.${perso}\nExtrais les informations de ce document.` });
+  const codes = [...CODES_CATEGORIES, ...categoriesPerso.map((c) => c.code).filter((c) => !CODES_CATEGORIES.includes(c))] as [string, ...string[]];
 
   const reponse = await client.beta.messages.parse({
     model: 'claude-opus-5-5',
     max_tokens: 16000,
     betas: ['server-side-fallback-2026-07-01'],
     fallbacks: 'default',
-    output_config: { effort: 'medium', format: betaZodOutputFormat(SchemaExtraction) },
+    output_config: { effort: 'medium', format: betaZodOutputFormat(schemaExtraction(codes)) },
     system: SYSTEM,
     messages: [{ role: 'user', content: contenu }],
   });

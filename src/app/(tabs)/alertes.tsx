@@ -6,7 +6,7 @@ import { FlatList, Pressable, Text, View } from 'react-native';
 import { couleurs } from '@/components/theme';
 import { PastilleCategorie } from '@/components/ChoixCategorie';
 import { Badge, BoutonAjout, BoutonScanner, Carte, Choix, FiltreDomaines, styles, Vide } from '@/components/ui';
-import { DOMAINES, domaine } from '@/lib/nomenclature';
+import { domaine, tousLesDomaines } from '@/lib/nomenclature';
 import { formatDateHeure, libelleEcheance } from '@/lib/dates';
 import { useStore } from '@/lib/store';
 import type { Priorite } from '@/lib/types';
@@ -23,7 +23,7 @@ export default function ListeAlertes() {
   const { alertes, basculerAlerte } = useStore();
   const [filtre, setFiltre] = useState<Filtre>('actives');
   const [filtreDomaine, setFiltreDomaine] = useState<string | null>(null);
-  const domainesPresents = DOMAINES.filter((d) => alertes.some((a) => domaine(a.categorie).code === d.code));
+  const domainesPresents = tousLesDomaines().filter((d) => alertes.some((a) => domaine(a.categorie).code === d.code));
   const maintenant = new Date();
 
   const liste = alertes
