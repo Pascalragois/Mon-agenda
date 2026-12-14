@@ -1,5 +1,7 @@
 # Mon Agenda — rendez-vous, alertes, contrats
 
+> Pour installer et essayer l'application depuis un ordinateur : voir [INSTALLATION.md](INSTALLATION.md).
+
 Application mobile Expo (SDK 58, Expo Router, TypeScript) : le rappel de tout ce qu'on a à faire,
 avec le document qui va avec. Exemple : un élève scanne la consigne d'un devoir, l'app crée l'alerte
 « à rendre le 18 » avec un rappel 2 jours avant, le document reste attaché et l'ensemble peut être
