@@ -5,6 +5,7 @@ import { Platform, Text } from 'react-native';
 
 import { ChampDate } from '@/components/ChampDate';
 import { ChoixCategorie } from '@/components/ChoixCategorie';
+import { BandeauEspace } from '@/components/SelecteurEspace';
 import { Documents } from '@/components/Documents';
 import { confirmer } from '@/components/confirmer';
 import { couleurs } from '@/components/theme';
@@ -24,8 +25,9 @@ function dateParDefaut() {
 
 export default function FormulaireRendezVous() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { rendezVous, brouillon: b, setBrouillon, enregistrerRendezVous, supprimerRendezVous } = useStore();
-  const existant = rendezVous.find((r) => r.id === id);
+  const { tout, espaceActif, brouillon: b, setBrouillon, enregistrerRendezVous, supprimerRendezVous } = useStore();
+  const existant = tout.rendezVous.find((r) => r.id === id);
+  const espace = existant?.espace ?? espaceActif;
   const brouillon = !existant && id === 'nouveau' ? b : null;
   const e = brouillon?.extraction;
 
@@ -54,6 +56,7 @@ export default function FormulaireRendezVous() {
       rappelMinutes: rappel,
       categorie,
       documents,
+      espace,
       notificationId: existant?.notificationId,
   });
 
@@ -74,6 +77,7 @@ export default function FormulaireRendezVous() {
       notes: n,
       url,
       rappelMinutesAvant: rdv.rappelMinutes ?? undefined,
+      espace,
     });
     setMessage(ok ? "Ajouté à l'agenda du téléphone." : "Impossible d'accéder au calendrier.");
   };
@@ -90,6 +94,7 @@ export default function FormulaireRendezVous() {
   return (
     <Formulaire>
       <Stack.Screen options={{ title: existant ? 'Modifier le rendez-vous' : 'Nouveau rendez-vous' }} />
+      <BandeauEspace espace={espace} />
       <Champ label="Titre *" value={titre} onChangeText={setTitre} placeholder="Ex. Visite client Dupont" autoFocus={!existant && !brouillon} />
       <ChoixCategorie valeur={categorie} onChange={setCategorie} />
       <ChampDate label="Date et heure" valeur={date} onChange={setDate} />

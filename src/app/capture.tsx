@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Image, Platform, Pressable, Text, View } from 'react-native';
 
+import { BandeauEspace } from '@/components/SelecteurEspace';
 import { couleurs } from '@/components/theme';
 import { Bouton, Champ, Formulaire, styles } from '@/components/ui';
 import { analyserDocument, type SourceAnalyse } from '@/lib/api';
@@ -28,7 +29,7 @@ function Action({ icone, libelle, onPress }: { icone: keyof typeof Ionicons.glyp
 }
 
 export default function Capture() {
-  const { setBrouillon } = useStore();
+  const { setBrouillon, espaceActif } = useStore();
   const [selection, setSelection] = useState<Selection | null>(null);
   const [texte, setTexte] = useState('');
   const [enCours, setEnCours] = useState(false);
@@ -92,7 +93,7 @@ export default function Capture() {
     setEnCours(true);
     setErreur(null);
     try {
-      const extraction = await analyserDocument(choix.source);
+      const extraction = await analyserDocument(choix.source, espaceActif);
       setBrouillon({ extraction, document: choix.document });
       const cible =
         extraction.nature === 'contrat' ? '/contrat/nouveau' : extraction.nature === 'rendez_vous' ? '/rendez-vous/nouveau' : '/alerte/nouveau';
@@ -106,6 +107,7 @@ export default function Capture() {
 
   return (
     <Formulaire>
+      <BandeauEspace espace={espaceActif} />
       <Text style={[styles.carteSousTitre, { marginBottom: 4 }]}>
         Invitation, contrat, facture, courrier… L&apos;app lit le document et prépare l&apos;alerte ou la fiche contrat avec les bonnes dates.
       </Text>

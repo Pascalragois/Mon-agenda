@@ -11,20 +11,25 @@ import { formatDate } from '@/lib/dates';
 import { useStore } from '@/lib/store';
 
 export default function Profil() {
-  const { profil, contrats, enregistrerProfil, enregistrerContrat } = useStore();
+  const { profil, tout, enregistrerProfil, enregistrerContrat } = useStore();
+  const contrats = tout.contrats;
   const [prenom, setPrenom] = useState(profil.prenom);
   const [nom, setNom] = useState(profil.nom);
   const [email, setEmail] = useState(profil.email);
   const [telephone, setTelephone] = useState(profil.telephone);
   const [codePostal, setCodePostal] = useState(profil.codePostal);
   const [pseudo, setPseudo] = useState(profil.pseudo);
+  const [entreprise, setEntreprise] = useState(profil.entreprise);
+  const [emailPro, setEmailPro] = useState(profil.emailPro);
+  const [telephonePro, setTelephonePro] = useState(profil.telephonePro);
   const [message, setMessage] = useState<string | null>(null);
 
-  const emailValide = !email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  const emailOk = (e: string) => !e || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+  const emailValide = emailOk(email) && emailOk(emailPro);
   const cpValide = !codePostal || /^\d{5}$/.test(codePostal);
 
   const enregistrer = async () => {
-    await enregistrerProfil({ ...profil, prenom: prenom.trim(), nom: nom.trim(), email: email.trim(), telephone: telephone.trim(), codePostal: codePostal.trim(), pseudo: pseudo.trim() });
+    await enregistrerProfil({ ...profil, prenom: prenom.trim(), nom: nom.trim(), email: email.trim(), telephone: telephone.trim(), codePostal: codePostal.trim(), pseudo: pseudo.trim(), entreprise: entreprise.trim(), emailPro: emailPro.trim(), telephonePro: telephonePro.trim() });
     setMessage('Profil enregistré.');
   };
 
@@ -54,6 +59,13 @@ export default function Profil() {
       <Champ label="E-mail" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
       <Champ label="Téléphone" value={telephone} onChangeText={setTelephone} keyboardType="phone-pad" autoComplete="tel" />
       <Champ label="Code postal" value={codePostal} onChangeText={setCodePostal} keyboardType="number-pad" maxLength={5} />
+      <Titre>Coordonnées professionnelles</Titre>
+      <Text style={[styles.carteSousTitre, { paddingHorizontal: 4 }]}>
+        Utilisées pour les contrats de l&apos;espace Pro (sinon vos coordonnées personnelles).
+      </Text>
+      <Champ label="Entreprise" value={entreprise} onChangeText={setEntreprise} autoComplete="organization" />
+      <Champ label="E-mail pro" value={emailPro} onChangeText={setEmailPro} keyboardType="email-address" autoCapitalize="none" />
+      <Champ label="Téléphone pro" value={telephonePro} onChangeText={setTelephonePro} keyboardType="phone-pad" />
       <Titre>Événements</Titre>
       <Champ label="Pseudo visible par les autres invités" value={pseudo} onChangeText={setPseudo} placeholder="Ex. Pascal R." />
       {(!emailValide || !cpValide) && <Text style={{ color: couleurs.danger }}>E-mail ou code postal invalide.</Text>}

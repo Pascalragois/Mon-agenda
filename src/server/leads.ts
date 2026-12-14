@@ -4,17 +4,19 @@ import { CODES_CATEGORIES } from '@/lib/nomenclature';
 import { consulter, modifier } from './stockage';
 
 /** Version du texte de consentement : à changer à chaque modification du texte affiché dans l'app. */
-export const VERSION_CONSENTEMENT = '2026-12-v1';
+export const VERSION_CONSENTEMENT = '2026-12-v2';
 
 export const SchemaLead = z.object({
   contratId: z.string().min(1).max(64),
   appareilId: z.string().min(8).max(64),
+  espace: z.enum(['perso', 'pro']).default('perso'),
   contact: z.object({
     prenom: z.string().min(1).max(80),
     nom: z.string().max(80),
     email: z.string().email().max(200),
     telephone: z.string().max(30),
     codePostal: z.string().regex(/^\d{5}$/),
+    entreprise: z.string().max(120).default(''),
   }),
   contrat: z.object({
     categorie: z.enum(CODES_CATEGORIES),

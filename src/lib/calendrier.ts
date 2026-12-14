@@ -25,6 +25,7 @@ export async function ajouterAuCalendrier(e: {
   url?: string;
   rappelJoursAvant?: number;
   rappelMinutesAvant?: number;
+  espace?: 'perso' | 'pro';
 }): Promise<boolean> {
   if (Platform.OS === 'web') return false;
   const { status } = await Calendar.requestCalendarPermissions();
@@ -42,7 +43,7 @@ export async function ajouterAuCalendrier(e: {
 
   const fin = e.fin ?? new Date(e.debut.getTime() + (e.journeeEntiere ? 24 * 3600e3 : 3600e3));
   await calendrier.createEvent({
-    title: e.titre,
+    title: e.espace === 'pro' ? `[Pro] ${e.titre}` : e.titre,
     startDate: e.debut,
     endDate: fin,
     allDay: e.journeeEntiere ?? false,

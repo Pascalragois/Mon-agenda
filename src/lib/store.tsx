@@ -8,7 +8,7 @@ import {
   planifierContrat,
   planifierRendezVous,
 } from './notifications';
-import { definirPersonnalisees, type Categorie, type Domaine } from './nomenclature';
+import { definirPersonnalisees, type Categorie, type Domaine, type Espace } from './nomenclature';
 import type { Alerte, Brouillon, Contrat, Donnees, Profil, RendezVous } from './types';
 
 const CLE = 'mon-agenda/donnees/v1';
@@ -20,6 +20,9 @@ const PROFIL_VIDE: Profil = {
   telephone: '',
   codePostal: '',
   pseudo: '',
+  entreprise: '',
+  emailPro: '',
+  telephonePro: '',
   consentementOffres: null,
 };
 const VIDE: Donnees = {
@@ -29,6 +32,7 @@ const VIDE: Donnees = {
   profil: PROFIL_VIDE,
   domainesPerso: [],
   categoriesPerso: [],
+  espaceActif: 'perso',
 };
 
 /** Complète les données d'une ancienne version et génère l'identifiant anonyme de l'appareil. */
@@ -40,12 +44,18 @@ function normaliser(brut: Partial<Donnees>): Donnees {
   return donnees;
 }
 
+/** Éléments de l'espace (les données d'avant les espaces sont rangées en Perso). */
+export const espaceDe = (x: { espace?: Espace }): Espace => x.espace ?? 'perso';
+
 type Store = Donnees & {
+  /** Toutes les données, sans filtre d'espace (formulaires, profil). Les champs rendezVous/alertes/contrats sont filtrés sur l'espace actif. */
+  tout: Pick<Donnees, 'rendezVous' | 'alertes' | 'contrats'>;
   pret: boolean;
   brouillon: Brouillon | null;
   setBrouillon: (b: Brouillon | null) => void;
   enregistrerProfil: (p: Profil) => Promise<void>;
   enregistrerNomenclature: (domaines: Domaine[], categories: Categorie[]) => Promise<void>;
+  changerEspace: (e: Espace) => Promise<void>;
   enregistrerRendezVous: (rdv: RendezVous) => Promise<void>;
   supprimerRendezVous: (id: string) => Promise<void>;
   enregistrerAlerte: (a: Alerte) => Promise<void>;
@@ -172,14 +182,26 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [sauver],
   );
 
+  const changerEspace = useCallback(
+    async (espaceActif: Espace) => {
+      await sauver({ ...ref.current, espaceActif });
+    },
+    [sauver],
+  );
+
   const valeur = useMemo<Store>(
     () => ({
       ...donnees,
+      rendezVous: donnees.rendezVous.filter((x) => espaceDe(x) === donnees.espaceActif),
+      alertes: donnees.alertes.filter((x) => espaceDe(x) === donnees.espaceActif),
+      contrats: donnees.contrats.filter((x) => espaceDe(x) === donnees.espaceActif),
+      tout: { rendezVous: donnees.rendezVous, alertes: donnees.alertes, contrats: donnees.contrats },
       pret,
       brouillon,
       setBrouillon,
       enregistrerProfil,
       enregistrerNomenclature,
+      changerEspace,
       enregistrerRendezVous,
       supprimerRendezVous,
       enregistrerAlerte,
@@ -195,6 +217,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setBrouillon,
       enregistrerProfil,
       enregistrerNomenclature,
+      changerEspace,
       enregistrerRendezVous,
       supprimerRendezVous,
       enregistrerAlerte,

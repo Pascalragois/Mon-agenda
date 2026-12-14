@@ -1,4 +1,6 @@
-import type { Categorie, Domaine } from './nomenclature';
+import type { Categorie, Domaine, Espace } from './nomenclature';
+
+export type { Espace };
 
 export type DocumentJoint = {
   id: string;
@@ -20,6 +22,7 @@ export type RendezVous = {
   rappelMinutes: number | null; // null = pas de rappel
   categorie?: string;
   documents?: DocumentJoint[];
+  espace?: Espace; // absent = perso (données d'avant les espaces)
   notificationId?: string | null;
 };
 
@@ -35,6 +38,7 @@ export type Alerte = {
   terminee: boolean;
   categorie?: string; // code nomenclature, ex. EVT-MAR
   documents?: DocumentJoint[];
+  espace?: Espace;
   // Spécifique aux invitations
   lieu?: string;
   organisateurs?: string[];
@@ -59,6 +63,7 @@ export type Contrat = {
   notes: string;
   categorie?: string; // ex. TEL-MOB, ASS-AUTO
   documents?: DocumentJoint[];
+  espace?: Espace;
   recevoirOffres?: boolean; // consentement à être recontacté par des concurrents
   notificationId?: string | null;
 };
@@ -77,6 +82,10 @@ export type Profil = {
   telephone: string;
   codePostal: string;
   pseudo: string; // nom affiché aux autres invités
+  // Espace professionnel
+  entreprise: string;
+  emailPro: string;
+  telephonePro: string;
   consentementOffres: Consentement | null;
 };
 
@@ -87,6 +96,7 @@ export type Donnees = {
   profil: Profil;
   domainesPerso: Domaine[];
   categoriesPerso: Categorie[];
+  espaceActif: Espace;
 };
 
 /** Résultat renvoyé par /api/analyser (voir src/server/extraction.ts). */

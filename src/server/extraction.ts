@@ -2,7 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod';
 
-import { CODES_CATEGORIES, nomenclatureTexte } from '@/lib/nomenclature';
+import { codesDeLEspace, nomenclatureTexte, type Espace } from '@/lib/nomenclature';
 import type { Extraction } from '@/lib/types';
 
 const dateOuNull = z
@@ -76,6 +76,7 @@ export async function extraire(
   source: SourceDocument,
   aujourdhui: string,
   categoriesPerso: CategoriePerso[] = [],
+  espace: Espace = 'perso',
 ): Promise<Extraction> {
   client ??= new Anthropic();
 
@@ -90,8 +91,13 @@ export async function extraire(
   const perso = categoriesPerso.length
     ? `\nCatégories personnelles de l'utilisateur : ${categoriesPerso.map((c) => `${c.code} (${c.domaine} › ${c.libelle})`).join(', ')}.`
     : '';
-  contenu.push({ type: 'text', text: `Date du jour : ${aujourdhui}.${perso}\nExtrais les informations de ce document.` });
-  const codes = [...CODES_CATEGORIES, ...categoriesPerso.map((c) => c.code).filter((c) => !CODES_CATEGORIES.includes(c))] as [string, ...string[]];
+  const contexte = espace === 'pro' ? 'professionnel (travail, clients, entreprise)' : 'personnel (vie privée, famille, foyer)';
+  contenu.push({
+    type: 'text',
+    text: `Date du jour : ${aujourdhui}. L'utilisateur range ce document dans son espace ${contexte} : choisis une catégorie de cet espace.${perso}\nExtrais les informations de ce document.`,
+  });
+  const base = codesDeLEspace(espace);
+  const codes = [...base, ...categoriesPerso.map((c) => c.code).filter((c) => !base.includes(c))] as [string, ...string[]];
 
   const reponse = await client.beta.messages.parse({
     model: 'claude-opus-5-5',

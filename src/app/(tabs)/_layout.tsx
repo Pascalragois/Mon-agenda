@@ -2,7 +2,10 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router/js-tabs';
 import type { ColorValue } from 'react-native';
 
+import { SelecteurEspace } from '@/components/SelecteurEspace';
 import { couleurs } from '@/components/theme';
+import { ESPACES } from '@/lib/nomenclature';
+import { useStore } from '@/lib/store';
 
 type Icone = keyof typeof Ionicons.glyphMap;
 
@@ -13,11 +16,15 @@ function icone(nom: Icone) {
 }
 
 export default function TabsLayout() {
+  const { espaceActif } = useStore();
+  const teinte = ESPACES[espaceActif].couleur;
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: couleurs.primaire,
+        tabBarActiveTintColor: teinte,
         headerTitleStyle: { color: couleurs.texte },
+        headerStyle: { backgroundColor: espaceActif === 'pro' ? '#ECFDF5' : '#FFFFFF' },
+        headerRight: () => <SelecteurEspace />,
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Accueil', tabBarIcon: icone('home-outline') }} />

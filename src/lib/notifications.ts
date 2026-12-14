@@ -61,7 +61,7 @@ export function planifierRendezVous(rdv: RendezVous) {
   if (rdv.rappelMinutes == null) return Promise.resolve(null);
   const quand = new Date(new Date(rdv.date).getTime() - rdv.rappelMinutes * 60 * 1000);
   const lieu = rdv.lieu ? ` — ${rdv.lieu}` : '';
-  return planifier(`📅 ${rdv.titre}`, `Rendez-vous à ${formatHeure(rdv.date)}${lieu}`, quand);
+  return planifier(`${rdv.espace === 'pro' ? '💼 ' : ''}📅 ${rdv.titre}`, `Rendez-vous à ${formatHeure(rdv.date)}${lieu}`, quand);
 }
 
 export function planifierAlerte(a: Alerte) {
@@ -69,7 +69,7 @@ export function planifierAlerte(a: Alerte) {
   const avant = a.rappelMinutes ?? 0;
   const quand = new Date(new Date(a.date).getTime() - avant * 60 * 1000);
   const corps = avant > 0 ? `Échéance : ${formatDate(a.date)} à ${formatHeure(a.date)}` : a.notes.split('\n')[0] || 'Alerte';
-  return planifier(`🔔 ${a.titre}`, corps, quand);
+  return planifier(`${a.espace === 'pro' ? '💼 ' : ''}🔔 ${a.titre}`, corps, quand);
 }
 
 /** Rappel 7 jours avant la date limite de résiliation, à 9h. */
@@ -79,7 +79,7 @@ export function planifierContrat(c: Contrat) {
   const quand = new Date(limite.getTime() - 7 * 24 * 60 * 60 * 1000);
   quand.setHours(9, 0, 0, 0);
   return planifier(
-    `📄 Contrat « ${c.nom} »`,
+    `${c.espace === 'pro' ? '💼 ' : ''}📄 Contrat « ${c.nom} »`,
     `Date limite de résiliation le ${formatDate(limite.toISOString())}`,
     quand,
   );

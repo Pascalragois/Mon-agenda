@@ -1,5 +1,6 @@
+import { consentementAJour } from './consentement';
 import { dateLimiteResiliation } from './contrats';
-import { domaine, toutesLesCategories } from './nomenclature';
+import { dansEspace, domaine, toutesLesCategories, type Espace } from './nomenclature';
 import type { Contrat, Extraction, Profil } from './types';
 
 /**
@@ -33,14 +34,15 @@ const aujourdhui = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-export async function analyserDocument(source: SourceAnalyse) {
+export async function analyserDocument(source: SourceAnalyse, espace: Espace) {
   const { extraction } = await appel<{ extraction: Extraction }>('/api/analyser', {
     method: 'POST',
     body: JSON.stringify({
       source,
       aujourdhui: aujourdhui(),
+      espace,
       categoriesPerso: toutesLesCategories()
-        .filter((c) => c.perso)
+        .filter((c) => c.perso && dansEspace(domaine(c.code), espace))
         .map((c) => ({ code: c.code, libelle: c.libelle, domaine: domaine(c.code).libelle })),
     }),
   });
@@ -63,18 +65,21 @@ export async function chargerOffres(categorie: string) {
 }
 
 export async function envoyerLead(contrat: Contrat, profil: Profil) {
-  if (!profil.consentementOffres) throw new Error('Consentement manquant.');
+  if (!consentementAJour(profil)) throw new Error('Consentement manquant ou à renouveler.');
   await appel('/api/leads', {
     method: 'POST',
     body: JSON.stringify({
       contratId: contrat.id,
       appareilId: profil.appareilId,
+      espace: contrat.espace ?? 'perso',
       contact: {
         prenom: profil.prenom,
         nom: profil.nom,
-        email: profil.email,
-        telephone: profil.telephone,
+        // Contrat pro : coordonnées professionnelles si renseignées
+        email: (contrat.espace === 'pro' && profil.emailPro) || profil.email,
+        telephone: (contrat.espace === 'pro' && profil.telephonePro) || profil.telephone,
         codePostal: profil.codePostal,
+        entreprise: contrat.espace === 'pro' ? profil.entreprise : '',
       },
       contrat: {
         categorie: contrat.categorie ?? 'DIV-AUT',

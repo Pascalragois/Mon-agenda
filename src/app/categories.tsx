@@ -4,9 +4,10 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { ChoixCategorie } from '@/components/ChoixCategorie';
 import { confirmer } from '@/components/confirmer';
+import { BandeauEspace } from '@/components/SelecteurEspace';
 import { couleurs } from '@/components/theme';
 import { Carte, Formulaire, styles, Titre } from '@/components/ui';
-import { tousLesDomaines } from '@/lib/nomenclature';
+import { dansEspace, domaine, tousLesDomaines } from '@/lib/nomenclature';
 import { useStore } from '@/lib/store';
 
 type Icone = keyof typeof Ionicons.glyphMap;
@@ -29,7 +30,8 @@ function LigneEditable({ libelle, onRenommer, onSupprimer }: { libelle: string; 
 }
 
 export default function MesCategories() {
-  const { domainesPerso, categoriesPerso, alertes, contrats, rendezVous, enregistrerNomenclature } = useStore();
+  const { domainesPerso, categoriesPerso, tout, espaceActif, enregistrerNomenclature } = useStore();
+  const { alertes, contrats, rendezVous } = tout;
   const [essai, setEssai] = useState('DIV-AUT');
 
   const utilisations = (code: string) =>
@@ -49,10 +51,12 @@ export default function MesCategories() {
   };
 
   // Domaines contenant au moins une catégorie personnelle
-  const domainesConcernes = [...new Set(categoriesPerso.map((c) => c.domaine))];
+  const visibles = categoriesPerso.filter((c) => dansEspace(domaine(c.code), espaceActif));
+  const domainesConcernes = [...new Set(visibles.map((c) => c.domaine))];
 
   return (
     <Formulaire>
+      <BandeauEspace espace={espaceActif} />
       <Text style={[styles.carteSousTitre, { paddingHorizontal: 4 }]}>
         La nomenclature proposée couvre les cas courants. Ajoutez vos propres domaines et catégories : ils sont aussi utilisés par la lecture automatique des documents.
       </Text>
@@ -60,7 +64,7 @@ export default function MesCategories() {
       <ChoixCategorie valeur={essai} onChange={setEssai} />
 
       <Titre>Mes catégories</Titre>
-      {categoriesPerso.length === 0 && <Text style={styles.carteSousTitre}>Aucune catégorie personnelle pour l&apos;instant.</Text>}
+      {visibles.length === 0 && <Text style={styles.carteSousTitre}>Aucune catégorie personnelle pour l&apos;instant.</Text>}
       {domainesConcernes.map((codeDomaine) => {
         const d = domainesPerso.find((x) => x.code === codeDomaine);
         const base = tousLesDomaines().find((x) => x.code === codeDomaine);

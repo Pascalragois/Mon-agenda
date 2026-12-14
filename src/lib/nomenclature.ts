@@ -2,14 +2,23 @@
  * Nomenclature de rangement : DOMAINE-CATÉGORIE (ex. TEL-MOB, ASS-AUTO, EVT-MAR).
  * `comparable` = un concurrent peut proposer une offre de remplacement (éligible aux offres partenaires).
  * L'utilisateur peut ajouter ses propres domaines et catégories (`perso: true`), enregistrés sur son téléphone.
+ * Chaque domaine appartient à l'espace personnel, professionnel, ou aux deux (`espaces`).
  * Ce fichier est partagé entre l'app et le serveur (route /api/analyser).
  */
+export type Espace = 'perso' | 'pro';
+
+export const ESPACES: Record<Espace, { libelle: string; couleur: string; icone: string }> = {
+  perso: { libelle: 'Perso', couleur: '#2563EB', icone: 'home-outline' },
+  pro: { libelle: 'Pro', couleur: '#0F766E', icone: 'briefcase-outline' },
+};
+
 export type Domaine = {
   code: string;
   libelle: string;
   icone: string; // nom Ionicons
   couleur: string;
   nature: 'evenement' | 'contrat' | 'rappel';
+  espaces?: Espace[]; // absent = les deux espaces
   perso?: boolean;
 };
 
@@ -22,18 +31,24 @@ export type Categorie = {
 };
 
 const DOMAINES_BASE: Domaine[] = [
-  { code: 'EVT', libelle: 'Événements & invitations', icone: 'gift-outline', couleur: '#DB2777', nature: 'evenement' },
+  { code: 'EVT', libelle: 'Événements & invitations', icone: 'gift-outline', couleur: '#DB2777', nature: 'evenement', espaces: ['perso'] },
   { code: 'TEL', libelle: 'Télécom', icone: 'phone-portrait-outline', couleur: '#2563EB', nature: 'contrat' },
   { code: 'ENE', libelle: 'Énergie & eau', icone: 'flash-outline', couleur: '#CA8A04', nature: 'contrat' },
   { code: 'ASS', libelle: 'Assurances', icone: 'shield-checkmark-outline', couleur: '#7C3AED', nature: 'contrat' },
   { code: 'BAN', libelle: 'Banque & crédit', icone: 'card-outline', couleur: '#0F766E', nature: 'contrat' },
   { code: 'ABO', libelle: 'Abonnements', icone: 'tv-outline', couleur: '#EA580C', nature: 'contrat' },
   { code: 'VEH', libelle: 'Véhicule', icone: 'car-outline', couleur: '#475569', nature: 'contrat' },
-  { code: 'LOG', libelle: 'Logement', icone: 'home-outline', couleur: '#65A30D', nature: 'contrat' },
-  { code: 'EDU', libelle: 'École & études', icone: 'school-outline', couleur: '#0891B2', nature: 'rappel' },
-  { code: 'TRA', libelle: 'Travail', icone: 'briefcase-outline', couleur: '#4F46E5', nature: 'rappel' },
-  { code: 'SAN', libelle: 'Santé', icone: 'medkit-outline', couleur: '#DC2626', nature: 'rappel' },
-  { code: 'ADM', libelle: 'Administratif', icone: 'folder-open-outline', couleur: '#64748B', nature: 'rappel' },
+  { code: 'LOG', libelle: 'Logement', icone: 'home-outline', couleur: '#65A30D', nature: 'contrat', espaces: ['perso'] },
+  { code: 'EDU', libelle: 'École & études', icone: 'school-outline', couleur: '#0891B2', nature: 'rappel', espaces: ['perso'] },
+  { code: 'SAN', libelle: 'Santé', icone: 'medkit-outline', couleur: '#DC2626', nature: 'rappel', espaces: ['perso'] },
+  { code: 'ADM', libelle: 'Administratif', icone: 'folder-open-outline', couleur: '#64748B', nature: 'rappel', espaces: ['perso'] },
+  // Espace professionnel
+  { code: 'CLI', libelle: 'Clients & prospects', icone: 'people-outline', couleur: '#0F766E', nature: 'rappel', espaces: ['pro'] },
+  { code: 'PRJ', libelle: 'Projets & tâches', icone: 'checkbox-outline', couleur: '#4F46E5', nature: 'rappel', espaces: ['pro'] },
+  { code: 'EVP', libelle: 'Événements pro', icone: 'mic-outline', couleur: '#BE185D', nature: 'evenement', espaces: ['pro'] },
+  { code: 'RHA', libelle: 'RH & administratif', icone: 'id-card-outline', couleur: '#B45309', nature: 'rappel', espaces: ['pro'] },
+  { code: 'DEP', libelle: 'Déplacements', icone: 'airplane-outline', couleur: '#0369A1', nature: 'rappel', espaces: ['pro'] },
+  { code: 'FOU', libelle: 'Fournisseurs & matériel', icone: 'construct-outline', couleur: '#57534E', nature: 'contrat', espaces: ['pro'] },
   { code: 'DIV', libelle: 'Divers', icone: 'ellipsis-horizontal-circle-outline', couleur: '#94A3B8', nature: 'rappel' },
 ];
 
@@ -50,7 +65,6 @@ const CATEGORIES_BASE: Categorie[] = [
   c('EVT-BAP', 'Baptême / communion'),
   c('EVT-NAI', 'Naissance'),
   c('EVT-FET', 'Fête / soirée'),
-  c('EVT-PRO', 'Événement professionnel'),
   c('EVT-DEU', 'Obsèques'),
   c('EVT-AUT', 'Autre événement'),
 
@@ -92,9 +106,36 @@ const CATEGORIES_BASE: Categorie[] = [
   c('EDU-REU', 'Réunion / parents-profs'),
   c('EDU-AUT', 'Autre (école)'),
 
-  c('TRA-TAC', 'Tâche / échéance'),
-  c('TRA-REU', 'Réunion'),
-  c('TRA-ADM', 'Démarche RH / note de frais'),
+  c('CLI-RDV', 'Rendez-vous client'),
+  c('CLI-DEV', 'Devis / relance'),
+  c('CLI-COM', 'Commande / livraison'),
+  c('CLI-FAC', 'Facture à encaisser'),
+  c('CLI-AUT', 'Autre (clients)'),
+
+  c('PRJ-TAC', 'Tâche / échéance'),
+  c('PRJ-LIV', 'Livrable'),
+  c('PRJ-REU', 'Réunion'),
+  c('PRJ-AUT', 'Autre (projets)'),
+
+  c('EVP-SAL', 'Salon / foire'),
+  c('EVP-SEM', 'Séminaire / conférence'),
+  c('EVP-SOI', 'Soirée / afterwork'),
+  c('EVP-AUT', 'Autre événement pro'),
+
+  c('RHA-FRA', 'Note de frais'),
+  c('RHA-CON', 'Congés / absence'),
+  c('RHA-ENT', 'Entretien annuel'),
+  c('RHA-FOR', 'Formation'),
+  c('RHA-AUT', 'Autre (RH)'),
+
+  c('DEP-TRA', 'Train / avion'),
+  c('DEP-HOT', 'Hôtel'),
+  c('DEP-VEH', 'Location de véhicule'),
+
+  c('FOU-MAT', 'Maintenance / matériel', true),
+  c('FOU-LOC', 'Location / leasing matériel', true),
+  c('FOU-PRE', 'Prestataire / sous-traitant'),
+  c('FOU-FAC', 'Facture fournisseur à payer'),
 
   c('SAN-RDV', 'Rendez-vous médical'),
   c('SAN-VAC', 'Vaccin / suivi'),
@@ -109,6 +150,12 @@ const CATEGORIES_BASE: Categorie[] = [
 /** Codes de base (stables) : utilisés par le serveur pour valider les leads. */
 export const CODES_CATEGORIES = CATEGORIES_BASE.map((x) => x.code) as [string, ...string[]];
 
+/** Codes de base proposés dans un espace (pour la lecture automatique). */
+export function codesDeLEspace(espace: Espace) {
+  const domaines = DOMAINES_BASE.filter((d) => dansEspace(d, espace)).map((d) => d.code);
+  return CATEGORIES_BASE.filter((c) => domaines.includes(c.domaine)).map((c) => c.code) as [string, ...string[]];
+}
+
 // Domaines et catégories créés par l'utilisateur (mis à jour par le store)
 let domainesPerso: Domaine[] = [];
 let categoriesPerso: Categorie[] = [];
@@ -116,6 +163,15 @@ let categoriesPerso: Categorie[] = [];
 export function definirPersonnalisees(domaines: Domaine[], categories: Categorie[]) {
   domainesPerso = domaines.map((d) => ({ ...d, perso: true }));
   categoriesPerso = categories.map((c) => ({ ...c, comparable: false, perso: true }));
+}
+
+/** Le domaine est-il proposé dans cet espace ? */
+export function dansEspace(d: Domaine, espace: Espace) {
+  return !d.espaces || d.espaces.includes(espace);
+}
+
+export function domainesDeLEspace(espace: Espace): Domaine[] {
+  return tousLesDomaines().filter((d) => dansEspace(d, espace));
 }
 
 export function tousLesDomaines(): Domaine[] {
@@ -155,9 +211,9 @@ function codeUnique(base: string, longueur: number, existants: string[]) {
   return code;
 }
 
-export function nouveauDomaine(libelle: string, couleur: string, icone: string): Domaine {
+export function nouveauDomaine(libelle: string, couleur: string, icone: string, espace: Espace): Domaine {
   const code = codeUnique(libelle, 3, tousLesDomaines().map((d) => d.code));
-  return { code, libelle: libelle.trim(), couleur, icone, nature: 'rappel', perso: true };
+  return { code, libelle: libelle.trim(), couleur, icone, nature: 'rappel', espaces: [espace], perso: true };
 }
 
 export function nouvelleCategorie(codeDomaine: string, libelle: string): Categorie {
@@ -184,8 +240,8 @@ export const ICONES_PERSO = [
 ];
 
 /** Texte compact injecté dans le prompt d'extraction. */
-export function nomenclatureTexte() {
-  return DOMAINES_BASE.map(
+export function nomenclatureTexte(espace?: Espace) {
+  return DOMAINES_BASE.filter((d) => !espace || dansEspace(d, espace)).map(
     (d) => `${d.code} ${d.libelle}: ` + CATEGORIES_BASE.filter((x) => x.domaine === d.code).map((x) => `${x.code} (${x.libelle})`).join(', '),
   ).join('\n');
 }

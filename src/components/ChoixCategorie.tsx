@@ -10,7 +10,7 @@ import {
   ICONES_PERSO,
   nouveauDomaine,
   nouvelleCategorie,
-  tousLesDomaines,
+  domainesDeLEspace,
   type Domaine,
 } from '@/lib/nomenclature';
 import { useStore } from '@/lib/store';
@@ -39,13 +39,13 @@ function PastilleAjout({ libelle, onPress }: { libelle: string; onPress: () => v
 }
 
 export function ChoixCategorie({ valeur, onChange, natures }: Props) {
-  const { domainesPerso, categoriesPerso, enregistrerNomenclature } = useStore();
+  const { domainesPerso, categoriesPerso, espaceActif, enregistrerNomenclature } = useStore();
   const [creation, setCreation] = useState<'domaine' | 'categorie' | null>(null);
   const [libelle, setLibelle] = useState('');
   const [couleur, setCouleur] = useState(COULEURS_PERSO[0]);
   const [icone, setIcone] = useState(ICONES_PERSO[0]);
 
-  const domaines = tousLesDomaines().filter((d) => d.perso || !natures || natures.includes(d.nature));
+  const domaines = domainesDeLEspace(espaceActif).filter((d) => d.perso || !natures || natures.includes(d.nature));
   const domaineActif = domaineDe(valeur).code;
 
   const fermer = () => {
@@ -56,7 +56,7 @@ export function ChoixCategorie({ valeur, onChange, natures }: Props) {
   const creer = async () => {
     if (!libelle.trim()) return;
     if (creation === 'domaine') {
-      const d = nouveauDomaine(libelle, couleur, icone);
+      const d = nouveauDomaine(libelle, couleur, icone, espaceActif);
       const c = nouvelleCategorie(d.code, 'Général');
       await enregistrerNomenclature([...domainesPerso, d], [...categoriesPerso, c]);
       onChange(c.code);

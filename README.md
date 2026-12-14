@@ -10,7 +10,12 @@ ajouté à l'agenda du téléphone.
 - **Alertes** : une échéance + un rappel (à l'heure, 1 h avant, la veille, 2 jours, 1 semaine).
 - **Agenda du téléphone** : export de l'alerte, du rendez-vous ou de la date de résiliation, avec la liste
   des documents et un lien qui rouvre la fiche (et ses documents) dans l'app.
-- **Nomenclature personnalisable** : en plus des catégories proposées (dont École & études, Travail),
+- **Espaces Perso et Pro séparés** : un sélecteur dans l'en-tête bascule toute l'app (accueil, agenda,
+  alertes, contrats, budget, catégories, lecture automatique). Chaque fiche appartient à un seul espace ;
+  rien ne se mélange. Domaines propres au Pro : Clients & prospects, Projets & tâches, Événements pro,
+  RH & administratif, Déplacements, Fournisseurs & matériel. Les notifications et les événements
+  exportés vers l'agenda du téléphone sont préfixés 💼 / « [Pro] ».
+- **Nomenclature personnalisable** : en plus des catégories proposées (dont École & études),
   l'utilisateur crée ses domaines et catégories depuis n'importe quelle fiche ou depuis Profil › Mes catégories ;
   elles sont transmises à la lecture automatique pour le classement.
 
@@ -50,7 +55,7 @@ npx expo start --web    # version navigateur (sans notifications)
 | `GET /api/offres?categorie=TEL-MOB` | Offres partenaires (catalogue de démo dans `src/server/offres.ts`) |
 | `POST /api/leads`, `DELETE /api/leads` | Enregistrement d'un lead consenti / retrait du consentement |
 | `POST /api/evenements/participation` | Partage de participation et liste des autres invités |
-| `GET /api/admin/leads?categorie=TEL&avant=2027-07-01&format=csv` | Export des leads (en-tête `Authorization: Bearer $ADMIN_TOKEN`) |
+| `GET /api/admin/leads?espace=pro&categorie=FOU&avant=2027-07-01&format=csv` | Export des leads (en-tête `Authorization: Bearer $ADMIN_TOKEN`) |
 
 Variables d'environnement du serveur (fichier `.env.local`, jamais dans l'app) :
 
@@ -68,6 +73,8 @@ par une vraie base de données (le stockage fichier ne persiste pas en serverles
 
 - Consentement libre, spécifique et séparé (déjà en place : texte versionné, horodaté, retirable).
   Le texte doit nommer les catégories de partenaires ; changer `VERSION_CONSENTEMENT` à chaque modification.
+- Les leads Pro (contrats de l'espace Pro) portent la raison sociale et les coordonnées pro du Profil ;
+  le consentement est en version `2026-12-v2` : les utilisateurs déjà inscrits le redonnent.
 - Prospection par e-mail/SMS : consentement préalable obligatoire (art. L34-5 CPCE) ; téléphone : Bloctel.
 - Politique de confidentialité, registre des traitements, contrats avec les acheteurs de leads
   (finalité, durée de conservation, interdiction de revente).

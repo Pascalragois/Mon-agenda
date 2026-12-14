@@ -7,6 +7,7 @@ const MAX_BASE64 = 20 * 1024 * 1024; // ~15 Mo de fichier
 
 const Corps = z.object({
   aujourdhui: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  espace: z.enum(['perso', 'pro']).default('perso'),
   categoriesPerso: z
     .array(z.object({ code: z.string().regex(/^[A-Z0-9]{2,8}-[A-Z0-9]{1,10}$/), libelle: z.string().max(60), domaine: z.string().max(60) }))
     .max(100)
@@ -28,7 +29,7 @@ export async function POST(request: Request) {
     return Response.json({ erreur: 'Requête invalide.' }, { status: 400 });
   }
   try {
-    const extraction = await extraire(corps.data.source, corps.data.aujourdhui, corps.data.categoriesPerso);
+    const extraction = await extraire(corps.data.source, corps.data.aujourdhui, corps.data.categoriesPerso, corps.data.espace);
     return Response.json({ extraction });
   } catch (e) {
     if (e instanceof ExtractionImpossible) {

@@ -6,6 +6,7 @@ import { Platform, Text, View } from 'react-native';
 
 import { ChampDate } from '@/components/ChampDate';
 import { ChoixCategorie } from '@/components/ChoixCategorie';
+import { BandeauEspace } from '@/components/SelecteurEspace';
 import { confirmer } from '@/components/confirmer';
 import { Documents } from '@/components/Documents';
 import { couleurs } from '@/components/theme';
@@ -51,8 +52,9 @@ function initial(existant: Alerte | undefined, brouillon: ReturnType<typeof useS
 
 export default function FormulaireAlerte() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { alertes, profil, brouillon, setBrouillon, enregistrerAlerte, supprimerAlerte } = useStore();
-  const existant = alertes.find((a) => a.id === id);
+  const { tout, espaceActif, profil, brouillon, setBrouillon, enregistrerAlerte, supprimerAlerte } = useStore();
+  const existant = tout.alertes.find((a) => a.id === id);
+  const espace = existant?.espace ?? espaceActif;
   const depart = initial(existant, id === 'nouveau' ? brouillon : null);
   const [idNouveau] = useState(() => depart.id); // identifiant stable d'une nouvelle fiche
 
@@ -89,6 +91,7 @@ export default function FormulaireAlerte() {
     organisateurs: organisateurs.split(',').map((s) => s.trim()).filter(Boolean),
     dateLimiteReponse: depart.dateLimiteReponse ?? null,
     partagerParticipation: estEvenement && partager,
+    espace,
     notificationId: existant?.notificationId,
   });
 
@@ -160,6 +163,7 @@ export default function FormulaireAlerte() {
       notes: notesAgenda,
       url,
       rappelMinutesAvant: rappel,
+      espace,
     });
     setMessage(ok ? 'Ajouté au calendrier du téléphone.' : "Impossible d'accéder au calendrier.");
   };
@@ -169,6 +173,7 @@ export default function FormulaireAlerte() {
   return (
     <Formulaire>
       <Stack.Screen options={{ title: existant ? "Modifier l'alerte" : estEvenement ? 'Nouvel événement' : 'Nouvelle alerte' }} />
+      <BandeauEspace espace={espace} />
       {brouillon && !existant && (
         <Carte accent={couleurs.primaire}>
           <Text style={styles.carteSousTitre}>

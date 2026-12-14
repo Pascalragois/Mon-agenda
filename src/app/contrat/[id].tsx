@@ -5,6 +5,7 @@ import { Linking, Platform, Text, View } from 'react-native';
 
 import { ChampDate } from '@/components/ChampDate';
 import { ChoixCategorie } from '@/components/ChoixCategorie';
+import { BandeauEspace } from '@/components/SelecteurEspace';
 import { confirmer } from '@/components/confirmer';
 import { Documents } from '@/components/Documents';
 import { couleurs } from '@/components/theme';
@@ -12,7 +13,7 @@ import { Badge, Bouton, Carte, Champ, Choix, Formulaire, Interrupteur, styles, T
 import { chargerOffres, envoyerLead, retirerLeads, type Offre } from '@/lib/api';
 import { notesDepuisExtraction } from '@/lib/brouillon';
 import { ajouterAuCalendrier, lienEtNotes } from '@/lib/calendrier';
-import { TEXTE_CONSENTEMENT, nouveauConsentement } from '@/lib/consentement';
+import { consentementAJour, nouveauConsentement, TEXTE_CONSENTEMENT } from '@/lib/consentement';
 import { dateLimiteResiliation, formatMontant } from '@/lib/contrats';
 import { depuisDateExtraite, formatDate, joursAvant, libelleEcheance, nouvelId } from '@/lib/dates';
 import { supprimerFichier } from '@/lib/documents';
@@ -61,8 +62,9 @@ const profilComplet = (p: Profil) => !!(p.prenom && p.email && /^\d{5}$/.test(p.
 
 export default function FormulaireContrat() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { contrats, profil, brouillon, setBrouillon, enregistrerContrat, supprimerContrat, enregistrerProfil } = useStore();
-  const existant = contrats.find((c) => c.id === id);
+  const { tout, espaceActif, profil, brouillon, setBrouillon, enregistrerContrat, supprimerContrat, enregistrerProfil } = useStore();
+  const existant = tout.contrats.find((c) => c.id === id);
+  const espace = existant?.espace ?? espaceActif;
   const depart = initial(existant, id === 'nouveau' ? brouillon : null);
   const [idNouveau] = useState(() => depart.id); // identifiant stable d'une nouvelle fiche
 
@@ -117,6 +119,7 @@ export default function FormulaireContrat() {
     categorie,
     documents,
     recevoirOffres: comparable && recevoirOffres,
+    espace,
     notificationId: existant?.notificationId,
   };
   const limite = dateLimiteResiliation(brouillonContrat);
@@ -157,6 +160,7 @@ export default function FormulaireContrat() {
       notes: n,
       url,
       rappelJoursAvant: 15,
+      espace,
     });
     setMessage(ok ? 'Date limite ajoutée au calendrier du téléphone (rappel 15 jours avant).' : "Impossible d'accéder au calendrier.");
   };
@@ -166,6 +170,7 @@ export default function FormulaireContrat() {
   return (
     <Formulaire>
       <Stack.Screen options={{ title: existant ? 'Modifier le contrat' : 'Nouveau contrat' }} />
+      <BandeauEspace espace={espace} />
       {brouillon && !existant && (
         <Carte accent={couleurs.primaire}>
           <Text style={styles.carteSousTitre}>Pré-rempli à partir du document. Vérifiez les dates et montants avant d&apos;enregistrer.</Text>
@@ -219,14 +224,14 @@ export default function FormulaireContrat() {
             valeur={recevoirOffres}
             onChange={(v) => {
               setMessage(null);
-              if (v && !profil.consentementOffres) {
+              if (v && !consentementAJour(profil)) {
                 setMessage('Donnez votre accord ci-dessous pour activer cette option.');
                 return;
               }
               setRecevoirOffres(v);
             }}
           />
-          {!profil.consentementOffres && (
+          {!consentementAJour(profil) && (
             <Carte>
               <Text style={[styles.carteSousTitre, { color: couleurs.texte }]}>{TEXTE_CONSENTEMENT}</Text>
               {profilComplet(profil) ? (
