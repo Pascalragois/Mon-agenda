@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
 
+import { lireTexte } from '@/lib/lecteur';
 import { ExtractionImpossible, extraire } from '@/server/extraction';
 
 const MAX_BASE64 = 20 * 1024 * 1024; // ~15 Mo de fichier
@@ -27,6 +28,11 @@ export async function POST(request: Request) {
   const corps = Corps.safeParse(await request.json().catch(() => null));
   if (!corps.success) {
     return Response.json({ erreur: 'Requête invalide.' }, { status: 400 });
+  }
+  const { source, aujourdhui, espace } = corps.data;
+  // Sans clé Claude, un texte est lu par les règles locales (fournisseurs connus, dates, préavis)
+  if (!process.env.ANTHROPIC_API_KEY && source.type === 'texte') {
+    return Response.json({ extraction: lireTexte(source.texte, aujourdhui, espace) });
   }
   try {
     const extraction = await extraire(corps.data.source, corps.data.aujourdhui, corps.data.categoriesPerso, corps.data.espace);

@@ -12,50 +12,21 @@ import { Documents } from '@/components/Documents';
 import { couleurs } from '@/components/theme';
 import { Bouton, Carte, Champ, Choix, Formulaire, Interrupteur, styles } from '@/components/ui';
 import { partagerParticipation } from '@/lib/api';
-import { notesDepuisExtraction } from '@/lib/brouillon';
+import { alerteDepuisBrouillon } from '@/lib/brouillon';
 import { ajouterAuCalendrier, lienEtNotes } from '@/lib/calendrier';
-import { depuisDateExtraite, formatDate, formatDateHeure, nouvelId } from '@/lib/dates';
+import { formatDate, formatDateHeure } from '@/lib/dates';
 import { supprimerFichier } from '@/lib/documents';
 import { empreinteEvenement } from '@/lib/evenements';
 import { categorie as infoCategorie, domaine } from '@/lib/nomenclature';
 import { useStore } from '@/lib/store';
 import type { Alerte, DocumentJoint, Priorite } from '@/lib/types';
 
-function dateParDefaut() {
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
-  d.setHours(9, 0, 0, 0);
-  return d;
-}
-
-/** Valeurs initiales : alerte existante, sinon document analysé, sinon vide. */
-function initial(existant: Alerte | undefined, brouillon: ReturnType<typeof useStore>['brouillon']): Alerte {
-  if (existant) return existant;
-  const e = brouillon?.extraction;
-  return {
-    id: nouvelId(),
-    titre: e?.titre ?? '',
-    date: (depuisDateExtraite(e?.date) ?? dateParDefaut()).toISOString(),
-    // Document scanné : prévenir la veille ; alerte saisie à la main : à l'heure indiquée
-    rappelMinutes: e ? 1440 : 0,
-    priorite: 'normale',
-    notes: e ? notesDepuisExtraction(e) : '',
-    terminee: false,
-    categorie: e?.categorie ?? 'DIV-AUT',
-    documents: brouillon ? [brouillon.document] : [],
-    lieu: e?.lieu ?? '',
-    organisateurs: e?.organisateurs ?? [],
-    dateLimiteReponse: e?.date_limite_reponse ?? null,
-    partagerParticipation: false,
-  };
-}
-
 export default function FormulaireAlerte() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { tout, espaceActif, profil, brouillon, setBrouillon, enregistrerAlerte, supprimerAlerte } = useStore();
   const existant = tout.alertes.find((a) => a.id === id);
   const espace = existant?.espace ?? espaceActif;
-  const depart = initial(existant, id === 'nouveau' ? brouillon : null);
+  const depart = existant ?? alerteDepuisBrouillon(id === 'nouveau' ? brouillon : null, espace);
   const [idNouveau] = useState(() => depart.id); // identifiant stable d'une nouvelle fiche
 
   const [titre, setTitre] = useState(depart.titre);

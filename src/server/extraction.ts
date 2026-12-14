@@ -2,6 +2,8 @@ import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod';
 
+import { reconnaitreFournisseur } from '@/lib/fournisseurs';
+import { completerExtraction } from '@/lib/lecteur';
 import { codesDeLEspace, nomenclatureTexte, type Espace } from '@/lib/nomenclature';
 import type { Extraction } from '@/lib/types';
 
@@ -57,6 +59,7 @@ Règles :
 - N'invente rien. Si une information n'est pas dans le document, mets null et ajoute-la dans points_a_verifier.
 - Quand une année manque, choisis la prochaine occurrence après la date du jour fournie, et signale-le dans points_a_verifier.
 - Pour un contrat avec reconduction tacite, date_limite_resiliation = date d'échéance moins le préavis. Si le document ne donne pas le préavis, appuie-toi sur le droit français applicable (loi Chatel, loi Hamon pour les assurances après un an, résiliation possible à tout moment pour les forfaits mobiles sans engagement…) en le disant dans explication_resiliation et dans points_a_verifier.
+- Pour un contrat, identifie précisément le fournisseur (ex. « Free », « Orange », « AXA », « EDF ») dans contrat.partenaire, et la prochaine date d'échéance ou de renouvellement dans date_fin. Si l'échéance lue est déjà passée et que le contrat se reconduit, donne la prochaine.
 - Pour un contrat, le champ date (au niveau principal) reprend date_limite_resiliation, ou à défaut date_fin.
 - Un devoir, une consigne de travail, un formulaire à renvoyer ou une démarche à faire est un « rappel » : date = date limite (de rendu, d'envoi…), titre = ce qu'il faut faire (ex. « Rendre l'exposé d'histoire »), résumé = consignes utiles (matière, professeur, format attendu, pages…).
 - Si des catégories personnelles de l'utilisateur sont fournies et correspondent mieux au document, utilise-les.
@@ -115,5 +118,8 @@ export async function extraire(
   if (reponse.stop_reason === 'max_tokens' || !reponse.parsed_output) {
     throw new ExtractionImpossible("L'analyse n'a pas abouti. Réessayez avec une photo plus nette.");
   }
-  return reponse.parsed_output;
+  const sortie = reponse.parsed_output;
+  const fournisseur = reconnaitreFournisseur(sortie.contrat?.partenaire ?? sortie.titre)?.nom ?? null;
+  // Règles connues : préavis par défaut, échéance suivante, où résilier
+  return completerExtraction({ ...sortie, fournisseur, moteur: 'claude' }, aujourdhui);
 }

@@ -55,8 +55,73 @@ const OFFRES: Offre[] = [
     lien: null,
     demo: true,
   },
+  {
+    id: 'demo-hab-1',
+    categorie: 'ASS-HAB',
+    partenaire: 'Partenaire Assurance (démo)',
+    titre: 'Assurance habitation dès le 1er mois',
+    prixMensuel: 7.9,
+    argument: 'Changement en ligne, ancien contrat résilié pour vous (loi Hamon).',
+    lien: null,
+    demo: true,
+  },
+  {
+    id: 'demo-san-1',
+    categorie: 'ASS-SAN',
+    partenaire: 'Partenaire Mutuelle (démo)',
+    titre: 'Mutuelle santé sans questionnaire',
+    prixMensuel: null,
+    argument: 'Devis en 2 minutes ; résiliation de votre mutuelle actuelle prise en charge.',
+    lien: null,
+    demo: true,
+  },
+  {
+    id: 'demo-gaz-1',
+    categorie: 'ENE-GAZ',
+    partenaire: 'Partenaire Énergie (démo)',
+    titre: 'Gaz : prix indexé avec remise',
+    prixMensuel: null,
+    argument: 'Sans frais de changement ni intervention.',
+    lien: null,
+    demo: true,
+  },
+  {
+    id: 'demo-cpt-1',
+    categorie: 'BAN-CPT',
+    partenaire: 'Partenaire Banque (démo)',
+    titre: 'Compte et carte sans frais',
+    prixMensuel: 0,
+    argument: 'Mobilité bancaire : la nouvelle banque transfère vos prélèvements.',
+    lien: null,
+    demo: true,
+  },
+  {
+    id: 'demo-loc-1',
+    categorie: 'FOU-LOC',
+    partenaire: 'Partenaire Bureautique (démo)',
+    titre: 'Location copieur avec maintenance incluse',
+    prixMensuel: null,
+    argument: 'Étude gratuite de votre contrat actuel et rachat du solde possible.',
+    lien: null,
+    demo: true,
+  },
+  {
+    id: 'demo-mat-1',
+    categorie: 'FOU-MAT',
+    partenaire: 'Partenaire Maintenance (démo)',
+    titre: 'Contrat de maintenance multi-marques',
+    prixMensuel: null,
+    argument: 'Intervention sous 8 h, devis sur la base de votre contrat actuel.',
+    lien: null,
+    demo: true,
+  },
 ];
 
 export function offresPour(categorie: string) {
   return OFFRES.filter((o) => o.categorie === categorie);
+}
+
+/** Offres d'un domaine de la nomenclature (ASS, TEL…). */
+export function offresDuDomaine(domaine: string) {
+  return OFFRES.filter((o) => o.categorie.split('-')[0] === domaine);
 }

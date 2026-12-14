@@ -147,6 +147,20 @@ const CATEGORIES_BASE: Categorie[] = [
   c('DIV-AUT', 'Divers'),
 ];
 
+/** Espaces ouverts selon le type de compte choisi à la création. */
+export function espacesDuCompte(type: 'particulier' | 'entreprise' | 'les_deux' | null): Espace[] {
+  if (type === 'entreprise') return ['pro'];
+  if (type === 'particulier') return ['perso'];
+  return ['perso', 'pro'];
+}
+
+/** Domaines pour lesquels des partenaires peuvent proposer des offres (au moins une catégorie comparable). */
+export function domainesAvecOffres(espaces: Espace[]): Domaine[] {
+  return DOMAINES_BASE.filter(
+    (d) => espaces.some((e) => dansEspace(d, e)) && CATEGORIES_BASE.some((x) => x.domaine === d.code && x.comparable),
+  );
+}
+
 /** Codes de base (stables) : utilisés par le serveur pour valider les leads. */
 export const CODES_CATEGORIES = CATEGORIES_BASE.map((x) => x.code) as [string, ...string[]];
 

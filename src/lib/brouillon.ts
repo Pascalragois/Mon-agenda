@@ -1,4 +1,5 @@
-import type { Extraction } from './types';
+import { depuisDateExtraite, joursAvant, nouvelId } from './dates';
+import type { Alerte, Brouillon, Contrat, Espace, Extraction, RendezVous } from './types';
 
 /** Notes pré-remplies : résumé + explications + points à vérifier. */
 export function notesDepuisExtraction(e: Extraction) {
@@ -6,4 +7,91 @@ export function notesDepuisExtraction(e: Extraction) {
   if (e.contrat?.explication_resiliation) parties.push(`Résiliation : ${e.contrat.explication_resiliation}`);
   if (e.points_a_verifier.length) parties.push('À vérifier :\n' + e.points_a_verifier.map((p) => `• ${p}`).join('\n'));
   return parties.filter(Boolean).join('\n\n');
+}
+
+function dansUnAn(d: Date) {
+  const r = new Date(d);
+  r.setFullYear(r.getFullYear() + 1);
+  return r;
+}
+
+/** Contrat pré-rempli depuis un document analysé (ou vide). */
+export function contratDepuisBrouillon(brouillon: Brouillon | null, espace: Espace, recevoirOffres = false): Contrat {
+  const e = brouillon?.extraction;
+  const c = e?.contrat;
+  const debut = depuisDateExtraite(c?.date_debut) ?? new Date();
+  let fin = depuisDateExtraite(c?.date_fin);
+  const limite = depuisDateExtraite(c?.date_limite_resiliation);
+  let preavis = c?.preavis_jours ?? null;
+  if (preavis == null && fin && limite) preavis = Math.max(0, joursAvant(fin.toISOString()) - joursAvant(limite.toISOString()));
+  if (!fin && limite) {
+    fin = limite;
+    preavis = 0;
+  }
+  return {
+    id: nouvelId(),
+    nom: e?.titre ?? '',
+    partenaire: c?.partenaire ?? e?.fournisseur ?? '',
+    reference: c?.reference ?? '',
+    montant: c?.montant ?? null,
+    periodicite: c?.periodicite ?? 'mensuel',
+    dateDebut: debut.toISOString(),
+    dateFin: (fin ?? (brouillon ? null : dansUnAn(new Date())))?.toISOString() ?? null,
+    preavisJours: preavis ?? 30,
+    reconductionTacite: c?.reconduction_tacite ?? true,
+    notes: e ? notesDepuisExtraction(e) : '',
+    categorie: e?.categorie ?? (espace === 'pro' ? 'FOU-LOC' : 'TEL-MOB'),
+    documents: brouillon ? [brouillon.document] : [],
+    recevoirOffres,
+    espace,
+  };
+}
+
+function demainNeufHeures() {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  d.setHours(9, 0, 0, 0);
+  return d;
+}
+
+/** Alerte (invitation, devoir, tâche) pré-remplie depuis un document analysé (ou vide). */
+export function alerteDepuisBrouillon(brouillon: Brouillon | null, espace: Espace): Alerte {
+  const e = brouillon?.extraction;
+  return {
+    id: nouvelId(),
+    titre: e?.titre ?? '',
+    date: (depuisDateExtraite(e?.date) ?? demainNeufHeures()).toISOString(),
+    // Document scanné : prévenir la veille ; alerte saisie à la main : à l'heure indiquée
+    rappelMinutes: e ? 1440 : 0,
+    priorite: 'normale',
+    notes: e ? notesDepuisExtraction(e) : '',
+    terminee: false,
+    categorie: e?.categorie ?? 'DIV-AUT',
+    documents: brouillon ? [brouillon.document] : [],
+    espace,
+    lieu: e?.lieu ?? '',
+    organisateurs: e?.organisateurs ?? [],
+    dateLimiteReponse: e?.date_limite_reponse ?? null,
+    partagerParticipation: false,
+  };
+}
+
+/** Rendez-vous pré-rempli depuis un document analysé. */
+export function rendezVousDepuisBrouillon(brouillon: Brouillon | null, espace: Espace): RendezVous {
+  const e = brouillon?.extraction;
+  const dans1h = new Date();
+  dans1h.setHours(dans1h.getHours() + 1, 0, 0, 0);
+  return {
+    id: nouvelId(),
+    titre: e?.titre ?? '',
+    date: (depuisDateExtraite(e?.date) ?? dans1h).toISOString(),
+    dureeMinutes: 60,
+    lieu: e?.lieu ?? '',
+    contact: '',
+    notes: e ? notesDepuisExtraction(e) : '',
+    rappelMinutes: 30,
+    categorie: e?.categorie ?? 'DIV-AUT',
+    documents: brouillon ? [brouillon.document] : [],
+    espace,
+  };
 }

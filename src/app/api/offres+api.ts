@@ -1,6 +1,8 @@
-import { offresPour } from '@/server/offres';
+import { offresDuDomaine, offresPour } from '@/server/offres';
 
 export function GET(request: Request) {
-  const categorie = new URL(request.url).searchParams.get('categorie') ?? '';
-  return Response.json({ offres: offresPour(categorie) });
+  const q = new URL(request.url).searchParams;
+  const domaine = q.get('domaine');
+  if (domaine) return Response.json({ offres: offresDuDomaine(domaine.toUpperCase()) });
+  return Response.json({ offres: offresPour(q.get('categorie') ?? '') });
 }

@@ -1,0 +1,183 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import * as Clipboard from 'expo-clipboard';
+import * as DocumentPicker from 'expo-document-picker';
+import * as ImagePicker from 'expo-image-picker';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, Text, TextInput, View } from 'react-native';
+
+import { couleurs } from '@/components/theme';
+import { analyserDocument, type SourceAnalyse } from '@/lib/api';
+import { conserverFichier, documentTexte, lireBase64 } from '@/lib/documents';
+import { ESPACES } from '@/lib/nomenclature';
+import { useStore } from '@/lib/store';
+import type { DocumentJoint } from '@/lib/types';
+
+const TYPES_IMAGE = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'] as const;
+type TypeImage = (typeof TYPES_IMAGE)[number];
+const typeImage = (m?: string | null): TypeImage => (TYPES_IMAGE.includes(m as TypeImage) ? (m as TypeImage) : 'image/jpeg');
+
+function Rond({ icone, libelle, onPress, couleur }: { icone: keyof typeof Ionicons.glyphMap; libelle: string; onPress: () => void; couleur: string }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={libelle} onPress={onPress} style={({ pressed }) => ({ alignItems: 'center', gap: 6, opacity: pressed ? 0.6 : 1, width: 84 })}>
+      <View
+        style={{
+          width: 60,
+          height: 60,
+          borderRadius: 30,
+          backgroundColor: '#fff',
+          alignItems: 'center',
+          justifyContent: 'center',
+          borderWidth: 1,
+          borderColor: couleurs.bordure,
+        }}
+      >
+        <Ionicons name={icone} size={26} color={couleur} />
+      </View>
+      <Text style={{ fontSize: 13, color: couleurs.texte }}>{libelle}</Text>
+    </Pressable>
+  );
+}
+
+/**
+ * Point d'entrée unique : coller / taper un texte, scanner avec l'appareil photo, choisir une photo ou un fichier.
+ * Le document est lu aussitôt, puis l'écran Résultat propose d'enregistrer l'alerte en un geste.
+ */
+export function ZoneCapture({ remplacer = false }: { remplacer?: boolean }) {
+  const { setBrouillon, espaceActif } = useStore();
+  const [texte, setTexte] = useState('');
+  const [enCours, setEnCours] = useState(false);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const couleur = ESPACES[espaceActif].couleur;
+
+  const lire = async (source: SourceAnalyse, document: DocumentJoint) => {
+    setEnCours(true);
+    setErreur(null);
+    try {
+      const extraction = await analyserDocument(source, espaceActif);
+      setBrouillon({ extraction, document });
+      setTexte('');
+      if (remplacer) router.replace('/resultat');
+      else router.push('/resultat');
+    } catch (e) {
+      setErreur(e instanceof Error ? e.message : 'Lecture impossible.');
+    } finally {
+      setEnCours(false);
+    }
+  };
+
+  const lireTexte = (t: string) => {
+    const propre = t.trim();
+    if (propre.length < 5) return setErreur('Texte trop court.');
+    return lire({ type: 'texte', texte: propre }, documentTexte(propre));
+  };
+
+  const depuisImage = async (asset: ImagePicker.ImagePickerAsset) => {
+    const base64 = asset.base64 ?? (await lireBase64(asset.uri));
+    await lire({ type: 'image', mediaType: typeImage(asset.mimeType), base64 }, conserverFichier(asset.uri, asset.fileName ?? 'Photo', 'image'));
+  };
+
+  const scanner = async () => {
+    setErreur(null);
+    if (Platform.OS !== 'web') {
+      const { granted } = await ImagePicker.requestCameraPermissionsAsync();
+      if (!granted) return setErreur("Autorisez l'appareil photo dans les réglages du téléphone.");
+    }
+    const r = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.5, base64: true });
+    if (!r.canceled) await depuisImage(r.assets[0]);
+  };
+
+  const photos = async () => {
+    setErreur(null);
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.5, base64: true });
+    if (!r.canceled) await depuisImage(r.assets[0]);
+  };
+
+  const fichiers = async () => {
+    setErreur(null);
+    const r = await DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'image/*', 'text/plain'], copyToCacheDirectory: true });
+    if (r.canceled) return;
+    const a = r.assets[0];
+    if (a.mimeType === 'text/plain') {
+      const t = await fetch(a.uri).then((x) => x.text());
+      return lireTexte(t);
+    }
+    const base64 = await lireBase64(a.uri);
+    if (a.mimeType?.startsWith('image/')) {
+      return lire({ type: 'image', mediaType: typeImage(a.mimeType), base64 }, conserverFichier(a.uri, a.name, 'image'));
+    }
+    return lire({ type: 'pdf', base64 }, conserverFichier(a.uri, a.name, 'pdf'));
+  };
+
+  const coller = async () => {
+    setErreur(null);
+    const t = await Clipboard.getStringAsync().catch(() => '');
+    if (!t.trim()) return setErreur('Rien à coller : copiez d’abord le texte (SMS, e-mail, page web…).');
+    setTexte(t);
+    await lireTexte(t);
+  };
+
+  return (
+    <View style={{ gap: 18 }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'flex-end',
+          backgroundColor: '#fff',
+          borderRadius: 26,
+          borderWidth: 1,
+          borderColor: couleurs.bordure,
+          paddingLeft: 18,
+          paddingRight: 6,
+          paddingVertical: 6,
+          shadowColor: '#000',
+          shadowOpacity: 0.08,
+          shadowRadius: 10,
+          shadowOffset: { width: 0, height: 3 },
+          elevation: 3,
+        }}
+      >
+        <TextInput
+          accessibilityLabel="Texte du document"
+          value={texte}
+          onChangeText={setTexte}
+          placeholder="Collez ou tapez un texte : invitation, contrat, devoir…"
+          placeholderTextColor={couleurs.texteDoux}
+          multiline
+          style={{ flex: 1, fontSize: 16, color: couleurs.texte, minHeight: 40, maxHeight: 140, paddingVertical: 9 }}
+          onSubmitEditing={() => lireTexte(texte)}
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={texte.trim() ? 'Lire le texte' : 'Coller'}
+          onPress={() => (texte.trim() ? lireTexte(texte) : coller())}
+          disabled={enCours}
+          style={{ height: 40, paddingHorizontal: texte.trim() ? 0 : 14, width: texte.trim() ? 40 : undefined, borderRadius: 20, backgroundColor: couleur, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 }}
+        >
+          {texte.trim() ? (
+            <Ionicons name="arrow-forward" size={22} color="#fff" />
+          ) : (
+            <>
+              <Ionicons name="clipboard-outline" size={18} color="#fff" />
+              <Text style={{ color: '#fff', fontWeight: '700', fontSize: 15 }}>Coller</Text>
+            </>
+          )}
+        </Pressable>
+      </View>
+
+      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
+        <Rond icone="scan-outline" libelle="Scanner" onPress={scanner} couleur={couleur} />
+        <Rond icone="images-outline" libelle="Photos" onPress={photos} couleur={couleur} />
+        <Rond icone="folder-open-outline" libelle="Fichiers" onPress={fichiers} couleur={couleur} />
+      </View>
+
+      {enCours && (
+        <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 }}>
+          <ActivityIndicator color={couleur} />
+          <Text style={{ color: couleurs.texteDoux }}>Lecture du document…</Text>
+        </View>
+      )}
+      {erreur && <Text style={{ color: couleurs.danger, textAlign: 'center' }}>{erreur}</Text>}
+    </View>
+  );
+}

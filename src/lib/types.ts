@@ -72,10 +72,16 @@ export type Consentement = {
   version: string;
   texte: string;
   date: string; // ISO
+  /** Domaines de la nomenclature pour lesquels l'utilisateur accepte des offres (TEL, ASS, ENE…). */
+  domaines: string[];
 };
+
+/** Choisi à la création du compte : détermine les espaces disponibles. */
+export type TypeCompte = 'particulier' | 'entreprise' | 'les_deux';
 
 export type Profil = {
   appareilId: string; // identifiant anonyme généré à l'installation
+  typeCompte: TypeCompte | null; // null = compte pas encore créé (écran de bienvenue)
   prenom: string;
   nom: string;
   email: string;
@@ -122,6 +128,10 @@ export type Extraction = {
     explication_resiliation: string;
   } | null;
   points_a_verifier: string[];
+  /** Fournisseur reconnu (Free, EDF, AXA…), ajouté par le lecteur. */
+  fournisseur?: string | null;
+  /** Lecture par Claude ou par les règles locales (texte seulement). */
+  moteur?: 'claude' | 'local';
 };
 
 /** Brouillon pré-rempli par l'analyse d'un document, consommé par les formulaires. */

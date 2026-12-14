@@ -6,7 +6,9 @@ import { useStore } from '@/lib/store';
 
 /** Bascule Perso / Pro, affichée dans l'en-tête de chaque onglet. */
 export function SelecteurEspace() {
-  const { espaceActif, changerEspace } = useStore();
+  const { espaceActif, changerEspace, espaces } = useStore();
+  // Compte particulier ou entreprise : un seul espace, pas de bascule
+  if (espaces.length < 2) return null;
   return (
     <View
       accessibilityRole="tablist"

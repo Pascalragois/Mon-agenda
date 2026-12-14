@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { Redirect } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import type { ColorValue } from 'react-native';
 
@@ -16,7 +17,10 @@ function icone(nom: Icone) {
 }
 
 export default function TabsLayout() {
-  const { espaceActif } = useStore();
+  const { espaceActif, pret, profil } = useStore();
+  if (!pret) return null;
+  // Compte pas encore créé : choix particulier / entreprise / les deux
+  if (!profil.typeCompte) return <Redirect href="/bienvenue" />;
   const teinte = ESPACES[espaceActif].couleur;
   return (
     <Tabs
@@ -27,7 +31,7 @@ export default function TabsLayout() {
         headerRight: () => <SelecteurEspace />,
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Accueil', tabBarIcon: icone('home-outline') }} />
+      <Tabs.Screen name="index" options={{ title: 'Accueil', headerTitle: '', tabBarIcon: icone('home-outline') }} />
       <Tabs.Screen name="agenda" options={{ title: 'Agenda', tabBarIcon: icone('calendar-outline') }} />
       <Tabs.Screen name="alertes" options={{ title: 'Alertes', tabBarIcon: icone('notifications-outline') }} />
       <Tabs.Screen name="contrats" options={{ title: 'Contrats', tabBarIcon: icone('document-text-outline') }} />

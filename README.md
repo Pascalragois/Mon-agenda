@@ -10,6 +10,21 @@ ajouté à l'agenda du téléphone.
 - **Alertes** : une échéance + un rappel (à l'heure, 1 h avant, la veille, 2 jours, 1 semaine).
 - **Agenda du téléphone** : export de l'alerte, du rendez-vous ou de la date de résiliation, avec la liste
   des documents et un lien qui rouvre la fiche (et ses documents) dans l'app.
+- **Création du compte** : « Je suis un particulier », « Je suis une entreprise » ou « Je souhaite gérer les deux ».
+  Particulier = espace Perso seul, entreprise = espace Pro seul, les deux = sélecteur Perso / Pro. Modifiable dans Profil.
+  (Le compte est local au téléphone : pas encore d'identifiant ni de synchronisation entre appareils.)
+- **Accueil épuré** : une barre « Collez ou tapez un texte » avec le bouton Coller, et trois boutons Scanner,
+  Photos, Fichiers. Le document est lu aussitôt ; l'écran « Document lu » résume ce qui a été compris
+  (fournisseur reconnu, échéance, date limite de résiliation, date du rappel) et enregistre l'alerte en un geste.
+- **Lecteur automatique** (`src/lib/lecteur.ts`, `src/lib/fournisseurs.ts`) : reconnaît le fournisseur (Free, Orange,
+  SFR, Bouygues, EDF, Engie, AXA, MAIF…), le type de contrat, les dates de début / d'échéance / de reconduction,
+  l'engagement, le préavis, le montant et la référence ; applique les règles par défaut (télécom 10 jours,
+  assurance 2 mois et loi Hamon, énergie sans préavis…), calcule la prochaine échéance si la date est passée
+  et signale tout ce qui est déduit. Les photos et PDF sont lus par Claude ; un texte est lu par ces règles
+  quand Claude n'est pas configuré ou hors connexion.
+- **Offres par domaine** : l'utilisateur coche les domaines pour lesquels il accepte des offres (Assurances,
+  Télécom, Énergie, Banque…). Le texte d'accord nomme ces domaines ; le serveur refuse un lead hors domaine accepté.
+  Écran « Offres pour vous » rangé par domaine ; retirer un domaine supprime les données correspondantes.
 - **Espaces Perso et Pro séparés** : un sélecteur dans l'en-tête bascule toute l'app (accueil, agenda,
   alertes, contrats, budget, catégories, lecture automatique). Chaque fiche appartient à un seul espace ;
   rien ne se mélange. Domaines propres au Pro : Clients & prospects, Projets & tâches, Événements pro,
@@ -52,7 +67,7 @@ npx expo start --web    # version navigateur (sans notifications)
 | Route | Rôle |
 |---|---|
 | `POST /api/analyser` | Lecture d'un document par Claude (sortie JSON structurée) |
-| `GET /api/offres?categorie=TEL-MOB` | Offres partenaires (catalogue de démo dans `src/server/offres.ts`) |
+| `GET /api/offres?categorie=TEL-MOB` ou `?domaine=ASS` | Offres partenaires (catalogue de démo dans `src/server/offres.ts`) |
 | `POST /api/leads`, `DELETE /api/leads` | Enregistrement d'un lead consenti / retrait du consentement |
 | `POST /api/evenements/participation` | Partage de participation et liste des autres invités |
 | `GET /api/admin/leads?espace=pro&categorie=FOU&avant=2027-07-01&format=csv` | Export des leads (en-tête `Authorization: Bearer $ADMIN_TOKEN`) |
@@ -74,7 +89,7 @@ par une vraie base de données (le stockage fichier ne persiste pas en serverles
 - Consentement libre, spécifique et séparé (déjà en place : texte versionné, horodaté, retirable).
   Le texte doit nommer les catégories de partenaires ; changer `VERSION_CONSENTEMENT` à chaque modification.
 - Les leads Pro (contrats de l'espace Pro) portent la raison sociale et les coordonnées pro du Profil ;
-  le consentement est en version `2026-12-v2` : les utilisateurs déjà inscrits le redonnent.
+  le consentement est en version `2026-12-v3` (par domaine) : les utilisateurs déjà inscrits le redonnent.
 - Prospection par e-mail/SMS : consentement préalable obligatoire (art. L34-5 CPCE) ; téléphone : Bloctel.
 - Politique de confidentialité, registre des traitements, contrats avec les acheteurs de leads
   (finalité, durée de conservation, interdiction de revente).

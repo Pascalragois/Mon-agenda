@@ -1,4 +1,5 @@
 import { consentementAJour } from './consentement';
+import { lireTexte } from './lecteur';
 import { dateLimiteResiliation } from './contrats';
 import { dansEspace, domaine, toutesLesCategories, type Espace } from './nomenclature';
 import type { Contrat, Extraction, Profil } from './types';
@@ -34,7 +35,17 @@ const aujourdhui = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-export async function analyserDocument(source: SourceAnalyse, espace: Espace) {
+export async function analyserDocument(source: SourceAnalyse, espace: Espace): Promise<Extraction> {
+  try {
+    return await analyserEnLigne(source, espace);
+  } catch (e) {
+    // Hors connexion : un texte collé est quand même lu, par les règles locales
+    if (source.type === 'texte') return lireTexte(source.texte, aujourdhui(), espace);
+    throw e;
+  }
+}
+
+async function analyserEnLigne(source: SourceAnalyse, espace: Espace) {
   const { extraction } = await appel<{ extraction: Extraction }>('/api/analyser', {
     method: 'POST',
     body: JSON.stringify({
@@ -51,6 +62,7 @@ export async function analyserDocument(source: SourceAnalyse, espace: Espace) {
 
 export type Offre = {
   id: string;
+  categorie: string;
   partenaire: string;
   titre: string;
   prixMensuel: number | null;
@@ -61,6 +73,11 @@ export type Offre = {
 
 export async function chargerOffres(categorie: string) {
   const { offres } = await appel<{ offres: Offre[] }>(`/api/offres?categorie=${encodeURIComponent(categorie)}`);
+  return offres;
+}
+
+export async function chargerOffresDomaine(domaine: string) {
+  const { offres } = await appel<{ offres: Offre[] }>(`/api/offres?domaine=${encodeURIComponent(domaine)}`);
   return offres;
 }
 

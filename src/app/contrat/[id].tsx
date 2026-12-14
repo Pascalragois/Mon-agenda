@@ -10,16 +10,17 @@ import { confirmer } from '@/components/confirmer';
 import { Documents } from '@/components/Documents';
 import { couleurs } from '@/components/theme';
 import { Badge, Bouton, Carte, Champ, Choix, Formulaire, Interrupteur, styles, Titre } from '@/components/ui';
-import { chargerOffres, envoyerLead, retirerLeads, type Offre } from '@/lib/api';
-import { notesDepuisExtraction } from '@/lib/brouillon';
+import { chargerOffres, retirerLeads, type Offre } from '@/lib/api';
+import { contratDepuisBrouillon } from '@/lib/brouillon';
 import { ajouterAuCalendrier, lienEtNotes } from '@/lib/calendrier';
-import { consentementAJour, nouveauConsentement, TEXTE_CONSENTEMENT } from '@/lib/consentement';
+import { domainesAcceptes, offresAcceptees, profilComplet, texteConsentement } from '@/lib/consentement';
 import { dateLimiteResiliation, formatMontant } from '@/lib/contrats';
-import { depuisDateExtraite, formatDate, joursAvant, libelleEcheance, nouvelId } from '@/lib/dates';
+import { formatDate, libelleEcheance } from '@/lib/dates';
 import { supprimerFichier } from '@/lib/documents';
-import { categorie as infoCategorie } from '@/lib/nomenclature';
+import { domaine as infoDomaine, categorie as infoCategorie } from '@/lib/nomenclature';
+import { changerDomainesOffres, synchroniserLead } from '@/lib/offres';
 import { useStore } from '@/lib/store';
-import type { Brouillon, Contrat, DocumentJoint, Periodicite, Profil } from '@/lib/types';
+import type { Contrat, DocumentJoint, Periodicite } from '@/lib/types';
 
 function dansUnAn(d: Date) {
   const r = new Date(d);
@@ -27,45 +28,12 @@ function dansUnAn(d: Date) {
   return r;
 }
 
-function initial(existant: Contrat | undefined, brouillon: Brouillon | null): Contrat {
-  if (existant) return existant;
-  const e = brouillon?.extraction;
-  const c = e?.contrat;
-  const debut = depuisDateExtraite(c?.date_debut) ?? new Date();
-  let fin = depuisDateExtraite(c?.date_fin);
-  const limite = depuisDateExtraite(c?.date_limite_resiliation);
-  let preavis = c?.preavis_jours ?? null;
-  if (preavis == null && fin && limite) preavis = Math.max(0, joursAvant(fin.toISOString()) - joursAvant(limite.toISOString()));
-  if (!fin && limite) {
-    fin = limite;
-    preavis = 0;
-  }
-  return {
-    id: nouvelId(),
-    nom: e?.titre ?? '',
-    partenaire: c?.partenaire ?? '',
-    reference: c?.reference ?? '',
-    montant: c?.montant ?? null,
-    periodicite: c?.periodicite ?? 'mensuel',
-    dateDebut: debut.toISOString(),
-    dateFin: (fin ?? (brouillon ? null : dansUnAn(new Date())))?.toISOString() ?? null,
-    preavisJours: preavis ?? 30,
-    reconductionTacite: c?.reconduction_tacite ?? true,
-    notes: e ? notesDepuisExtraction(e) : '',
-    categorie: e?.categorie ?? 'TEL-MOB',
-    documents: brouillon ? [brouillon.document] : [],
-    recevoirOffres: false,
-  };
-}
-
-const profilComplet = (p: Profil) => !!(p.prenom && p.email && /^\d{5}$/.test(p.codePostal));
-
 export default function FormulaireContrat() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { tout, espaceActif, profil, brouillon, setBrouillon, enregistrerContrat, supprimerContrat, enregistrerProfil } = useStore();
   const existant = tout.contrats.find((c) => c.id === id);
   const espace = existant?.espace ?? espaceActif;
-  const depart = initial(existant, id === 'nouveau' ? brouillon : null);
+  const depart = existant ?? contratDepuisBrouillon(id === 'nouveau' ? brouillon : null, espace, true);
   const [idNouveau] = useState(() => depart.id); // identifiant stable d'une nouvelle fiche
 
   const [nom, setNom] = useState(depart.nom);
@@ -88,8 +56,10 @@ export default function FormulaireContrat() {
   useEffect(() => () => setBrouillon(null), [setBrouillon]);
 
   const comparable = infoCategorie(categorie).comparable;
+  const domaineAccepte = offresAcceptees(profil, categorie);
+  const libelleDomaine = infoDomaine(categorie).libelle;
 
-  const afficherOffres = comparable && recevoirOffres;
+  const afficherOffres = comparable && domaineAccepte && recevoirOffres;
   useEffect(() => {
     if (!afficherOffres) return;
     let annule = false;
@@ -118,7 +88,7 @@ export default function FormulaireContrat() {
     notes: notes.trim(),
     categorie,
     documents,
-    recevoirOffres: comparable && recevoirOffres,
+    recevoirOffres: comparable && domaineAccepte && recevoirOffres,
     espace,
     notificationId: existant?.notificationId,
   };
@@ -126,12 +96,7 @@ export default function FormulaireContrat() {
 
   const enregistrer = async () => {
     await enregistrerContrat(brouillonContrat);
-    try {
-      if (brouillonContrat.recevoirOffres) await envoyerLead(brouillonContrat, profil);
-      else if (existant?.recevoirOffres) await retirerLeads(profil.appareilId, existant.id);
-    } catch (e) {
-      console.warn('Synchronisation des offres impossible', e);
-    }
+    await synchroniserLead(brouillonContrat, existant, profil);
     router.back();
   };
 
@@ -219,40 +184,42 @@ export default function FormulaireContrat() {
       {comparable && (
         <>
           <Titre>Offres concurrentes</Titre>
-          <Interrupteur
-            label="Recevoir des offres pour remplacer ce contrat"
-            valeur={recevoirOffres}
-            onChange={(v) => {
-              setMessage(null);
-              if (v && !consentementAJour(profil)) {
-                setMessage('Donnez votre accord ci-dessous pour activer cette option.');
-                return;
-              }
-              setRecevoirOffres(v);
-            }}
-          />
-          {!consentementAJour(profil) && (
+          {domaineAccepte ? (
+            <>
+              <Interrupteur label="Recevoir des offres pour remplacer ce contrat" valeur={recevoirOffres} onChange={setRecevoirOffres} />
+              {recevoirOffres && (
+                <Text style={[styles.carteSousTitre, { paddingHorizontal: 4 }]}>
+                  Des partenaires pourront vous contacter avant le {limite ? formatDate(limite.toISOString()) : 'terme du contrat'}.
+                  Désactivez l&apos;option à tout moment pour ne plus être contacté.
+                </Text>
+              )}
+            </>
+          ) : (
             <Carte>
-              <Text style={[styles.carteSousTitre, { color: couleurs.texte }]}>{TEXTE_CONSENTEMENT}</Text>
+              <Text style={styles.carteTitre}>Recevoir des offres « {libelleDomaine} » ?</Text>
+              <Text style={[styles.carteSousTitre, { color: couleurs.texte, marginTop: 4 }]}>
+                {texteConsentement([...domainesAcceptes(profil), infoDomaine(categorie).code])}
+              </Text>
               {profilComplet(profil) ? (
                 <Bouton
-                  label="J'accepte"
+                  label={`J'accepte pour ${libelleDomaine}`}
                   onPress={async () => {
-                    await enregistrerProfil({ ...profil, consentementOffres: nouveauConsentement() });
-                    setRecevoirOffres(true);
-                    setMessage(null);
+                    try {
+                      await changerDomainesOffres(
+                        { profil, contrats: tout.contrats, enregistrerProfil, enregistrerContrat },
+                        [...domainesAcceptes(profil), infoDomaine(categorie).code],
+                      );
+                      setRecevoirOffres(true);
+                      setMessage(null);
+                    } catch {
+                      setMessage('Serveur injoignable : réessayez plus tard.');
+                    }
                   }}
                 />
               ) : (
                 <Bouton label="Compléter mon profil (prénom, e-mail, code postal)" variante="secondaire" onPress={() => router.push('/profil')} />
               )}
             </Carte>
-          )}
-          {recevoirOffres && (
-            <Text style={[styles.carteSousTitre, { paddingHorizontal: 4 }]}>
-              Des partenaires pourront vous contacter avant le {limite ? formatDate(limite.toISOString()) : 'terme du contrat'}.
-              Désactivez l&apos;option à tout moment pour ne plus être contacté.
-            </Text>
           )}
           {(afficherOffres ? offres : []).map((o) => (
             <Carte key={o.id} accent={couleurs.succes} onPress={o.lien ? () => Linking.openURL(o.lien!) : undefined}>

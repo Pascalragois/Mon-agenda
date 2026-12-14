@@ -4,9 +4,10 @@ import { CODES_CATEGORIES } from '@/lib/nomenclature';
 import { consulter, modifier } from './stockage';
 
 /** Version du texte de consentement : à changer à chaque modification du texte affiché dans l'app. */
-export const VERSION_CONSENTEMENT = '2026-12-v2';
+export const VERSION_CONSENTEMENT = '2026-12-v3';
 
-export const SchemaLead = z.object({
+export const SchemaLead = z
+  .object({
   contratId: z.string().min(1).max(64),
   appareilId: z.string().min(8).max(64),
   espace: z.enum(['perso', 'pro']).default('perso'),
@@ -30,8 +31,14 @@ export const SchemaLead = z.object({
     version: z.literal(VERSION_CONSENTEMENT),
     texte: z.string().min(20),
     date: z.string(),
+    domaines: z.array(z.string().regex(/^[A-Z]{3}$/)).min(1).max(20),
   }),
-});
+  })
+  // Le consentement doit couvrir le domaine du contrat (accord spécifique par domaine)
+  .refine((l) => l.consentement.domaines.includes(l.contrat.categorie.split('-')[0]), {
+    message: "Pas d'accord pour ce domaine",
+    path: ['consentement', 'domaines'],
+  });
 
 export type Lead = z.infer<typeof SchemaLead> & { id: string; creeLe: string; majLe: string };
 

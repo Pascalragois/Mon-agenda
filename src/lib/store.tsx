@@ -8,12 +8,13 @@ import {
   planifierContrat,
   planifierRendezVous,
 } from './notifications';
-import { definirPersonnalisees, type Categorie, type Domaine, type Espace } from './nomenclature';
+import { definirPersonnalisees, espacesDuCompte, type Categorie, type Domaine, type Espace } from './nomenclature';
 import type { Alerte, Brouillon, Contrat, Donnees, Profil, RendezVous } from './types';
 
 const CLE = 'mon-agenda/donnees/v1';
 const PROFIL_VIDE: Profil = {
   appareilId: '',
+  typeCompte: null,
   prenom: '',
   nom: '',
   email: '',
@@ -40,8 +41,15 @@ function normaliser(brut: Partial<Donnees>): Donnees {
   const profil = { ...PROFIL_VIDE, ...brut.profil };
   if (!profil.appareilId) profil.appareilId = randomUUID();
   const donnees = { ...VIDE, ...brut, profil };
+  donnees.espaceActif = espaceAutorise(donnees.espaceActif, profil);
   definirPersonnalisees(donnees.domainesPerso, donnees.categoriesPerso);
   return donnees;
+}
+
+/** Espace actif compatible avec le type de compte (une entreprise n'a que l'espace Pro). */
+function espaceAutorise(e: Espace, p: Profil): Espace {
+  const ouverts = espacesDuCompte(p.typeCompte);
+  return ouverts.includes(e) ? e : ouverts[0];
 }
 
 /** Éléments de l'espace (les données d'avant les espaces sont rangées en Perso). */
@@ -51,8 +59,13 @@ type Store = Donnees & {
   /** Toutes les données, sans filtre d'espace (formulaires, profil). Les champs rendezVous/alertes/contrats sont filtrés sur l'espace actif. */
   tout: Pick<Donnees, 'rendezVous' | 'alertes' | 'contrats'>;
   pret: boolean;
+  /** Espaces ouverts par le type de compte. */
+  espaces: Espace[];
   brouillon: Brouillon | null;
   setBrouillon: (b: Brouillon | null) => void;
+  /** Message bref affiché sur l'accueil après un enregistrement (« ajouté à votre agenda »). */
+  annonce: string | null;
+  setAnnonce: (a: string | null) => void;
   enregistrerProfil: (p: Profil) => Promise<void>;
   enregistrerNomenclature: (domaines: Domaine[], categories: Categorie[]) => Promise<void>;
   changerEspace: (e: Espace) => Promise<void>;
@@ -79,6 +92,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [donnees, setDonnees] = useState<Donnees>(VIDE);
   const [pret, setPret] = useState(false);
   const [brouillon, setBrouillon] = useState<Brouillon | null>(null);
+  const [annonce, setAnnonce] = useState<string | null>(null);
   // Copie synchrone des données, pour enchaîner les mises à jour sans attendre un rendu
   const ref = useRef(VIDE);
 
@@ -170,7 +184,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const enregistrerProfil = useCallback(
     async (profil: Profil) => {
-      await sauver({ ...ref.current, profil });
+      await sauver({ ...ref.current, profil, espaceActif: espaceAutorise(ref.current.espaceActif, profil) });
     },
     [sauver],
   );
@@ -184,7 +198,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const changerEspace = useCallback(
     async (espaceActif: Espace) => {
-      await sauver({ ...ref.current, espaceActif });
+      await sauver({ ...ref.current, espaceActif: espaceAutorise(espaceActif, ref.current.profil) });
     },
     [sauver],
   );
@@ -197,8 +211,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       contrats: donnees.contrats.filter((x) => espaceDe(x) === donnees.espaceActif),
       tout: { rendezVous: donnees.rendezVous, alertes: donnees.alertes, contrats: donnees.contrats },
       pret,
+      espaces: espacesDuCompte(donnees.profil.typeCompte),
       brouillon,
       setBrouillon,
+      annonce,
+      setAnnonce,
       enregistrerProfil,
       enregistrerNomenclature,
       changerEspace,
@@ -215,6 +232,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       pret,
       brouillon,
       setBrouillon,
+      annonce,
       enregistrerProfil,
       enregistrerNomenclature,
       changerEspace,

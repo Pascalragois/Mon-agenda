@@ -8,6 +8,7 @@ import { Badge, BoutonAjout, BoutonScanner, Carte, FiltreDomaines, styles, Vide 
 import { domaine, tousLesDomaines } from '@/lib/nomenclature';
 import {
   COULEURS_STATUT,
+  coutAnnuel,
   formatMontant,
   LIBELLES_STATUT,
   statutContrat,
@@ -31,6 +32,8 @@ export default function ListeContrats() {
     .map((c) => ({ c, statut: statutContrat(c) }))
     .sort((a, b) => ORDRE[a.statut] - ORDRE[b.statut] || (a.c.dateFin ?? '9').localeCompare(b.c.dateFin ?? '9'));
 
+  const budget = contrats.filter((c) => statutContrat(c) !== 'expire').reduce((s, c) => s + coutAnnuel(c), 0);
+
   return (
     <View style={styles.ecran}>
       <FlatList
@@ -49,6 +52,11 @@ export default function ListeContrats() {
             />
           </View>
           <FiltreDomaines domaines={domainesPresents} valeur={filtreDomaine} onChange={setFiltreDomaine} />
+          {budget > 0 && (
+            <Text style={[styles.carteSousTitre, { paddingHorizontal: 4 }]}>
+              Budget : {formatMontant(budget)} / an, soit {formatMontant(budget / 12)} par mois
+            </Text>
+          )}
           </View>
         }
         renderItem={({ item: { c, statut } }) => (

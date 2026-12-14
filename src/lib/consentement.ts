@@ -1,22 +1,47 @@
+import { domaine, domainesAvecOffres } from './nomenclature';
 import type { Consentement, Profil } from './types';
 
 /** Doit correspondre à VERSION_CONSENTEMENT côté serveur (src/server/leads.ts). */
-export const VERSION_CONSENTEMENT = '2026-12-v2';
+export const VERSION_CONSENTEMENT = '2026-12-v3';
 
-export const TEXTE_CONSENTEMENT =
-  "J'accepte que Mon Agenda transmette à ses partenaires commerciaux (opérateurs télécom, fournisseurs d'énergie, " +
-  'assureurs, banques et organismes de crédit) mes coordonnées (prénom, nom, e-mail, téléphone, code postal) ' +
-  "et, pour les contrats de mon espace Pro, le nom de mon entreprise et mes coordonnées professionnelles, " +
-  "ainsi que les caractéristiques des contrats pour lesquels j'active « Recevoir des offres » (type de contrat, " +
-  "fournisseur actuel, montant, date d'échéance), afin qu'ils me contactent avec des offres de remplacement. " +
-  'Ce partage peut être rémunéré. Je peux retirer mon accord à tout moment depuis mon profil : mes données ' +
-  'sont alors supprimées et ne sont plus transmises.';
+/** Libellés lisibles des domaines acceptés (« Assurances, Télécom »). */
+export function libellesDomaines(codes: string[]) {
+  const tous = domainesAvecOffres(['perso', 'pro']);
+  return codes.map((c) => tous.find((d) => d.code === c)?.libelle ?? c).join(', ');
+}
+
+/** Texte présenté à l'utilisateur : il nomme les domaines acceptés (consentement spécifique). */
+export function texteConsentement(domaines: string[]) {
+  return (
+    `J'accepte de recevoir des offres commerciales de partenaires de Mon Agenda pour : ${libellesDomaines(domaines) || '(aucun domaine)'}. ` +
+    "Pour mes contrats de ces domaines, Mon Agenda peut leur transmettre mes coordonnées (prénom, nom, e-mail, téléphone, code postal ; " +
+    "nom de l'entreprise et coordonnées professionnelles pour les contrats Pro) et les caractéristiques du contrat " +
+    "(type, fournisseur actuel, montant, date d'échéance), afin qu'ils me proposent une offre de remplacement. " +
+    'Ce partage peut être rémunéré. Je peux désactiver un domaine ou un contrat, ou retirer mon accord à tout moment ' +
+    'depuis mon profil : mes données sont alors supprimées et ne sont plus transmises.'
+  );
+}
 
 /** Accord donné sur le texte actuel (un accord sur un ancien texte doit être redemandé). */
 export function consentementAJour(p: Profil) {
-  return p.consentementOffres?.version === VERSION_CONSENTEMENT;
+  return p.consentementOffres?.version === VERSION_CONSENTEMENT && p.consentementOffres.domaines.length > 0;
 }
 
-export function nouveauConsentement(): Consentement {
-  return { version: VERSION_CONSENTEMENT, texte: TEXTE_CONSENTEMENT, date: new Date().toISOString() };
+/** Domaines acceptés (vide si l'accord est absent ou ancien). */
+export function domainesAcceptes(p: Profil): string[] {
+  return consentementAJour(p) ? p.consentementOffres!.domaines : [];
 }
+
+/** L'utilisateur accepte-t-il les offres pour la catégorie de ce contrat ? */
+export function offresAcceptees(p: Profil, categorie: string | undefined) {
+  return domainesAcceptes(p).includes(domaine(categorie).code);
+}
+
+export function nouveauConsentement(domaines: string[]): Consentement | null {
+  const d = [...new Set(domaines)].sort();
+  if (!d.length) return null;
+  return { version: VERSION_CONSENTEMENT, texte: texteConsentement(d), date: new Date().toISOString(), domaines: d };
+}
+
+/** Coordonnées minimales pour être recontacté. */
+export const profilComplet = (p: Profil) => !!(p.prenom && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email) && /^\d{5}$/.test(p.codePostal));
