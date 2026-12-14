@@ -1,0 +1,90 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { FlatList, Pressable, Text, View } from 'react-native';
+
+import { couleurs } from '@/components/theme';
+import { Badge, BoutonAjout, Carte, Choix, styles, Vide } from '@/components/ui';
+import { formatDateHeure, libelleEcheance } from '@/lib/dates';
+import { useStore } from '@/lib/store';
+import type { Priorite } from '@/lib/types';
+
+const COULEUR_PRIORITE: Record<Priorite, string> = {
+  basse: '#64748B',
+  normale: couleurs.alerte,
+  haute: couleurs.danger,
+};
+
+type Filtre = 'actives' | 'terminees';
+
+export default function ListeAlertes() {
+  const { alertes, basculerAlerte } = useStore();
+  const [filtre, setFiltre] = useState<Filtre>('actives');
+  const maintenant = new Date();
+
+  const liste = alertes
+    .filter((a) => (filtre === 'actives' ? !a.terminee : a.terminee))
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  return (
+    <View style={styles.ecran}>
+      <FlatList
+        data={liste}
+        keyExtractor={(a) => a.id}
+        contentContainerStyle={styles.liste}
+        ListHeaderComponent={
+          <Choix<Filtre>
+            label="Afficher"
+            valeur={filtre}
+            onChange={setFiltre}
+            options={[
+              { valeur: 'actives', libelle: 'Actives' },
+              { valeur: 'terminees', libelle: 'Terminées' },
+            ]}
+          />
+        }
+        renderItem={({ item }) => {
+          const enRetard = !item.terminee && new Date(item.date) < maintenant;
+          return (
+            <Carte accent={COULEUR_PRIORITE[item.priorite]} onPress={() => router.push(`/alerte/${item.id}`)}>
+              <View style={styles.ligne}>
+                <Pressable
+                  hitSlop={10}
+                  accessibilityLabel={item.terminee ? 'Marquer comme active' : 'Marquer comme terminée'}
+                  onPress={() => basculerAlerte(item.id)}
+                >
+                  <Ionicons
+                    name={item.terminee ? 'checkmark-circle' : 'ellipse-outline'}
+                    size={26}
+                    color={item.terminee ? couleurs.succes : couleurs.texteDoux}
+                  />
+                </Pressable>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text
+                    style={[
+                      styles.carteTitre,
+                      item.terminee && { textDecorationLine: 'line-through', color: couleurs.texteDoux },
+                    ]}
+                  >
+                    {item.titre}
+                  </Text>
+                  <Text style={[styles.carteSousTitre, enRetard && { color: couleurs.danger }]}>
+                    {formatDateHeure(item.date)} · {libelleEcheance(item.date)}
+                  </Text>
+                </View>
+                {item.priorite === 'haute' && <Badge texte="Urgent" couleur={couleurs.danger} />}
+              </View>
+            </Carte>
+          );
+        }}
+        ListEmptyComponent={
+          <Vide
+            icone="notifications-outline"
+            texte={filtre === 'actives' ? 'Aucune alerte active.\nAppuyez sur + pour en créer une.' : 'Aucune alerte terminée.'}
+          />
+        }
+      />
+      <BoutonAjout label="Nouvelle alerte" onPress={() => router.push('/alerte/nouveau')} />
+    </View>
+  );
+}

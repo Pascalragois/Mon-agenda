@@ -1,0 +1,52 @@
+import { ajouterJours, joursAvant } from './dates';
+import type { Contrat } from './types';
+
+export type StatutContrat = 'actif' | 'a_surveiller' | 'expire' | 'sans_fin';
+
+/** Date limite pour résilier (date de fin moins le préavis). */
+export function dateLimiteResiliation(c: Contrat): Date | null {
+  if (!c.dateFin) return null;
+  return ajouterJours(c.dateFin, -c.preavisJours);
+}
+
+export function statutContrat(c: Contrat, seuilJours = 60): StatutContrat {
+  if (!c.dateFin) return 'sans_fin';
+  const j = joursAvant(c.dateFin);
+  if (j < 0) return 'expire';
+  const limite = dateLimiteResiliation(c)!;
+  if (joursAvant(limite.toISOString()) <= seuilJours) return 'a_surveiller';
+  return 'actif';
+}
+
+export const LIBELLES_STATUT: Record<StatutContrat, string> = {
+  actif: 'Actif',
+  a_surveiller: 'Échéance proche',
+  expire: 'Expiré',
+  sans_fin: 'Sans échéance',
+};
+
+export const COULEURS_STATUT: Record<StatutContrat, string> = {
+  actif: '#16A34A',
+  a_surveiller: '#EA580C',
+  expire: '#DC2626',
+  sans_fin: '#64748B',
+};
+
+/** Coût ramené à l'année, pour le total affiché. */
+export function coutAnnuel(c: Contrat) {
+  if (c.montant == null) return 0;
+  switch (c.periodicite) {
+    case 'mensuel':
+      return c.montant * 12;
+    case 'trimestriel':
+      return c.montant * 4;
+    case 'annuel':
+      return c.montant;
+    default:
+      return 0;
+  }
+}
+
+export function formatMontant(n: number) {
+  return n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
+}

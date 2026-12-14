@@ -1,0 +1,69 @@
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { FlatList, Text, TextInput, View } from 'react-native';
+
+import { couleurs } from '@/components/theme';
+import { Badge, BoutonAjout, Carte, styles, Vide } from '@/components/ui';
+import {
+  COULEURS_STATUT,
+  formatMontant,
+  LIBELLES_STATUT,
+  statutContrat,
+} from '@/lib/contrats';
+import { formatDate } from '@/lib/dates';
+import { useStore } from '@/lib/store';
+
+const ORDRE = { a_surveiller: 0, actif: 1, sans_fin: 2, expire: 3 } as const;
+const SUFFIXE = { mensuel: '/mois', trimestriel: '/trim.', annuel: '/an', unique: '' } as const;
+
+export default function ListeContrats() {
+  const { contrats } = useStore();
+  const [recherche, setRecherche] = useState('');
+
+  const q = recherche.trim().toLowerCase();
+  const liste = contrats
+    .filter((c) => !q || [c.nom, c.partenaire, c.reference].some((s) => s.toLowerCase().includes(q)))
+    .map((c) => ({ c, statut: statutContrat(c) }))
+    .sort((a, b) => ORDRE[a.statut] - ORDRE[b.statut] || (a.c.dateFin ?? '9').localeCompare(b.c.dateFin ?? '9'));
+
+  return (
+    <View style={styles.ecran}>
+      <FlatList
+        data={liste}
+        keyExtractor={({ c }) => c.id}
+        contentContainerStyle={styles.liste}
+        ListHeaderComponent={
+          <View style={styles.champ}>
+            <TextInput
+              placeholder="Rechercher un contrat, un partenaire…"
+              placeholderTextColor={couleurs.texteDoux}
+              value={recherche}
+              onChangeText={setRecherche}
+              style={styles.input}
+            />
+          </View>
+        }
+        renderItem={({ item: { c, statut } }) => (
+          <Carte accent={COULEURS_STATUT[statut]} onPress={() => router.push(`/contrat/${c.id}`)}>
+            <View style={styles.ligne}>
+              <Text style={[styles.carteTitre, { flex: 1 }]}>{c.nom}</Text>
+              <Badge texte={LIBELLES_STATUT[statut]} couleur={COULEURS_STATUT[statut]} />
+            </View>
+            {!!c.partenaire && <Text style={styles.carteSousTitre}>{c.partenaire}</Text>}
+            <Text style={styles.carteSousTitre}>
+              {c.montant != null ? `${formatMontant(c.montant)}${SUFFIXE[c.periodicite]} · ` : ''}
+              {c.dateFin ? `fin le ${formatDate(c.dateFin)}` : 'sans date de fin'}
+            </Text>
+          </Carte>
+        )}
+        ListEmptyComponent={
+          <Vide
+            icone="document-text-outline"
+            texte={q ? 'Aucun contrat ne correspond.' : 'Aucun contrat.\nAppuyez sur + pour en ajouter un.'}
+          />
+        }
+      />
+      <BoutonAjout label="Nouveau contrat" onPress={() => router.push('/contrat/nouveau')} />
+    </View>
+  );
+}
