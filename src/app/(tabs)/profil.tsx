@@ -13,7 +13,7 @@ import { useStore } from '@/lib/store';
 import type { TypeCompte } from '@/lib/types';
 
 export default function Profil() {
-  const { profil, tout, espaces, enregistrerProfil, enregistrerContrat } = useStore();
+  const { profil, tout, espaces, equipe, enregistrerProfil, enregistrerContrat } = useStore();
   const contrats = tout.contrats;
   const [typeCompte, setTypeCompte] = useState<TypeCompte>(profil.typeCompte ?? 'particulier');
   const [prenom, setPrenom] = useState(profil.prenom);
@@ -108,6 +108,17 @@ export default function Profil() {
       )}
       {(!emailValide || !cpValide) && <Text style={{ color: couleurs.danger }}>E-mail ou code postal invalide.</Text>}
       <Bouton label="Enregistrer" onPress={enregistrer} desactive={!emailValide || !cpValide} />
+
+      {espaces.includes('pro') && (
+        <>
+          <Titre>Équipe Pro</Titre>
+          <Bouton
+            label={equipe ? `Mon équipe : ${equipe.nom} (${equipe.membres.length})` : 'Partager avec des collègues'}
+            variante="secondaire"
+            onPress={() => router.push('/equipe')}
+          />
+        </>
+      )}
 
       <Titre>Rangement</Titre>
       <Bouton label="Mes catégories (créer, renommer, supprimer)" variante="secondaire" onPress={() => router.push('/categories')} />

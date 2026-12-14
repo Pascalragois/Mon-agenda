@@ -7,6 +7,7 @@ import { ChampDate } from '@/components/ChampDate';
 import { ChoixCategorie } from '@/components/ChoixCategorie';
 import { BandeauEspace } from '@/components/SelecteurEspace';
 import { Documents } from '@/components/Documents';
+import { PartageEquipe } from '@/components/PartageEquipe';
 import { confirmer } from '@/components/confirmer';
 import { couleurs } from '@/components/theme';
 import { Bouton, Champ, Choix, Formulaire } from '@/components/ui';
@@ -25,9 +26,10 @@ function dateParDefaut() {
 
 export default function FormulaireRendezVous() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { tout, espaceActif, brouillon: b, setBrouillon, enregistrerRendezVous, supprimerRendezVous } = useStore();
+  const { tout, espaceActif, equipe, brouillon: b, setBrouillon, enregistrerRendezVous, supprimerRendezVous } = useStore();
   const existant = tout.rendezVous.find((r) => r.id === id);
   const espace = existant?.espace ?? espaceActif;
+  const [partage, setPartage] = useState(existant?.partage ?? (espace === 'pro' && !!equipe));
   const brouillon = !existant && id === 'nouveau' ? b : null;
   const e = brouillon?.extraction;
 
@@ -57,6 +59,8 @@ export default function FormulaireRendezVous() {
       categorie,
       documents,
       espace,
+      partage,
+      auteur: existant?.auteur,
       notificationId: existant?.notificationId,
   });
 
@@ -125,6 +129,7 @@ export default function FormulaireRendezVous() {
         ]}
       />
       <Champ label="Notes" value={notes} onChangeText={setNotes} multiline placeholder="Ordre du jour, documents à apporter…" />
+      <PartageEquipe espace={espace} valeur={partage} onChange={setPartage} auteur={existant?.auteur} />
       <Documents documents={documents} onRetirer={(d) => setDocuments((l) => l.filter((x) => x.id !== d.id))} />
       {message && <Text style={{ color: couleurs.texteDoux, paddingHorizontal: 4 }}>{message}</Text>}
       <Bouton label="Enregistrer" onPress={enregistrer} desactive={!titre.trim()} />

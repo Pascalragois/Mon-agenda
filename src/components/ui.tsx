@@ -22,10 +22,12 @@ export function Carte({
   onPress?: () => void;
   accent?: string;
 }) {
+  const style = [styles.carte, accent ? { borderLeftWidth: 4, borderLeftColor: accent } : null];
+  // Carte non cliquable : simple View (un Pressable désactivé rendrait ses boutons « désactivés » pour les lecteurs d'écran)
+  if (!onPress) return <View style={style}>{children}</View>;
   return (
     <Pressable
       onPress={onPress}
-      disabled={!onPress}
       style={({ pressed }) => [
         styles.carte,
         accent ? { borderLeftWidth: 4, borderLeftColor: accent } : null,

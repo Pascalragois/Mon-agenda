@@ -2,7 +2,7 @@ import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
 
-import { dateLimiteResiliation } from './contrats';
+import { dateLimiteResiliation, dateRappelContrat } from './contrats';
 import { formatDate, formatHeure } from './dates';
 import type { Alerte, Contrat, RendezVous } from './types';
 
@@ -72,12 +72,11 @@ export function planifierAlerte(a: Alerte) {
   return planifier(`${a.espace === 'pro' ? '💼 ' : ''}🔔 ${a.titre}`, corps, quand);
 }
 
-/** Rappel 7 jours avant la date limite de résiliation, à 9h. */
+/** Rappel à la date choisie (par défaut 7 jours avant la date limite de résiliation, à 9 h). */
 export function planifierContrat(c: Contrat) {
   const limite = dateLimiteResiliation(c);
-  if (!limite) return Promise.resolve(null);
-  const quand = new Date(limite.getTime() - 7 * 24 * 60 * 60 * 1000);
-  quand.setHours(9, 0, 0, 0);
+  const quand = dateRappelContrat(c);
+  if (!limite || !quand) return Promise.resolve(null);
   return planifier(
     `${c.espace === 'pro' ? '💼 ' : ''}📄 Contrat « ${c.nom} »`,
     `Date limite de résiliation le ${formatDate(limite.toISOString())}`,

@@ -6,15 +6,17 @@ import { Platform, Text, View } from 'react-native';
 
 import { ChampDate } from '@/components/ChampDate';
 import { ChoixCategorie } from '@/components/ChoixCategorie';
+import { ChoixRappel, PRESETS_ALERTE } from '@/components/ChoixRappel';
 import { BandeauEspace } from '@/components/SelecteurEspace';
 import { confirmer } from '@/components/confirmer';
 import { Documents } from '@/components/Documents';
+import { PartageEquipe } from '@/components/PartageEquipe';
 import { couleurs } from '@/components/theme';
 import { Bouton, Carte, Champ, Choix, Formulaire, Interrupteur, styles } from '@/components/ui';
 import { partagerParticipation } from '@/lib/api';
 import { alerteDepuisBrouillon } from '@/lib/brouillon';
 import { ajouterAuCalendrier, lienEtNotes } from '@/lib/calendrier';
-import { formatDate, formatDateHeure } from '@/lib/dates';
+import { formatDate } from '@/lib/dates';
 import { supprimerFichier } from '@/lib/documents';
 import { empreinteEvenement } from '@/lib/evenements';
 import { categorie as infoCategorie, domaine } from '@/lib/nomenclature';
@@ -23,9 +25,10 @@ import type { Alerte, DocumentJoint, Priorite } from '@/lib/types';
 
 export default function FormulaireAlerte() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { tout, espaceActif, profil, brouillon, setBrouillon, enregistrerAlerte, supprimerAlerte } = useStore();
+  const { tout, espaceActif, equipe, profil, brouillon, setBrouillon, enregistrerAlerte, supprimerAlerte } = useStore();
   const existant = tout.alertes.find((a) => a.id === id);
   const espace = existant?.espace ?? espaceActif;
+  const [partage, setPartage] = useState(existant?.partage ?? (espace === 'pro' && !!equipe));
   const depart = existant ?? alerteDepuisBrouillon(id === 'nouveau' ? brouillon : null, espace);
   const [idNouveau] = useState(() => depart.id); // identifiant stable d'une nouvelle fiche
 
@@ -63,6 +66,8 @@ export default function FormulaireAlerte() {
     dateLimiteReponse: depart.dateLimiteReponse ?? null,
     partagerParticipation: estEvenement && partager,
     espace,
+    partage,
+    auteur: existant?.auteur,
     notificationId: existant?.notificationId,
   });
 
@@ -155,23 +160,12 @@ export default function FormulaireAlerte() {
       <Champ label="Titre *" value={titre} onChangeText={setTitre} placeholder="Ex. Mariage de Julie et Marc" autoFocus={!existant && !brouillon} />
       <ChoixCategorie valeur={categorie} onChange={setCategorie} />
       <ChampDate label={estEvenement ? "Date de l'événement" : 'Échéance (à faire / à rendre pour le)'} valeur={date} onChange={setDate} />
-      <Choix<number>
-        label="Me prévenir"
-        valeur={rappel}
-        onChange={setRappel}
-        options={[
-          { valeur: 0, libelle: "À l'heure" },
-          { valeur: 60, libelle: '1 h avant' },
-          { valeur: 1440, libelle: 'La veille' },
-          { valeur: 2880, libelle: '2 jours avant' },
-          { valeur: 10080, libelle: '1 semaine avant' },
-        ]}
+      <ChoixRappel
+        echeance={date}
+        valeur={new Date(date.getTime() - rappel * 60000)}
+        onChange={(d) => setRappel(Math.round((date.getTime() - d.getTime()) / 60000))}
+        presets={PRESETS_ALERTE}
       />
-      {rappel > 0 && (
-        <Text style={[styles.carteSousTitre, { paddingHorizontal: 4 }]}>
-          Notification le {formatDateHeure(new Date(date.getTime() - rappel * 60000).toISOString())}
-        </Text>
-      )}
 
       {estEvenement && (
         <>
@@ -226,6 +220,7 @@ export default function FormulaireAlerte() {
         ]}
       />
       <Champ label="Notes" value={notes} onChangeText={setNotes} multiline />
+      <PartageEquipe espace={espace} valeur={partage} onChange={setPartage} auteur={existant?.auteur} />
       <Documents documents={documents} onRetirer={(d) => setDocuments((l) => l.filter((x) => x.id !== d.id))} />
       {existant && <Interrupteur label="Terminée" valeur={terminee} onChange={setTerminee} />}
       {message && <Text style={{ color: couleurs.texteDoux, paddingHorizontal: 4 }}>{message}</Text>}

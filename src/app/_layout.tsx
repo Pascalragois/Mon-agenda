@@ -30,6 +30,7 @@ export default function RootLayout() {
         <Stack.Screen name="capture" options={{ title: 'Ajouter un document', presentation: 'modal' }} />
         <Stack.Screen name="resultat" options={{ title: 'Document lu', presentation: 'modal' }} />
         <Stack.Screen name="offres" options={{ title: 'Offres pour vous' }} />
+        <Stack.Screen name="equipe" options={{ title: 'Mon équipe Pro' }} />
         <Stack.Screen name="bienvenue" options={{ headerShown: false, gestureEnabled: false }} />
       </Stack>
     </StoreProvider>

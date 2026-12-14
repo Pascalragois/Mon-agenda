@@ -25,7 +25,7 @@ function titreJour(iso: string) {
 }
 
 export default function Agenda() {
-  const { rendezVous, alertes, contrats } = useStore();
+  const { rendezVous, alertes, contrats, equipe } = useStore();
   const [filtre, setFiltre] = useState<Filtre>('avenir');
   const [filtreDomaine, setFiltreDomaine] = useState<string | null>(null);
 
@@ -89,6 +89,14 @@ export default function Agenda() {
             </View>
             <PastilleCategorie code={item.categorie} />
             {!!item.detail && <Text style={styles.carteSousTitre}>{item.detail}</Text>}
+            {item.partage && (
+              <View style={[styles.ligne, { gap: 4 }]} accessibilityLabel="Partagé avec l'équipe">
+                <Ionicons name="people-outline" size={14} color="#0F766E" />
+                <Text style={{ color: '#0F766E', fontSize: 12 }}>
+                  {item.auteur && item.auteur !== equipe?.pseudo ? `Partagé par ${item.auteur}` : "Partagé avec l'équipe"}
+                </Text>
+              </View>
+            )}
           </Carte>
         )}
         ListEmptyComponent={

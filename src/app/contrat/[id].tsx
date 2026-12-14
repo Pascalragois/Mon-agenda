@@ -5,9 +5,11 @@ import { Linking, Platform, Text, View } from 'react-native';
 
 import { ChampDate } from '@/components/ChampDate';
 import { ChoixCategorie } from '@/components/ChoixCategorie';
+import { ChoixRappel, PRESETS_CONTRAT, rappelContratParDefaut } from '@/components/ChoixRappel';
 import { BandeauEspace } from '@/components/SelecteurEspace';
 import { confirmer } from '@/components/confirmer';
 import { Documents } from '@/components/Documents';
+import { PartageEquipe } from '@/components/PartageEquipe';
 import { couleurs } from '@/components/theme';
 import { Badge, Bouton, Carte, Champ, Choix, Formulaire, Interrupteur, styles, Titre } from '@/components/ui';
 import { chargerOffres, retirerLeads, type Offre } from '@/lib/api';
@@ -30,9 +32,10 @@ function dansUnAn(d: Date) {
 
 export default function FormulaireContrat() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { tout, espaceActif, profil, brouillon, setBrouillon, enregistrerContrat, supprimerContrat, enregistrerProfil } = useStore();
+  const { tout, espaceActif, equipe, profil, brouillon, setBrouillon, enregistrerContrat, supprimerContrat, enregistrerProfil } = useStore();
   const existant = tout.contrats.find((c) => c.id === id);
   const espace = existant?.espace ?? espaceActif;
+  const [partage, setPartage] = useState(existant?.partage ?? (espace === 'pro' && !!equipe));
   const depart = existant ?? contratDepuisBrouillon(id === 'nouveau' ? brouillon : null, espace, true);
   const [idNouveau] = useState(() => depart.id); // identifiant stable d'une nouvelle fiche
 
@@ -50,6 +53,8 @@ export default function FormulaireContrat() {
   const [categorie, setCategorie] = useState(depart.categorie ?? 'DIV-AUT');
   const [documents, setDocuments] = useState<DocumentJoint[]>(depart.documents ?? []);
   const [recevoirOffres, setRecevoirOffres] = useState(depart.recevoirOffres ?? false);
+  // Date du rappel choisie (null = 7 jours avant la date limite)
+  const [rappel, setRappel] = useState<Date | null>(depart.dateRappel ? new Date(depart.dateRappel) : null);
   const [offres, setOffres] = useState<Offre[]>([]);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -89,10 +94,14 @@ export default function FormulaireContrat() {
     categorie,
     documents,
     recevoirOffres: comparable && domaineAccepte && recevoirOffres,
+    dateRappel: rappel?.toISOString() ?? null,
     espace,
+    partage,
+    auteur: existant?.auteur,
     notificationId: existant?.notificationId,
   };
   const limite = dateLimiteResiliation(brouillonContrat);
+  const rappelEffectif = rappel ?? (limite ? rappelContratParDefaut(limite) : null);
 
   const enregistrer = async () => {
     await enregistrerContrat(brouillonContrat);
@@ -124,7 +133,7 @@ export default function FormulaireContrat() {
       journeeEntiere: true,
       notes: n,
       url,
-      rappelJoursAvant: 15,
+      rappelMinutesAvant: rappelEffectif ? Math.max(0, Math.round((limite.getTime() - rappelEffectif.getTime()) / 60000)) : undefined,
       espace,
     });
     setMessage(ok ? 'Date limite ajoutée au calendrier du téléphone (rappel 15 jours avant).' : "Impossible d'accéder au calendrier.");
@@ -172,9 +181,14 @@ export default function FormulaireContrat() {
           {limite && (
             <Carte accent={couleurs.attention}>
               <Text style={styles.carteTitre}>À résilier avant le {formatDate(limite.toISOString())}</Text>
-              <Text style={styles.carteSousTitre}>
-                {libelleEcheance(limite.toISOString())} · une notification vous sera envoyée 7 jours avant.
-              </Text>
+              <Text style={styles.carteSousTitre}>{libelleEcheance(limite.toISOString())}</Text>
+              <ChoixRappel
+                echeance={limite}
+                valeur={rappelEffectif!}
+                onChange={(d) => setRappel(Math.abs(d.getTime() - rappelContratParDefaut(limite).getTime()) < 60_000 ? null : d)}
+                presets={PRESETS_CONTRAT}
+                libelleEcheance="la date limite"
+              />
               {Platform.OS !== 'web' && <Bouton label="Ajouter au calendrier du téléphone" variante="secondaire" onPress={versCalendrier} />}
             </Carte>
           )}
@@ -238,6 +252,7 @@ export default function FormulaireContrat() {
       )}
 
       <Champ label="Notes" value={notes} onChangeText={setNotes} multiline placeholder="Conditions, contacts, garanties…" />
+      <PartageEquipe espace={espace} valeur={partage} onChange={setPartage} auteur={existant?.auteur} />
       <Documents documents={documents} onRetirer={(d) => setDocuments((l) => l.filter((x) => x.id !== d.id))} />
       {message && <Text style={{ color: couleurs.texteDoux, paddingHorizontal: 4 }}>{message}</Text>}
       <Bouton label="Enregistrer" onPress={enregistrer} desactive={!nom.trim() || !montantValide} />

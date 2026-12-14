@@ -4,13 +4,14 @@ import { useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 
 import { PastilleCategorie } from '@/components/ChoixCategorie';
+import { ChoixRappel, PRESETS_ALERTE, PRESETS_CONTRAT, rappelContratParDefaut } from '@/components/ChoixRappel';
 import { BandeauEspace } from '@/components/SelecteurEspace';
 import { couleurs } from '@/components/theme';
 import { Badge, Bouton, Carte, styles } from '@/components/ui';
 import { alerteDepuisBrouillon, contratDepuisBrouillon, rendezVousDepuisBrouillon } from '@/lib/brouillon';
 import { offresAcceptees } from '@/lib/consentement';
 import { dateLimiteResiliation, formatMontant } from '@/lib/contrats';
-import { ajouterJours, formatDate, formatDateHeure, libelleEcheance } from '@/lib/dates';
+import { formatDate, formatDateHeure, libelleEcheance } from '@/lib/dates';
 import { categorie as infoCategorie, domaine } from '@/lib/nomenclature';
 import { synchroniserLead } from '@/lib/offres';
 import { useStore } from '@/lib/store';
@@ -30,9 +31,12 @@ const SUFFIXE = { mensuel: ' / mois', trimestriel: ' / trimestre', annuel: ' / a
 
 /** Ce que le lecteur a compris du document, et l'alerte qui sera créée : un geste pour enregistrer. */
 export default function Resultat() {
-  const { brouillon, setBrouillon, setAnnonce, espaceActif, espaces, profil, enregistrerContrat, enregistrerAlerte, enregistrerRendezVous } = useStore();
+  const { brouillon, setBrouillon, setAnnonce, espaceActif, equipe, espaces, profil, enregistrerContrat, enregistrerAlerte, enregistrerRendezVous } = useStore();
   const versFormulaire = useRef(false);
   const [enCours, setEnCours] = useState(false);
+  // Date du rappel choisie par l'utilisateur (null = proposée par l'app)
+  const [rappel, setRappel] = useState<Date | null>(null);
+  const [changerRappel, setChangerRappel] = useState(false);
 
   // Fermé sans « Modifier » : le brouillon ne doit pas pré-remplir une prochaine fiche
   useEffect(
@@ -45,22 +49,28 @@ export default function Resultat() {
   if (!brouillon) return <Redirect href="/" />;
   const e = brouillon.extraction;
   const nomDomaine = domaine(e.categorie).libelle;
+  // Espace Pro avec une équipe : la fiche est partagée avec les collègues
+  const partage = espaceActif === 'pro' && !!equipe;
 
   let lignes: { icone: Icone; texte: string; fort?: boolean; couleur?: string }[] = [];
+  let choixRappel: { echeance: Date; valeur: Date; presets: typeof PRESETS_CONTRAT; libelle: string } | null = null;
   let enregistrer: () => Promise<void>;
   let cible: '/contrat/nouveau' | '/alerte/nouveau' | '/rendez-vous/nouveau';
 
   if (e.nature === 'contrat') {
-    const c = contratDepuisBrouillon(brouillon, espaceActif, true);
+    const c = { ...contratDepuisBrouillon(brouillon, espaceActif, true), partage };
     c.recevoirOffres = infoCategorie(c.categorie).comparable && offresAcceptees(profil, c.categorie);
     const limite = dateLimiteResiliation(c);
+    if (limite && rappel) c.dateRappel = rappel.toISOString();
     cible = '/contrat/nouveau';
     if (c.partenaire) lignes.push({ icone: 'business-outline', texte: c.partenaire });
     if (c.montant != null) lignes.push({ icone: 'wallet-outline', texte: formatMontant(c.montant) + SUFFIXE[c.periodicite] });
     if (c.dateFin) lignes.push({ icone: 'calendar-outline', texte: `Échéance : ${formatDate(c.dateFin)}${e.contrat?.reconduction_tacite ? ' (reconduction tacite)' : ''}` });
     if (limite) {
       lignes.push({ icone: 'alarm-outline', texte: `À résilier avant le ${formatDate(limite.toISOString())} (${libelleEcheance(limite.toISOString())})`, fort: true, couleur: couleurs.attention });
-      lignes.push({ icone: 'notifications-outline', texte: `Je vous préviens le ${formatDate(ajouterJours(limite.toISOString(), -7).toISOString())}, 7 jours avant` });
+      const quand = rappel ?? rappelContratParDefaut(limite);
+      lignes.push({ icone: 'notifications-outline', texte: `Je vous préviens le ${formatDateHeure(quand.toISOString())}` });
+      choixRappel = { echeance: limite, valeur: quand, presets: PRESETS_CONTRAT, libelle: 'la date limite' };
     } else {
       lignes.push({ icone: 'checkmark-circle-outline', texte: 'Pas de date limite trouvée : résiliable à tout moment, ou échéance à compléter (Modifier).', couleur: couleurs.succes });
     }
@@ -70,7 +80,7 @@ export default function Resultat() {
       await synchroniserLead(c, undefined, profil);
     };
   } else if (e.nature === 'rendez_vous') {
-    const r = rendezVousDepuisBrouillon(brouillon, espaceActif);
+    const r = { ...rendezVousDepuisBrouillon(brouillon, espaceActif), partage };
     cible = '/rendez-vous/nouveau';
     lignes = [
       { icone: 'calendar-outline', texte: formatDateHeure(r.date), fort: true },
@@ -79,7 +89,11 @@ export default function Resultat() {
     ];
     enregistrer = () => enregistrerRendezVous(r);
   } else {
-    const a = alerteDepuisBrouillon(brouillon, espaceActif);
+    const a = { ...alerteDepuisBrouillon(brouillon, espaceActif), partage };
+    const echeance = new Date(a.date);
+    if (rappel) a.rappelMinutes = Math.round((echeance.getTime() - rappel.getTime()) / 60000);
+    const quand = new Date(echeance.getTime() - (a.rappelMinutes ?? 0) * 60000);
+    choixRappel = { echeance, valeur: quand, presets: PRESETS_ALERTE, libelle: "l'échéance" };
     cible = '/alerte/nouveau';
     const avecHeure = /T\d{2}:\d{2}/.test(e.date ?? '');
     lignes = [
@@ -90,10 +104,12 @@ export default function Resultat() {
       },
       ...(a.lieu ? [{ icone: 'location-outline' as Icone, texte: a.lieu }] : []),
       ...(a.dateLimiteReponse ? [{ icone: 'mail-outline' as Icone, texte: `Répondre avant le ${formatDate(a.dateLimiteReponse)}` }] : []),
-      { icone: 'notifications-outline', texte: 'Rappel la veille' },
+      { icone: 'notifications-outline', texte: `Je vous préviens le ${formatDateHeure(quand.toISOString())}` },
     ];
     enregistrer = () => enregistrerAlerte(a);
   }
+
+  if (partage) lignes.push({ icone: 'people-outline', texte: `Partagé avec l'équipe « ${equipe!.nom} »`, couleur: '#0F766E' });
 
   const valider = async () => {
     setEnCours(true);
@@ -123,6 +139,21 @@ export default function Resultat() {
           ))}
         </View>
       </Carte>
+      {choixRappel &&
+        (changerRappel ? (
+          <Carte>
+            <ChoixRappel
+              label="Quand voulez-vous être prévenu ?"
+              echeance={choixRappel.echeance}
+              valeur={choixRappel.valeur}
+              onChange={setRappel}
+              presets={choixRappel.presets}
+              libelleEcheance={choixRappel.libelle}
+            />
+          </Carte>
+        ) : (
+          <Bouton label="Changer la date du rappel" variante="secondaire" onPress={() => setChangerRappel(true)} />
+        ))}
       {e.points_a_verifier.length > 0 && (
         <Carte accent={couleurs.attention}>
           <Text style={styles.carteTitre}>À vérifier</Text>

@@ -1,15 +1,19 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { randomUUID } from 'expo-crypto';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 
 import {
-  annuler,
-  planifierAlerte,
-  planifierContrat,
-  planifierRendezVous,
-} from './notifications';
+  quitterEquipeServeur,
+  synchroniserEquipe as synchroniserEquipeServeur,
+  versEnvoi,
+  type ElementRecu,
+  type Envoi,
+  type Fiche,
+} from './equipe';
+import { annuler, planifierAlerte, planifierContrat, planifierRendezVous } from './notifications';
 import { definirPersonnalisees, espacesDuCompte, type Categorie, type Domaine, type Espace } from './nomenclature';
-import type { Alerte, Brouillon, Contrat, Donnees, Profil, RendezVous } from './types';
+import type { Alerte, Brouillon, Contrat, Donnees, EquipeLocale, Profil, RendezVous, TypeFiche } from './types';
 
 const CLE = 'mon-agenda/donnees/v1';
 const PROFIL_VIDE: Profil = {
@@ -34,7 +38,11 @@ const VIDE: Donnees = {
   domainesPerso: [],
   categoriesPerso: [],
   espaceActif: 'perso',
+  equipe: null,
 };
+
+/** Synchronisation automatique avec l'équipe pendant que l'app est ouverte. */
+const INTERVALLE_SYNCHRO = 60_000;
 
 /** Complète les données d'une ancienne version et génère l'identifiant anonyme de l'appareil. */
 function normaliser(brut: Partial<Donnees>): Donnees {
@@ -76,6 +84,10 @@ type Store = Donnees & {
   basculerAlerte: (id: string) => Promise<void>;
   enregistrerContrat: (c: Contrat) => Promise<void>;
   supprimerContrat: (id: string) => Promise<void>;
+  /** Équipe Pro : installation après création / adhésion, départ, synchronisation manuelle. */
+  installerEquipe: (e: EquipeLocale, partagerExistants: boolean) => Promise<void>;
+  quitterEquipe: () => Promise<void>;
+  synchroniserEquipe: () => Promise<void>;
 };
 
 const Ctx = createContext<Store | null>(null);
@@ -88,6 +100,53 @@ function remplacer<T extends { id: string }>(liste: T[], el: T) {
   return copie;
 }
 
+const LISTE = { rdv: 'rendezVous', alerte: 'alertes', contrat: 'contrats' } as const;
+
+function planifier(type: TypeFiche, f: Fiche) {
+  if (type === 'rdv') return planifierRendezVous(f as RendezVous);
+  if (type === 'alerte') return planifierAlerte(f as Alerte);
+  return planifierContrat(f as Contrat);
+}
+
+/** Horodate une modification locale et la marque à envoyer si la fiche est partagée avec l'équipe. */
+function marquer<T extends Fiche>(f: T, equipe: EquipeLocale | null): T {
+  const partage = !!equipe && f.espace === 'pro' && !!f.partage;
+  return {
+    ...f,
+    partage,
+    majLe: new Date().toISOString(),
+    aEnvoyer: partage,
+    auteur: partage ? equipe!.pseudo : f.auteur,
+  };
+}
+
+/** Intègre une fiche reçue d'un collègue (la plus récente l'emporte). */
+async function fusionner<T extends Fiche>(type: TypeFiche, liste: T[], el: ElementRecu): Promise<T[]> {
+  const local = liste.find((x) => x.id === el.id);
+  if (el.supprime) {
+    if (!local) return liste;
+    await annuler(local.notificationId);
+    return liste.filter((x) => x.id !== el.id);
+  }
+  if (!el.donnees || (local?.majLe && local.majLe >= el.majLe)) return liste; // déjà à jour (ou notre propre envoi)
+  const recus = (el.donnees.documents as Fiche['documents']) ?? [];
+  const fichiersLocaux = (local?.documents ?? []).filter((d) => d.type !== 'texte');
+  const recu = {
+    ...(el.donnees as unknown as T),
+    espace: 'pro' as const,
+    partage: true,
+    auteur: el.auteur,
+    majLe: el.majLe,
+    aEnvoyer: false,
+    documents: [...recus, ...fichiersLocaux],
+    // L'accord d'offres reste propre à chacun
+    ...(type === 'contrat' ? { recevoirOffres: (local as Contrat | undefined)?.recevoirOffres ?? false } : {}),
+  } as T;
+  await annuler(local?.notificationId);
+  const notificationId = await planifier(type, recu);
+  return remplacer(liste, { ...recu, notificationId });
+}
+
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [donnees, setDonnees] = useState<Donnees>(VIDE);
   const [pret, setPret] = useState(false);
@@ -95,6 +154,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [annonce, setAnnonce] = useState<string | null>(null);
   // Copie synchrone des données, pour enchaîner les mises à jour sans attendre un rendu
   const ref = useRef(VIDE);
+  const synchroEnCours = useRef(false);
+  const synchroARefaire = useRef(false);
+  const relancerSynchro = useRef<() => void>(() => undefined);
 
   useEffect(() => {
     AsyncStorage.getItem(CLE)
@@ -117,44 +179,126 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     await AsyncStorage.setItem(CLE, JSON.stringify(suivant));
   }, []);
 
-  const enregistrerRendezVous = useCallback(
-    async (rdv: RendezVous) => {
-      const ancien = ref.current.rendezVous.find((r) => r.id === rdv.id);
-      await annuler(ancien?.notificationId);
-      const notificationId = await planifierRendezVous(rdv);
+  /** Envoie les fiches partagées modifiées et les suppressions, puis intègre celles des collègues. */
+  const synchroniserEquipe = useCallback(async () => {
+    const equipe = ref.current.equipe;
+    if (!equipe) return;
+    if (synchroEnCours.current) {
+      synchroARefaire.current = true;
+      return;
+    }
+    synchroEnCours.current = true;
+    try {
+      const d = ref.current;
+      const envois: Envoi[] = [
+        ...d.rendezVous.filter((x) => x.aEnvoyer).map((x) => versEnvoi('rdv', x)),
+        ...d.alertes.filter((x) => x.aEnvoyer).map((x) => versEnvoi('alerte', x)),
+        ...d.contrats.filter((x) => x.aEnvoyer).map((x) => versEnvoi('contrat', x)),
+        ...equipe.suppressions.map((s) => ({ ...s, donnees: null, supprime: true })),
+      ];
+      const r = await synchroniserEquipeServeur(equipe.jeton, equipe.curseur, envois);
+
+      // Les données ont pu changer pendant l'appel : repartir de l'état courant
+      const apres = ref.current;
+      if (!apres.equipe || apres.equipe.id !== equipe.id) return;
+      const envoyes = new Map(envois.map((e) => [`${e.type}:${e.id}`, e.majLe]));
+      const nettoyer = <T extends Fiche>(type: TypeFiche, liste: T[]) =>
+        liste.map((x) => (x.aEnvoyer && envoyes.get(`${type}:${x.id}`) === x.majLe ? { ...x, aEnvoyer: false } : x));
+      let rendezVous = nettoyer('rdv', apres.rendezVous);
+      let alertes = nettoyer('alerte', apres.alertes);
+      let contrats = nettoyer('contrat', apres.contrats);
+      for (const el of r.elements) {
+        if (el.type === 'rdv') rendezVous = await fusionner('rdv', rendezVous, el);
+        else if (el.type === 'alerte') alertes = await fusionner('alerte', alertes, el);
+        else contrats = await fusionner('contrat', contrats, el);
+      }
+      const dernier = ref.current;
       await sauver({
-        ...ref.current,
-        rendezVous: remplacer(ref.current.rendezVous, { ...rdv, notificationId }),
+        ...dernier,
+        rendezVous,
+        alertes,
+        contrats,
+        equipe: {
+          ...dernier.equipe!,
+          nom: r.equipe.nom,
+          membres: r.equipe.membres,
+          curseur: r.curseur || dernier.equipe!.curseur,
+          synchroniseLe: new Date().toISOString(),
+          suppressions: dernier.equipe!.suppressions.filter((s) => !envois.some((e) => e.supprime && e.type === s.type && e.id === s.id)),
+        },
       });
-    },
-    [sauver],
-  );
+    } catch (e) {
+      console.warn('Synchronisation de l’équipe impossible', e);
+    } finally {
+      synchroEnCours.current = false;
+      if (synchroARefaire.current) {
+        synchroARefaire.current = false;
+        setTimeout(() => relancerSynchro.current(), 0);
+      }
+    }
+  }, [sauver]);
 
-  const supprimerRendezVous = useCallback(
-    async (id: string) => {
-      await annuler(ref.current.rendezVous.find((r) => r.id === id)?.notificationId);
-      await sauver({ ...ref.current, rendezVous: ref.current.rendezVous.filter((r) => r.id !== id) });
-    },
-    [sauver],
-  );
+  useEffect(() => {
+    relancerSynchro.current = () => void synchroniserEquipe();
+  }, [synchroniserEquipe]);
 
-  const enregistrerAlerte = useCallback(
-    async (a: Alerte) => {
-      const ancien = ref.current.alertes.find((x) => x.id === a.id);
+  const lancerSynchro = useCallback(() => {
+    if (ref.current.equipe) void synchroniserEquipe();
+  }, [synchroniserEquipe]);
+
+  // Au démarrage, au retour dans l'app et toutes les minutes
+  useEffect(() => {
+    if (!pret) return;
+    lancerSynchro();
+    const minuterie = setInterval(lancerSynchro, INTERVALLE_SYNCHRO);
+    const abonnement = AppState.addEventListener('change', (etat) => etat === 'active' && lancerSynchro());
+    return () => {
+      clearInterval(minuterie);
+      abonnement.remove();
+    };
+  }, [pret, lancerSynchro]);
+
+  const enregistrerFiche = useCallback(
+    async (type: TypeFiche, fiche: Fiche) => {
+      const cle = LISTE[type];
+      const liste = ref.current[cle] as Fiche[];
+      const ancien = liste.find((x) => x.id === fiche.id);
       await annuler(ancien?.notificationId);
-      const notificationId = await planifierAlerte(a);
-      await sauver({ ...ref.current, alertes: remplacer(ref.current.alertes, { ...a, notificationId }) });
+      let equipe = ref.current.equipe;
+      const marque = marquer(fiche, equipe);
+      const notificationId = await planifier(type, marque);
+      // Ne plus partager = retirer la fiche chez les collègues
+      if (equipe && ancien?.partage && !marque.partage) {
+        equipe = { ...equipe, suppressions: [...equipe.suppressions, { type, id: fiche.id, majLe: marque.majLe! }] };
+      }
+      await sauver({ ...ref.current, equipe, [cle]: remplacer(liste, { ...marque, notificationId }) });
+      if (marque.partage || ancien?.partage) lancerSynchro();
     },
-    [sauver],
+    [sauver, lancerSynchro],
   );
 
-  const supprimerAlerte = useCallback(
-    async (id: string) => {
-      await annuler(ref.current.alertes.find((a) => a.id === id)?.notificationId);
-      await sauver({ ...ref.current, alertes: ref.current.alertes.filter((a) => a.id !== id) });
+  const supprimerFiche = useCallback(
+    async (type: TypeFiche, id: string) => {
+      const cle = LISTE[type];
+      const liste = ref.current[cle] as Fiche[];
+      const fiche = liste.find((x) => x.id === id);
+      await annuler(fiche?.notificationId);
+      let equipe = ref.current.equipe;
+      if (equipe && fiche?.partage) {
+        equipe = { ...equipe, suppressions: [...equipe.suppressions, { type, id, majLe: new Date().toISOString() }] };
+      }
+      await sauver({ ...ref.current, equipe, [cle]: liste.filter((x) => x.id !== id) });
+      if (fiche?.partage) lancerSynchro();
     },
-    [sauver],
+    [sauver, lancerSynchro],
   );
+
+  const enregistrerRendezVous = useCallback((r: RendezVous) => enregistrerFiche('rdv', r), [enregistrerFiche]);
+  const supprimerRendezVous = useCallback((id: string) => supprimerFiche('rdv', id), [supprimerFiche]);
+  const enregistrerAlerte = useCallback((a: Alerte) => enregistrerFiche('alerte', a), [enregistrerFiche]);
+  const supprimerAlerte = useCallback((id: string) => supprimerFiche('alerte', id), [supprimerFiche]);
+  const enregistrerContrat = useCallback((c: Contrat) => enregistrerFiche('contrat', c), [enregistrerFiche]);
+  const supprimerContrat = useCallback((id: string) => supprimerFiche('contrat', id), [supprimerFiche]);
 
   const basculerAlerte = useCallback(
     async (id: string) => {
@@ -162,24 +306,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (a) await enregistrerAlerte({ ...a, terminee: !a.terminee });
     },
     [enregistrerAlerte],
-  );
-
-  const enregistrerContrat = useCallback(
-    async (c: Contrat) => {
-      const ancien = ref.current.contrats.find((x) => x.id === c.id);
-      await annuler(ancien?.notificationId);
-      const notificationId = await planifierContrat(c);
-      await sauver({ ...ref.current, contrats: remplacer(ref.current.contrats, { ...c, notificationId }) });
-    },
-    [sauver],
-  );
-
-  const supprimerContrat = useCallback(
-    async (id: string) => {
-      await annuler(ref.current.contrats.find((c) => c.id === id)?.notificationId);
-      await sauver({ ...ref.current, contrats: ref.current.contrats.filter((c) => c.id !== id) });
-    },
-    [sauver],
   );
 
   const enregistrerProfil = useCallback(
@@ -202,6 +328,47 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     },
     [sauver],
   );
+
+  const installerEquipe = useCallback(
+    async (equipe: EquipeLocale, partagerExistants: boolean) => {
+      const majLe = new Date().toISOString();
+      const partager = <T extends Fiche>(liste: T[]) =>
+        partagerExistants
+          ? liste.map((x) => (x.espace === 'pro' ? { ...x, partage: true, aEnvoyer: true, majLe, auteur: equipe.pseudo } : x))
+          : liste;
+      const d = ref.current;
+      await sauver({ ...d, equipe, rendezVous: partager(d.rendezVous), alertes: partager(d.alertes), contrats: partager(d.contrats) });
+      await synchroniserEquipe();
+    },
+    [sauver, synchroniserEquipe],
+  );
+
+  /** Quitter l'équipe : les fiches des collègues disparaissent de cet appareil, les siennes restent (non partagées). */
+  const quitterEquipe = useCallback(async () => {
+    const equipe = ref.current.equipe;
+    if (!equipe) return;
+    try {
+      await quitterEquipeServeur(equipe.jeton);
+    } catch (e) {
+      if ((e as { statut?: number }).statut !== 401) throw e; // déjà retiré côté serveur : on continue
+    }
+    const garder = async <T extends Fiche>(liste: T[]) => {
+      const resultat: T[] = [];
+      for (const x of liste) {
+        if (x.partage && x.auteur && x.auteur !== equipe.pseudo) await annuler(x.notificationId);
+        else resultat.push({ ...x, partage: false, aEnvoyer: false });
+      }
+      return resultat;
+    };
+    const d = ref.current;
+    await sauver({
+      ...d,
+      equipe: null,
+      rendezVous: await garder(d.rendezVous),
+      alertes: await garder(d.alertes),
+      contrats: await garder(d.contrats),
+    });
+  }, [sauver]);
 
   const valeur = useMemo<Store>(
     () => ({
@@ -226,12 +393,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       basculerAlerte,
       enregistrerContrat,
       supprimerContrat,
+      installerEquipe,
+      quitterEquipe,
+      synchroniserEquipe,
     }),
     [
       donnees,
       pret,
       brouillon,
-      setBrouillon,
       annonce,
       enregistrerProfil,
       enregistrerNomenclature,
@@ -243,6 +412,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       basculerAlerte,
       enregistrerContrat,
       supprimerContrat,
+      installerEquipe,
+      quitterEquipe,
+      synchroniserEquipe,
     ],
   );
 

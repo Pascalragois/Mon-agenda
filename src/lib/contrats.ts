@@ -1,6 +1,16 @@
 import { ajouterJours, joursAvant } from './dates';
 import type { Contrat } from './types';
 
+/** Date de la notification : celle choisie par l'utilisateur, sinon 7 jours avant la date limite, à 9 h. */
+export function dateRappelContrat(c: Contrat): Date | null {
+  if (c.dateRappel) return new Date(c.dateRappel);
+  const limite = dateLimiteResiliation(c);
+  if (!limite) return null;
+  const d = new Date(limite.getTime() - 7 * 86_400_000);
+  d.setHours(9, 0, 0, 0);
+  return d;
+}
+
 export type StatutContrat = 'actif' | 'a_surveiller' | 'expire' | 'sans_fin';
 
 /** Date limite pour résilier (date de fin moins le préavis). */

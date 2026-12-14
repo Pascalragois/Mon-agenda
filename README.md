@@ -25,6 +25,15 @@ ajouté à l'agenda du téléphone.
 - **Offres par domaine** : l'utilisateur coche les domaines pour lesquels il accepte des offres (Assurances,
   Télécom, Énergie, Banque…). Le texte d'accord nomme ces domaines ; le serveur refuse un lead hors domaine accepté.
   Écran « Offres pour vous » rangé par domaine ; retirer un domaine supprime les données correspondantes.
+- **Équipe Pro** (Profil › Équipe Pro) : créer une équipe ou la rejoindre avec un code d'invitation (8 caractères).
+  Les fiches Pro (rendez-vous, alertes, contrats) sont partagées par défaut : les collègues les voient, les modifient,
+  reçoivent les rappels ; « Partagé par Alice » dans l'agenda. Synchronisation au démarrage, au retour dans l'app,
+  toutes les minutes et à chaque modification ; la modification la plus récente l'emporte, les suppressions sont propagées.
+  L'espace Perso n'est jamais partagé ; l'accord d'offres reste personnel ; les photos/PDF restent sur le téléphone
+  de leur auteur (seuls les textes sont partagés). Quitter l'équipe retire les fiches des collègues de l'appareil.
+- **Date du rappel libre** : la date proposée vient du document (ex. résiliation avant le 1er juillet) et le rappel
+  peut être mis 1 semaine / 1 mois / 2 mois / 4 mois avant, ou à n'importe quelle date (ex. le 1er mars), dès l'écran
+  « Document lu » ou dans la fiche. Le jour choisi apparaît dans l'agenda (« Rappel : résilier … »).
 - **Espaces Perso et Pro séparés** : un sélecteur dans l'en-tête bascule toute l'app (accueil, agenda,
   alertes, contrats, budget, catégories, lecture automatique). Chaque fiche appartient à un seul espace ;
   rien ne se mélange. Domaines propres au Pro : Clients & prospects, Projets & tâches, Événements pro,
@@ -70,6 +79,8 @@ npx expo start --web    # version navigateur (sans notifications)
 | `GET /api/offres?categorie=TEL-MOB` ou `?domaine=ASS` | Offres partenaires (catalogue de démo dans `src/server/offres.ts`) |
 | `POST /api/leads`, `DELETE /api/leads` | Enregistrement d'un lead consenti / retrait du consentement |
 | `POST /api/evenements/participation` | Partage de participation et liste des autres invités |
+| `POST /api/equipes`, `DELETE /api/equipes` | Créer / rejoindre une équipe Pro (code d'invitation), la quitter |
+| `POST /api/equipes/synchro` | Envoi et réception des fiches Pro partagées (`Authorization: Bearer <jeton du membre>`) |
 | `GET /api/admin/leads?espace=pro&categorie=FOU&avant=2027-07-01&format=csv` | Export des leads (en-tête `Authorization: Bearer $ADMIN_TOKEN`) |
 
 Variables d'environnement du serveur (fichier `.env.local`, jamais dans l'app) :
@@ -83,6 +94,10 @@ DATA_DIR=.donnees-serveur    # stockage JSON de développement
 En production : déployer avec EAS Hosting (`npx eas-cli@latest deploy`), renseigner l'URL dans
 `app.json` (`expo-router` → `origin`) ou `EXPO_PUBLIC_API_URL`, et remplacer `src/server/stockage.ts`
 par une vraie base de données (le stockage fichier ne persiste pas en serverless).
+
+Équipes en production : le code d'invitation suffit pour rejoindre une équipe. Prévoir des comptes avec
+connexion (e-mail ou SSO de l'entreprise), la validation des nouveaux membres par un administrateur,
+la limitation des tentatives de code, et un stockage des photos/PDF partagés.
 
 ## Avant de vendre des leads (RGPD)
 

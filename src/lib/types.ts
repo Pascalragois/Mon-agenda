@@ -11,7 +11,15 @@ export type DocumentJoint = {
   ajouteLe: string; // ISO
 };
 
-export type RendezVous = {
+/** Fiches Pro partagées avec l'équipe. */
+export type Partageable = {
+  partage?: boolean; // partagée avec l'équipe (espace Pro uniquement)
+  auteur?: string; // nom du collègue qui l'a créée ou modifiée en dernier
+  majLe?: string; // ISO, dernière modification (le plus récent l'emporte)
+  aEnvoyer?: boolean; // modification locale pas encore envoyée au serveur
+};
+
+export type RendezVous = Partageable & {
   id: string;
   titre: string;
   date: string; // ISO
@@ -28,7 +36,7 @@ export type RendezVous = {
 
 export type Priorite = 'basse' | 'normale' | 'haute';
 
-export type Alerte = {
+export type Alerte = Partageable & {
   id: string;
   titre: string;
   date: string; // ISO : échéance (date de rendu, date de l'événement…)
@@ -49,7 +57,7 @@ export type Alerte = {
 
 export type Periodicite = 'mensuel' | 'trimestriel' | 'annuel' | 'unique';
 
-export type Contrat = {
+export type Contrat = Partageable & {
   id: string;
   nom: string;
   partenaire: string; // fournisseur / opérateur actuel
@@ -65,6 +73,7 @@ export type Contrat = {
   documents?: DocumentJoint[];
   espace?: Espace;
   recevoirOffres?: boolean; // consentement à être recontacté par des concurrents
+  dateRappel?: string | null; // date choisie pour être prévenu (absent = 7 jours avant la date limite, à 9 h)
   notificationId?: string | null;
 };
 
@@ -95,6 +104,21 @@ export type Profil = {
   consentementOffres: Consentement | null;
 };
 
+export type TypeFiche = 'rdv' | 'alerte' | 'contrat';
+
+/** Équipe Pro rejointe sur cet appareil. */
+export type EquipeLocale = {
+  id: string;
+  nom: string;
+  code: string; // code d'invitation à transmettre aux collègues
+  membres: string[];
+  jeton: string; // secret de ce membre (identifie l'appareil auprès du serveur)
+  pseudo: string; // nom affiché aux collègues
+  curseur: string | null; // dernière synchronisation (horloge serveur)
+  synchroniseLe: string | null;
+  suppressions: { type: TypeFiche; id: string; majLe: string }[]; // à envoyer
+};
+
 export type Donnees = {
   rendezVous: RendezVous[];
   alertes: Alerte[];
@@ -103,6 +127,7 @@ export type Donnees = {
   domainesPerso: Domaine[];
   categoriesPerso: Categorie[];
   espaceActif: Espace;
+  equipe: EquipeLocale | null;
 };
 
 /** Résultat renvoyé par /api/analyser (voir src/server/extraction.ts). */

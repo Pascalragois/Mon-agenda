@@ -1,4 +1,4 @@
-import { dateLimiteResiliation } from './contrats';
+import { dateLimiteResiliation, dateRappelContrat } from './contrats';
 import type { Alerte, Contrat, RendezVous } from './types';
 
 export type ElementAgenda = {
@@ -12,6 +12,8 @@ export type ElementAgenda = {
   nbDocuments: number;
   terminee: boolean;
   route: `/rendez-vous/${string}` | `/alerte/${string}` | `/contrat/${string}`;
+  partage?: boolean;
+  auteur?: string;
 };
 
 /** Tout ce qui a une date : rendez-vous, alertes / devoirs / invitations, dates limites de résiliation. */
@@ -28,6 +30,8 @@ export function elementsAgenda(rendezVous: RendezVous[], alertes: Alerte[], cont
       nbDocuments: r.documents?.length ?? 0,
       terminee: false,
       route: `/rendez-vous/${r.id}` as const,
+      partage: r.partage,
+      auteur: r.auteur,
     })),
     ...alertes.map((a) => ({
       cle: `a-${a.id}`,
@@ -40,11 +44,33 @@ export function elementsAgenda(rendezVous: RendezVous[], alertes: Alerte[], cont
       nbDocuments: a.documents?.length ?? 0,
       terminee: a.terminee,
       route: `/alerte/${a.id}` as const,
+      partage: a.partage,
+      auteur: a.auteur,
     })),
     ...contrats.flatMap((c) => {
       const limite = dateLimiteResiliation(c);
       if (!limite) return [];
+      const rappel = dateRappelContrat(c);
       return [
+        // Le jour choisi pour s'en occuper (ex. 1er mars pour une résiliation au 1er juillet)
+        ...(rappel && c.dateRappel
+          ? [
+              {
+                cle: `cr-${c.id}`,
+                type: 'contrat' as const,
+                titre: `Rappel : résilier « ${c.nom} »`,
+                date: rappel.toISOString(),
+                journeeEntiere: false,
+                categorie: c.categorie,
+                detail: c.partenaire,
+                nbDocuments: c.documents?.length ?? 0,
+                terminee: false,
+                route: `/contrat/${c.id}` as const,
+                partage: c.partage,
+                auteur: c.auteur,
+              },
+            ]
+          : []),
         {
           cle: `c-${c.id}`,
           type: 'contrat' as const,
@@ -56,6 +82,8 @@ export function elementsAgenda(rendezVous: RendezVous[], alertes: Alerte[], cont
           nbDocuments: c.documents?.length ?? 0,
           terminee: false,
           route: `/contrat/${c.id}` as const,
+          partage: c.partage,
+          auteur: c.auteur,
         },
       ];
     }),
