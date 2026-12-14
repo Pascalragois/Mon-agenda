@@ -20,7 +20,7 @@ export type ElementPartage = {
   supprime: boolean;
 };
 
-type Membre = { id: string; pseudo: string; jetonHache: string; rejointLe: string };
+type Membre = { id: string; pseudo: string; jetonHache: string; rejointLe: string; services?: string[] };
 
 type Equipe = {
   id: string;
@@ -29,15 +29,34 @@ type Equipe = {
   creeLe: string;
   membres: Membre[];
   elements: ElementPartage[];
+  /** Services de l'entreprise (Achats, RH…) auxquels on rattache les fiches. */
+  services?: string[];
 };
 
-export type EquipePublique = { id: string; nom: string; code: string; membres: string[] };
+export type EquipePublique = {
+  id: string;
+  nom: string;
+  code: string;
+  membres: string[];
+  services: string[];
+  /** Services suivis par chaque membre (pseudo → services). */
+  affectations: Record<string, string[]>;
+};
+
+export const SERVICES_PAR_DEFAUT = ['Direction', 'Achats', 'Comptabilité', 'RH', 'Informatique', 'Services généraux'];
 
 const NOM = 'equipes';
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
 const hacher = (jeton: string) => createHash('sha256').update(jeton).digest('hex');
-const publique = (e: Equipe): EquipePublique => ({ id: e.id, nom: e.nom, code: e.code, membres: e.membres.map((m) => m.pseudo) });
+const publique = (e: Equipe): EquipePublique => ({
+  id: e.id,
+  nom: e.nom,
+  code: e.code,
+  membres: e.membres.map((m) => m.pseudo),
+  services: e.services ?? SERVICES_PAR_DEFAUT,
+  affectations: Object.fromEntries(e.membres.map((m) => [m.pseudo, m.services ?? []])),
+});
 const nouveauCode = () => Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
 
 // Horloge serveur strictement croissante (deux envois dans la même milliseconde restent ordonnés)
@@ -59,7 +78,15 @@ export function creerEquipe(nom: string, pseudo: string) {
     let code = nouveauCode();
     while (codes.has(code)) code = nouveauCode();
     const { membre, jeton } = nouveauMembre(pseudo);
-    const equipe: Equipe = { id: randomUUID(), nom, code, creeLe: new Date().toISOString(), membres: [membre], elements: [] };
+    const equipe: Equipe = {
+      id: randomUUID(),
+      nom,
+      code,
+      creeLe: new Date().toISOString(),
+      membres: [membre],
+      elements: [],
+      services: [...SERVICES_PAR_DEFAUT],
+    };
     return { valeur: [...equipes, equipe], resultat: { equipe: publique(equipe), jeton } };
   });
 }
@@ -107,6 +134,25 @@ export function synchroniser(jeton: string, depuis: string | null, envois: Envoi
     const elements = equipe.elements.filter((x) => !depuis || x.recuLe > depuis);
     const curseur = equipe.elements.reduce((m, x) => (x.recuLe > m ? x.recuLe : m), depuis ?? '');
     return { valeur: equipes, resultat: { equipe: publique(equipe), elements, curseur } };
+  });
+}
+
+/** Liste des services de l'entreprise et/ou services suivis par le membre. */
+export function modifierServices(jeton: string, changement: { services?: string[]; mesServices?: string[] }) {
+  return modifier<Equipe[], EquipePublique | null>(NOM, [], (equipes) => {
+    const trouve = trouver(equipes, jeton);
+    if (!trouve) return { valeur: equipes, resultat: null };
+    const { equipe, membre } = trouve;
+    if (changement.services) {
+      equipe.services = [...new Set(changement.services)];
+      // Un service supprimé n'est plus suivi par personne
+      for (const m of equipe.membres) m.services = (m.services ?? []).filter((s) => equipe.services!.includes(s));
+    }
+    if (changement.mesServices) {
+      const connus = equipe.services ?? SERVICES_PAR_DEFAUT;
+      membre.services = [...new Set(changement.mesServices)].filter((s) => connus.includes(s));
+    }
+    return { valeur: equipes, resultat: publique(equipe) };
   });
 }
 

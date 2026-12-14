@@ -29,6 +29,8 @@ export default function FormulaireAlerte() {
   const existant = tout.alertes.find((a) => a.id === id);
   const espace = existant?.espace ?? espaceActif;
   const [partage, setPartage] = useState(existant?.partage ?? (espace === 'pro' && !!equipe));
+  const [service, setService] = useState(existant?.service ?? equipe?.mesServices[0] ?? '');
+  const [responsable, setResponsable] = useState(existant?.responsable ?? equipe?.pseudo ?? '');
   const depart = existant ?? alerteDepuisBrouillon(id === 'nouveau' ? brouillon : null, espace);
   const [idNouveau] = useState(() => depart.id); // identifiant stable d'une nouvelle fiche
 
@@ -67,6 +69,8 @@ export default function FormulaireAlerte() {
     partagerParticipation: estEvenement && partager,
     espace,
     partage,
+    service: partage ? service || undefined : undefined,
+    responsable: partage ? responsable || undefined : undefined,
     auteur: existant?.auteur,
     notificationId: existant?.notificationId,
   });
@@ -220,7 +224,16 @@ export default function FormulaireAlerte() {
         ]}
       />
       <Champ label="Notes" value={notes} onChangeText={setNotes} multiline />
-      <PartageEquipe espace={espace} valeur={partage} onChange={setPartage} auteur={existant?.auteur} />
+      <PartageEquipe
+        espace={espace}
+        valeur={partage}
+        onChange={setPartage}
+        auteur={existant?.auteur}
+        service={service}
+        onService={setService}
+        responsable={responsable}
+        onResponsable={setResponsable}
+      />
       <Documents documents={documents} onRetirer={(d) => setDocuments((l) => l.filter((x) => x.id !== d.id))} />
       {existant && <Interrupteur label="Terminée" valeur={terminee} onChange={setTerminee} />}
       {message && <Text style={{ color: couleurs.texteDoux, paddingHorizontal: 4 }}>{message}</Text>}

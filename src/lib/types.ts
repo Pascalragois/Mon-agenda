@@ -17,6 +17,8 @@ export type Partageable = {
   auteur?: string; // nom du collègue qui l'a créée ou modifiée en dernier
   majLe?: string; // ISO, dernière modification (le plus récent l'emporte)
   aEnvoyer?: boolean; // modification locale pas encore envoyée au serveur
+  service?: string; // service de l'entreprise (Achats, RH…)
+  responsable?: string; // collègue qui suit la fiche (reçoit le rappel)
 };
 
 export type RendezVous = Partageable & {
@@ -117,6 +119,9 @@ export type EquipeLocale = {
   curseur: string | null; // dernière synchronisation (horloge serveur)
   synchroniseLe: string | null;
   suppressions: { type: TypeFiche; id: string; majLe: string }[]; // à envoyer
+  services: string[]; // services de l'entreprise
+  affectations: Record<string, string[]>; // services suivis par chaque collègue
+  mesServices: string[]; // services suivis sur cet appareil : leurs rappels sont reçus
 };
 
 export type Donnees = {

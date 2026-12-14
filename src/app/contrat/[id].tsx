@@ -36,6 +36,8 @@ export default function FormulaireContrat() {
   const existant = tout.contrats.find((c) => c.id === id);
   const espace = existant?.espace ?? espaceActif;
   const [partage, setPartage] = useState(existant?.partage ?? (espace === 'pro' && !!equipe));
+  const [service, setService] = useState(existant?.service ?? equipe?.mesServices[0] ?? '');
+  const [responsable, setResponsable] = useState(existant?.responsable ?? equipe?.pseudo ?? '');
   const depart = existant ?? contratDepuisBrouillon(id === 'nouveau' ? brouillon : null, espace, true);
   const [idNouveau] = useState(() => depart.id); // identifiant stable d'une nouvelle fiche
 
@@ -97,6 +99,8 @@ export default function FormulaireContrat() {
     dateRappel: rappel?.toISOString() ?? null,
     espace,
     partage,
+    service: partage ? service || undefined : undefined,
+    responsable: partage ? responsable || undefined : undefined,
     auteur: existant?.auteur,
     notificationId: existant?.notificationId,
   };
@@ -252,7 +256,16 @@ export default function FormulaireContrat() {
       )}
 
       <Champ label="Notes" value={notes} onChangeText={setNotes} multiline placeholder="Conditions, contacts, garanties…" />
-      <PartageEquipe espace={espace} valeur={partage} onChange={setPartage} auteur={existant?.auteur} />
+      <PartageEquipe
+        espace={espace}
+        valeur={partage}
+        onChange={setPartage}
+        auteur={existant?.auteur}
+        service={service}
+        onService={setService}
+        responsable={responsable}
+        onResponsable={setResponsable}
+      />
       <Documents documents={documents} onRetirer={(d) => setDocuments((l) => l.filter((x) => x.id !== d.id))} />
       {message && <Text style={{ color: couleurs.texteDoux, paddingHorizontal: 4 }}>{message}</Text>}
       <Bouton label="Enregistrer" onPress={enregistrer} desactive={!nom.trim() || !montantValide} />

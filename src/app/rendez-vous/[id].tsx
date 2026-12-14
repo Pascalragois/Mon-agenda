@@ -30,6 +30,8 @@ export default function FormulaireRendezVous() {
   const existant = tout.rendezVous.find((r) => r.id === id);
   const espace = existant?.espace ?? espaceActif;
   const [partage, setPartage] = useState(existant?.partage ?? (espace === 'pro' && !!equipe));
+  const [service, setService] = useState(existant?.service ?? equipe?.mesServices[0] ?? '');
+  const [responsable, setResponsable] = useState(existant?.responsable ?? equipe?.pseudo ?? '');
   const brouillon = !existant && id === 'nouveau' ? b : null;
   const e = brouillon?.extraction;
 
@@ -60,6 +62,8 @@ export default function FormulaireRendezVous() {
       documents,
       espace,
       partage,
+      service: partage ? service || undefined : undefined,
+      responsable: partage ? responsable || undefined : undefined,
       auteur: existant?.auteur,
       notificationId: existant?.notificationId,
   });
@@ -129,7 +133,16 @@ export default function FormulaireRendezVous() {
         ]}
       />
       <Champ label="Notes" value={notes} onChangeText={setNotes} multiline placeholder="Ordre du jour, documents à apporter…" />
-      <PartageEquipe espace={espace} valeur={partage} onChange={setPartage} auteur={existant?.auteur} />
+      <PartageEquipe
+        espace={espace}
+        valeur={partage}
+        onChange={setPartage}
+        auteur={existant?.auteur}
+        service={service}
+        onService={setService}
+        responsable={responsable}
+        onResponsable={setResponsable}
+      />
       <Documents documents={documents} onRetirer={(d) => setDocuments((l) => l.filter((x) => x.id !== d.id))} />
       {message && <Text style={{ color: couleurs.texteDoux, paddingHorizontal: 4 }}>{message}</Text>}
       <Bouton label="Enregistrer" onPress={enregistrer} desactive={!titre.trim()} />

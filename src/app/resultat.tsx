@@ -51,6 +51,8 @@ export default function Resultat() {
   const nomDomaine = domaine(e.categorie).libelle;
   // Espace Pro avec une équipe : la fiche est partagée avec les collègues
   const partage = espaceActif === 'pro' && !!equipe;
+  // Rattachée à mon premier service, suivie par moi (modifiable avec « Modifier »)
+  const affectation = partage ? { partage, service: equipe!.mesServices[0], responsable: equipe!.pseudo } : { partage };
 
   let lignes: { icone: Icone; texte: string; fort?: boolean; couleur?: string }[] = [];
   let choixRappel: { echeance: Date; valeur: Date; presets: typeof PRESETS_CONTRAT; libelle: string } | null = null;
@@ -58,7 +60,7 @@ export default function Resultat() {
   let cible: '/contrat/nouveau' | '/alerte/nouveau' | '/rendez-vous/nouveau';
 
   if (e.nature === 'contrat') {
-    const c = { ...contratDepuisBrouillon(brouillon, espaceActif, true), partage };
+    const c = { ...contratDepuisBrouillon(brouillon, espaceActif, true), ...affectation };
     c.recevoirOffres = infoCategorie(c.categorie).comparable && offresAcceptees(profil, c.categorie);
     const limite = dateLimiteResiliation(c);
     if (limite && rappel) c.dateRappel = rappel.toISOString();
@@ -80,7 +82,7 @@ export default function Resultat() {
       await synchroniserLead(c, undefined, profil);
     };
   } else if (e.nature === 'rendez_vous') {
-    const r = { ...rendezVousDepuisBrouillon(brouillon, espaceActif), partage };
+    const r = { ...rendezVousDepuisBrouillon(brouillon, espaceActif), ...affectation };
     cible = '/rendez-vous/nouveau';
     lignes = [
       { icone: 'calendar-outline', texte: formatDateHeure(r.date), fort: true },
@@ -89,7 +91,7 @@ export default function Resultat() {
     ];
     enregistrer = () => enregistrerRendezVous(r);
   } else {
-    const a = { ...alerteDepuisBrouillon(brouillon, espaceActif), partage };
+    const a = { ...alerteDepuisBrouillon(brouillon, espaceActif), ...affectation };
     const echeance = new Date(a.date);
     if (rappel) a.rappelMinutes = Math.round((echeance.getTime() - rappel.getTime()) / 60000);
     const quand = new Date(echeance.getTime() - (a.rappelMinutes ?? 0) * 60000);
@@ -109,7 +111,7 @@ export default function Resultat() {
     enregistrer = () => enregistrerAlerte(a);
   }
 
-  if (partage) lignes.push({ icone: 'people-outline', texte: `Partagé avec l'équipe « ${equipe!.nom} »`, couleur: '#0F766E' });
+  if (partage) lignes.push({ icone: 'people-outline', texte: `Partagé avec l'équipe « ${equipe!.nom} »${affectation.service ? ` · ${affectation.service}` : ''} · suivi par ${equipe!.pseudo}`, couleur: '#0F766E' });
 
   const valider = async () => {
     setEnCours(true);

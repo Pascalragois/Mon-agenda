@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { Pressable, Text } from 'react-native';
 
 import { couleurs } from '@/components/theme';
-import { Interrupteur, styles } from '@/components/ui';
+import { Choix, Interrupteur, styles } from '@/components/ui';
 import type { Espace } from '@/lib/nomenclature';
 import { useStore } from '@/lib/store';
 
@@ -13,11 +13,19 @@ export function PartageEquipe({
   valeur,
   onChange,
   auteur,
+  service,
+  onService,
+  responsable,
+  onResponsable,
 }: {
   espace: Espace;
   valeur: boolean;
   onChange: (v: boolean) => void;
   auteur?: string;
+  service: string;
+  onService: (s: string) => void;
+  responsable: string;
+  onResponsable: (r: string) => void;
 }) {
   const { equipe } = useStore();
   if (espace !== 'pro') return null;
@@ -36,9 +44,25 @@ export function PartageEquipe({
         <Text style={[styles.carteSousTitre, { paddingHorizontal: 4 }]}>Partagée par {auteur}</Text>
       )}
       {valeur && (
+        <>
+          <Choix<string>
+            label="Service"
+            valeur={service}
+            onChange={onService}
+            options={[...equipe.services.map((x) => ({ valeur: x, libelle: x })), { valeur: '', libelle: 'Aucun' }]}
+          />
+          <Choix<string>
+            label="Suivi par (reçoit le rappel)"
+            valeur={responsable}
+            onChange={onResponsable}
+            options={[...equipe.membres.map((m) => ({ valeur: m, libelle: m === equipe.pseudo ? `${m} (moi)` : m })), { valeur: '', libelle: 'Personne' }]}
+          />
+        </>
+      )}
+      {valeur && (
         <Text style={[styles.carteSousTitre, { paddingHorizontal: 4, fontSize: 13 }]}>
-          {equipe.membres.length > 1 ? `${equipe.membres.join(', ')} voient` : 'Vos collègues verront'} cette fiche, peuvent la modifier et
-          reçoivent le rappel. Les photos et PDF joints restent sur votre téléphone.
+          {equipe.membres.length > 1 ? `${equipe.membres.join(', ')} voient` : 'Vos collègues verront'} cette fiche et peuvent la modifier.
+          Le rappel est envoyé à la personne qui la suit et aux collègues qui suivent ce service. Les photos et PDF joints restent sur votre téléphone.
         </Text>
       )}
     </>

@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
 import { useState } from 'react';
-import { Share, Text, View } from 'react-native';
+import { Pressable, Share, Text, View } from 'react-native';
 
 import { confirmer } from '@/components/confirmer';
 import { couleurs } from '@/components/theme';
@@ -13,7 +14,8 @@ const formatCode = (c: string) => `${c.slice(0, 4)}-${c.slice(4)}`;
 
 /** Équipe de l'espace Pro : partager rendez-vous, alertes et contrats avec des collègues. */
 export default function Equipe() {
-  const { equipe, profil, tout, installerEquipe, quitterEquipe, synchroniserEquipe } = useStore();
+  const { equipe, profil, tout, installerEquipe, quitterEquipe, synchroniserEquipe, changerServices } = useStore();
+  const [nouveauService, setNouveauService] = useState('');
   const [nomEquipe, setNomEquipe] = useState(profil.entreprise);
   const [pseudo, setPseudo] = useState([profil.prenom, profil.nom].filter(Boolean).join(' ') || profil.pseudo);
   const [code, setCode] = useState('');
@@ -77,10 +79,72 @@ export default function Equipe() {
           <Ionicons name="people" size={22} color="#0F766E" />
           <Text style={[styles.carteTitre, { fontSize: 18 }]}>{equipe.nom}</Text>
         </View>
-        <Text style={styles.carteSousTitre}>
-          {equipe.membres.length} membre(s) : {equipe.membres.join(', ')}
-        </Text>
+        {equipe.membres.map((m) => (
+          <Text key={m} style={styles.carteSousTitre}>
+            {m}
+            {m === equipe.pseudo ? ' (moi)' : ''} : {(equipe.affectations[m] ?? []).join(', ') || 'aucun service'}
+          </Text>
+        ))}
         <Text style={styles.carteSousTitre}>{partagees} fiche(s) partagée(s)</Text>
+      </Carte>
+      <Bouton label="Échéances par service" onPress={() => router.push('/echeancier')} />
+
+      <Titre>Mes services</Titre>
+      <Text style={[styles.carteSousTitre, { paddingHorizontal: 4 }]}>
+        Vous recevez les rappels des fiches de ces services, en plus de celles que vous suivez.
+      </Text>
+      <View style={styles.choix}>
+        {equipe.services.map((x) => {
+          const actif = equipe.mesServices.includes(x);
+          return (
+            <Pressable
+              key={x}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: actif }}
+              accessibilityLabel={`Je suis le service ${x}`}
+              onPress={() =>
+                agir(() => changerServices({ mesServices: actif ? equipe.mesServices.filter((y) => y !== x) : [...equipe.mesServices, x] }))
+              }
+              style={[styles.pastille, actif && { backgroundColor: '#0F766E' }]}
+            >
+              <Text style={[styles.pastilleTexte, actif && { color: '#fff', fontWeight: '600' }]}>{x}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <Titre>Services de l&apos;entreprise</Titre>
+      <Carte>
+        {equipe.services.map((x) => (
+          <View key={x} style={[styles.ligne, { justifyContent: 'space-between', paddingVertical: 4 }]}>
+            <Text style={styles.carteTitre}>{x}</Text>
+            {equipe.services.length > 1 && (
+              <Pressable
+                accessibilityLabel={`Retirer le service ${x}`}
+                hitSlop={10}
+                onPress={async () => {
+                  if (await confirmer(`Retirer le service « ${x} » ?`, 'Les fiches déjà rattachées gardent ce nom de service.')) {
+                    await agir(() => changerServices({ services: equipe.services.filter((y) => y !== x) }));
+                  }
+                }}
+              >
+                <Ionicons name="close-circle-outline" size={22} color={couleurs.texteDoux} />
+              </Pressable>
+            )}
+          </View>
+        ))}
+        <Champ label="Nouveau service" value={nouveauService} onChangeText={setNouveauService} placeholder="Ex. Flotte automobile" />
+        <Bouton
+          label="Ajouter le service"
+          variante="secondaire"
+          desactive={!nouveauService.trim() || equipe.services.includes(nouveauService.trim())}
+          onPress={() =>
+            agir(async () => {
+              await changerServices({ services: [...equipe.services, nouveauService.trim()] });
+              setNouveauService('');
+            })
+          }
+        />
       </Carte>
 
       <Titre>Inviter un collègue</Titre>

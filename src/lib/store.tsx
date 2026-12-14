@@ -4,6 +4,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState } from 'react-native';
 
 import {
+  concerne,
+  modifierServicesServeur,
   quitterEquipeServeur,
   synchroniserEquipe as synchroniserEquipeServeur,
   versEnvoi,
@@ -50,6 +52,7 @@ function normaliser(brut: Partial<Donnees>): Donnees {
   if (!profil.appareilId) profil.appareilId = randomUUID();
   const donnees = { ...VIDE, ...brut, profil };
   donnees.espaceActif = espaceAutorise(donnees.espaceActif, profil);
+  if (donnees.equipe) donnees.equipe = AVEC_SERVICES(donnees.equipe);
   definirPersonnalisees(donnees.domainesPerso, donnees.categoriesPerso);
   return donnees;
 }
@@ -88,6 +91,7 @@ type Store = Donnees & {
   installerEquipe: (e: EquipeLocale, partagerExistants: boolean) => Promise<void>;
   quitterEquipe: () => Promise<void>;
   synchroniserEquipe: () => Promise<void>;
+  changerServices: (c: { services?: string[]; mesServices?: string[] }) => Promise<void>;
 };
 
 const Ctx = createContext<Store | null>(null);
@@ -102,7 +106,9 @@ function remplacer<T extends { id: string }>(liste: T[], el: T) {
 
 const LISTE = { rdv: 'rendezVous', alerte: 'alertes', contrat: 'contrats' } as const;
 
-function planifier(type: TypeFiche, f: Fiche) {
+/** Rappel planifié seulement si la fiche concerne ce membre de l'équipe. */
+function planifier(type: TypeFiche, f: Fiche, equipe: EquipeLocale | null) {
+  if (!concerne(f, equipe)) return Promise.resolve(null);
   if (type === 'rdv') return planifierRendezVous(f as RendezVous);
   if (type === 'alerte') return planifierAlerte(f as Alerte);
   return planifierContrat(f as Contrat);
@@ -121,7 +127,7 @@ function marquer<T extends Fiche>(f: T, equipe: EquipeLocale | null): T {
 }
 
 /** Intègre une fiche reçue d'un collègue (la plus récente l'emporte). */
-async function fusionner<T extends Fiche>(type: TypeFiche, liste: T[], el: ElementRecu): Promise<T[]> {
+async function fusionner<T extends Fiche>(type: TypeFiche, liste: T[], el: ElementRecu, equipe: EquipeLocale): Promise<T[]> {
   const local = liste.find((x) => x.id === el.id);
   if (el.supprime) {
     if (!local) return liste;
@@ -143,9 +149,30 @@ async function fusionner<T extends Fiche>(type: TypeFiche, liste: T[], el: Eleme
     ...(type === 'contrat' ? { recevoirOffres: (local as Contrat | undefined)?.recevoirOffres ?? false } : {}),
   } as T;
   await annuler(local?.notificationId);
-  const notificationId = await planifier(type, recu);
+  const notificationId = await planifier(type, recu, equipe);
   return remplacer(liste, { ...recu, notificationId });
 }
+
+/** Replanifie les rappels des fiches partagées (après un changement des services suivis). */
+async function replanifier<T extends Fiche>(type: TypeFiche, liste: T[], equipe: EquipeLocale | null): Promise<T[]> {
+  const r: T[] = [];
+  for (const x of liste) {
+    if (!x.partage) {
+      r.push(x);
+      continue;
+    }
+    await annuler(x.notificationId);
+    r.push({ ...x, notificationId: await planifier(type, x, equipe) });
+  }
+  return r;
+}
+
+const AVEC_SERVICES = (e: EquipeLocale): EquipeLocale => ({
+  ...e,
+  services: e.services ?? [],
+  affectations: e.affectations ?? {},
+  mesServices: e.mesServices ?? [],
+});
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [donnees, setDonnees] = useState<Donnees>(VIDE);
@@ -208,9 +235,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       let alertes = nettoyer('alerte', apres.alertes);
       let contrats = nettoyer('contrat', apres.contrats);
       for (const el of r.elements) {
-        if (el.type === 'rdv') rendezVous = await fusionner('rdv', rendezVous, el);
-        else if (el.type === 'alerte') alertes = await fusionner('alerte', alertes, el);
-        else contrats = await fusionner('contrat', contrats, el);
+        if (el.type === 'rdv') rendezVous = await fusionner('rdv', rendezVous, el, apres.equipe);
+        else if (el.type === 'alerte') alertes = await fusionner('alerte', alertes, el, apres.equipe);
+        else contrats = await fusionner('contrat', contrats, el, apres.equipe);
       }
       const dernier = ref.current;
       await sauver({
@@ -222,6 +249,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           ...dernier.equipe!,
           nom: r.equipe.nom,
           membres: r.equipe.membres,
+          services: r.equipe.services,
+          affectations: r.equipe.affectations,
           curseur: r.curseur || dernier.equipe!.curseur,
           synchroniseLe: new Date().toISOString(),
           suppressions: dernier.equipe!.suppressions.filter((s) => !envois.some((e) => e.supprime && e.type === s.type && e.id === s.id)),
@@ -266,7 +295,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       await annuler(ancien?.notificationId);
       let equipe = ref.current.equipe;
       const marque = marquer(fiche, equipe);
-      const notificationId = await planifier(type, marque);
+      const notificationId = await planifier(type, marque, equipe);
       // Ne plus partager = retirer la fiche chez les collègues
       if (equipe && ancien?.partage && !marque.partage) {
         equipe = { ...equipe, suppressions: [...equipe.suppressions, { type, id: fiche.id, majLe: marque.majLe! }] };
@@ -343,6 +372,31 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [sauver, synchroniserEquipe],
   );
 
+  /** Services de l'entreprise et/ou services suivis sur cet appareil (rappels reçus). */
+  const changerServices = useCallback(
+    async (changement: { services?: string[]; mesServices?: string[] }) => {
+      const e = ref.current.equipe;
+      if (!e) return;
+      const pub = await modifierServicesServeur(e.jeton, changement);
+      const equipe: EquipeLocale = {
+        ...ref.current.equipe!,
+        services: pub.services,
+        affectations: pub.affectations,
+        membres: pub.membres,
+        mesServices: pub.affectations[e.pseudo] ?? [],
+      };
+      const d = ref.current;
+      await sauver({
+        ...d,
+        equipe,
+        rendezVous: await replanifier('rdv', d.rendezVous, equipe),
+        alertes: await replanifier('alerte', d.alertes, equipe),
+        contrats: await replanifier('contrat', d.contrats, equipe),
+      });
+    },
+    [sauver],
+  );
+
   /** Quitter l'équipe : les fiches des collègues disparaissent de cet appareil, les siennes restent (non partagées). */
   const quitterEquipe = useCallback(async () => {
     const equipe = ref.current.equipe;
@@ -396,6 +450,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       installerEquipe,
       quitterEquipe,
       synchroniserEquipe,
+      changerServices,
     }),
     [
       donnees,
@@ -415,6 +470,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       installerEquipe,
       quitterEquipe,
       synchroniserEquipe,
+      changerServices,
     ],
   );
 

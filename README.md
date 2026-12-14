@@ -31,6 +31,11 @@ ajouté à l'agenda du téléphone.
   toutes les minutes et à chaque modification ; la modification la plus récente l'emporte, les suppressions sont propagées.
   L'espace Perso n'est jamais partagé ; l'accord d'offres reste personnel ; les photos/PDF restent sur le téléphone
   de leur auteur (seuls les textes sont partagés). Quitter l'équipe retire les fiches des collègues de l'appareil.
+- **Registre des contrats de l'entreprise, par service** : l'équipe définit ses services (Direction, Achats, RH,
+  Informatique… modifiables) ; chaque fiche Pro est rattachée à un service et suivie par une personne. Chacun choisit
+  les services qu'il suit : il reçoit les rappels de ces services et ceux des fiches qu'il suit, pas les autres.
+  Écran « Échéances par service » (onglet Contrats en Pro, ou Mon équipe) : contrats regroupés par service, coût annuel
+  par service, dates limites, responsable, filtres « Mes services » / « Suivis par moi », export CSV du registre.
 - **Date du rappel libre** : la date proposée vient du document (ex. résiliation avant le 1er juillet) et le rappel
   peut être mis 1 semaine / 1 mois / 2 mois / 4 mois avant, ou à n'importe quelle date (ex. le 1er mars), dès l'écran
   « Document lu » ou dans la fiche. Le jour choisi apparaît dans l'agenda (« Rappel : résilier … »).
@@ -80,6 +85,7 @@ npx expo start --web    # version navigateur (sans notifications)
 | `POST /api/leads`, `DELETE /api/leads` | Enregistrement d'un lead consenti / retrait du consentement |
 | `POST /api/evenements/participation` | Partage de participation et liste des autres invités |
 | `POST /api/equipes`, `DELETE /api/equipes` | Créer / rejoindre une équipe Pro (code d'invitation), la quitter |
+| `POST /api/equipes/services` | Services de l'entreprise et services suivis par le membre |
 | `POST /api/equipes/synchro` | Envoi et réception des fiches Pro partagées (`Authorization: Bearer <jeton du membre>`) |
 | `GET /api/admin/leads?espace=pro&categorie=FOU&avant=2027-07-01&format=csv` | Export des leads (en-tête `Authorization: Bearer $ADMIN_TOKEN`) |
 

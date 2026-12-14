@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, Text, TextInput, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { FlatList, Pressable, Text, TextInput, View } from 'react-native';
 
 import { couleurs } from '@/components/theme';
 import { PastilleCategorie } from '@/components/ChoixCategorie';
@@ -20,7 +21,7 @@ const ORDRE = { a_surveiller: 0, actif: 1, sans_fin: 2, expire: 3 } as const;
 const SUFFIXE = { mensuel: '/mois', trimestriel: '/trim.', annuel: '/an', unique: '' } as const;
 
 export default function ListeContrats() {
-  const { contrats } = useStore();
+  const { contrats, espaceActif } = useStore();
   const [recherche, setRecherche] = useState('');
   const [filtreDomaine, setFiltreDomaine] = useState<string | null>(null);
   const domainesPresents = tousLesDomaines().filter((d) => contrats.some((c) => domaine(c.categorie).code === d.code));
@@ -52,6 +53,13 @@ export default function ListeContrats() {
             />
           </View>
           <FiltreDomaines domaines={domainesPresents} valeur={filtreDomaine} onChange={setFiltreDomaine} />
+          {espaceActif === 'pro' && (
+            <Pressable onPress={() => router.push('/echeancier')} style={[styles.carte, styles.ligne]}>
+              <Ionicons name="business-outline" size={20} color="#0F766E" />
+              <Text style={[styles.carteTitre, { flex: 1 }]}>Échéances par service</Text>
+              <Ionicons name="chevron-forward" size={18} color={couleurs.texteDoux} />
+            </Pressable>
+          )}
           {budget > 0 && (
             <Text style={[styles.carteSousTitre, { paddingHorizontal: 4 }]}>
               Budget : {formatMontant(budget)} / an, soit {formatMontant(budget / 12)} par mois
@@ -67,6 +75,11 @@ export default function ListeContrats() {
             </View>
             <PastilleCategorie code={c.categorie} />
             {!!c.partenaire && <Text style={styles.carteSousTitre}>{c.partenaire}</Text>}
+            {!!(c.service || c.responsable) && (
+              <Text style={[styles.carteSousTitre, { color: '#0F766E' }]}>
+                {[c.service, c.responsable && `suivi par ${c.responsable}`].filter(Boolean).join(' · ')}
+              </Text>
+            )}
             <Text style={styles.carteSousTitre}>
               {c.montant != null ? `${formatMontant(c.montant)}${SUFFIXE[c.periodicite]} · ` : ''}
               {c.dateFin ? `fin le ${formatDate(c.dateFin)}` : 'sans date de fin'}

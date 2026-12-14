@@ -17,7 +17,7 @@ async function appel<T>(chemin: string, init: RequestInit & { jeton?: string }):
   return corps as T;
 }
 
-type EquipePublique = { id: string; nom: string; code: string; membres: string[] };
+type EquipePublique = { id: string; nom: string; code: string; membres: string[]; services: string[]; affectations: Record<string, string[]> };
 type Reponse = { equipe: EquipePublique; jeton: string };
 
 const versLocale = (r: Reponse, pseudo: string): EquipeLocale => ({
@@ -27,6 +27,7 @@ const versLocale = (r: Reponse, pseudo: string): EquipeLocale => ({
   curseur: null,
   synchroniseLe: null,
   suppressions: [],
+  mesServices: r.equipe.affectations[pseudo] ?? [],
 });
 
 export async function creerEquipe(nom: string, pseudo: string) {
@@ -35,6 +36,23 @@ export async function creerEquipe(nom: string, pseudo: string) {
 
 export async function rejoindreEquipe(code: string, pseudo: string) {
   return versLocale(await appel<Reponse>('/api/equipes', { method: 'POST', body: JSON.stringify({ action: 'rejoindre', code, pseudo }) }), pseudo);
+}
+
+export async function modifierServicesServeur(jeton: string, changement: { services?: string[]; mesServices?: string[] }) {
+  const { equipe } = await appel<{ equipe: EquipePublique }>('/api/equipes/services', {
+    method: 'POST',
+    jeton,
+    body: JSON.stringify(changement),
+  });
+  return equipe;
+}
+
+/** La fiche concerne-t-elle ce membre (reçoit-il le rappel) ? Responsable, ou service suivi, ou fiche sans affectation. */
+export function concerne(f: { partage?: boolean; service?: string; responsable?: string }, equipe: EquipeLocale | null) {
+  if (!f.partage || !equipe) return true;
+  if (f.responsable === equipe.pseudo) return true;
+  if (f.service && equipe.mesServices.includes(f.service)) return true;
+  return !f.responsable && !f.service;
 }
 
 export async function quitterEquipeServeur(jeton: string) {
