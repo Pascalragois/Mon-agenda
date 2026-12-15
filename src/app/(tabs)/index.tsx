@@ -22,7 +22,8 @@ function LigneAgenda({ e }: { e: ElementAgenda }) {
           {e.titre}
         </Text>
         {e.nbDocuments > 0 && <Ionicons name="attach" size={18} color={couleurs.primaire} />}
-        {e.partage && <Ionicons name="people-outline" size={16} color="#0F766E" accessibilityLabel="Partagé avec l'équipe" />}
+        {e.partage && <Ionicons name="people-outline" size={16} color="#0F766E" accessibilityLabel="Partagé" />}
+        {!!e.pour && <Text style={[styles.carteSousTitre, { fontSize: 12 }]}>pour {e.pour}</Text>}
       </View>
       <View style={[styles.ligne, { justifyContent: 'space-between' }]}>
         <PastilleCategorie code={e.categorie} />

@@ -23,6 +23,7 @@ import { domaine as infoDomaine, categorie as infoCategorie } from '@/lib/nomenc
 import { changerDomainesOffres, synchroniserLead } from '@/lib/offres';
 import { ExportAgenda } from '@/components/ExportAgenda';
 import { evenementContrat } from '@/lib/ics';
+import { retour } from '@/lib/navigation';
 import { useStore } from '@/lib/store';
 import type { Contrat, DocumentJoint, Periodicite } from '@/lib/types';
 
@@ -112,7 +113,7 @@ export default function FormulaireContrat() {
   const enregistrer = async () => {
     await enregistrerContrat(brouillonContrat);
     await synchroniserLead(brouillonContrat, existant, profil);
-    router.back();
+    retour();
   };
 
   const supprimer = async () => {
@@ -121,7 +122,7 @@ export default function FormulaireContrat() {
       if (existant.recevoirOffres) await retirerLeads(profil.appareilId, existant.id).catch(() => undefined);
       existant.documents?.forEach(supprimerFichier);
       await supprimerContrat(existant.id);
-      router.back();
+      retour();
     }
   };
 

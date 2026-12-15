@@ -14,6 +14,8 @@ export type ElementAgenda = {
   route: `/rendez-vous/${string}` | `/alerte/${string}` | `/contrat/${string}`;
   partage?: boolean;
   auteur?: string;
+  /** Membre qui suit la fiche (équipe) ou pour qui elle est (famille). */
+  pour?: string;
 };
 
 /** Tout ce qui a une date : rendez-vous, alertes / devoirs / invitations, dates limites de résiliation. */
@@ -32,6 +34,7 @@ export function elementsAgenda(rendezVous: RendezVous[], alertes: Alerte[], cont
       route: `/rendez-vous/${r.id}` as const,
       partage: r.partage,
       auteur: r.auteur,
+      pour: r.responsable,
     })),
     ...alertes.map((a) => ({
       cle: `a-${a.id}`,
@@ -46,6 +49,7 @@ export function elementsAgenda(rendezVous: RendezVous[], alertes: Alerte[], cont
       route: `/alerte/${a.id}` as const,
       partage: a.partage,
       auteur: a.auteur,
+      pour: a.responsable,
     })),
     ...contrats.flatMap((c) => {
       const limite = dateLimiteResiliation(c);
@@ -68,6 +72,7 @@ export function elementsAgenda(rendezVous: RendezVous[], alertes: Alerte[], cont
                 route: `/contrat/${c.id}` as const,
                 partage: c.partage,
                 auteur: c.auteur,
+                pour: c.responsable,
               },
             ]
           : []),
@@ -84,6 +89,7 @@ export function elementsAgenda(rendezVous: RendezVous[], alertes: Alerte[], cont
           route: `/contrat/${c.id}` as const,
           partage: c.partage,
           auteur: c.auteur,
+          pour: c.responsable,
         },
       ];
     }),

@@ -7,7 +7,7 @@ import { Choix, Interrupteur, styles } from '@/components/ui';
 import type { Espace } from '@/lib/nomenclature';
 import { useStore } from '@/lib/store';
 
-/** Option « Partager avec l'équipe » des fiches Pro. */
+/** Option « Partager avec l'équipe » (fiches Pro) ou « avec la famille » (fiches Perso). */
 export function PartageEquipe({
   espace,
   valeur,
@@ -27,8 +27,37 @@ export function PartageEquipe({
   responsable: string;
   onResponsable: (r: string) => void;
 }) {
-  const { equipe } = useStore();
-  if (espace !== 'pro') return null;
+  const { equipe, famille } = useStore();
+  if (espace !== 'pro') {
+    if (!famille) {
+      return (
+        <Pressable onPress={() => router.push('/famille')} style={[styles.ligne, { paddingHorizontal: 4 }]}>
+          <Ionicons name="home-outline" size={18} color={couleurs.primaire} />
+          <Text style={{ color: couleurs.primaire, flex: 1 }}>Partager avec votre famille : créer ou rejoindre l&apos;espace Famille</Text>
+        </Pressable>
+      );
+    }
+    return (
+      <>
+        <Interrupteur label={`Partager avec la famille « ${famille.nom} »`} valeur={valeur} onChange={onChange} />
+        {!!auteur && auteur !== famille.pseudo && <Text style={[styles.carteSousTitre, { paddingHorizontal: 4 }]}>Partagée par {auteur}</Text>}
+        {valeur && (
+          <>
+            <Choix<string>
+              label="Pour qui ? (reçoit le rappel)"
+              valeur={responsable}
+              onChange={onResponsable}
+              options={[{ valeur: '', libelle: 'Toute la famille' }, ...famille.membres.map((m) => ({ valeur: m, libelle: m === famille.pseudo ? `${m} (moi)` : m }))]}
+            />
+            <Text style={[styles.carteSousTitre, { paddingHorizontal: 4, fontSize: 13 }]}>
+              {famille.membres.length > 1 ? `${famille.membres.join(', ')} voient` : 'Les membres de la famille verront'} cette fiche et
+              peuvent la modifier. Les photos et PDF joints restent sur votre téléphone.
+            </Text>
+          </>
+        )}
+      </>
+    );
+  }
   if (!equipe) {
     return (
       <Pressable onPress={() => router.push('/equipe')} style={[styles.ligne, { paddingHorizontal: 4 }]}>

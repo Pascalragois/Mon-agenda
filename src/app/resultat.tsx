@@ -16,6 +16,7 @@ import { dateLimiteResiliation, formatMontant } from '@/lib/contrats';
 import { formatDate, formatDateHeure, libelleEcheance } from '@/lib/dates';
 import { categorie as infoCategorie, domaine } from '@/lib/nomenclature';
 import { synchroniserLead, synchroniserLeadControle } from '@/lib/offres';
+import { retour } from '@/lib/navigation';
 import { useStore } from '@/lib/store';
 
 type Icone = keyof typeof Ionicons.glyphMap;
@@ -189,7 +190,7 @@ export default function Resultat() {
     await enregistrer();
     setBrouillon(null);
     setAnnonce(`« ${e.titre} » est dans votre agenda.`);
-    router.back();
+    retour();
   };
 
   return (

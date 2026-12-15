@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { Stack } from 'expo-router/stack';
 import { useEffect, useState } from 'react';
 import { Platform, Text } from 'react-native';
@@ -18,6 +18,7 @@ import { supprimerFichier } from '@/lib/documents';
 import type { DocumentJoint } from '@/lib/types';
 import { ExportAgenda } from '@/components/ExportAgenda';
 import { evenementRendezVous } from '@/lib/ics';
+import { retour } from '@/lib/navigation';
 import { useStore } from '@/lib/store';
 
 function dateParDefaut() {
@@ -72,7 +73,7 @@ export default function FormulaireRendezVous() {
 
   const enregistrer = async () => {
     await enregistrerRendezVous(construire());
-    router.back();
+    retour();
   };
 
   const versCalendrier = async () => {
@@ -97,7 +98,7 @@ export default function FormulaireRendezVous() {
     if (await confirmer('Supprimer ce rendez-vous ?', existant.titre)) {
       existant.documents?.forEach(supprimerFichier);
       await supprimerRendezVous(existant.id);
-      router.back();
+      retour();
     }
   };
 

@@ -70,7 +70,7 @@ export default function Equipe() {
     );
   }
 
-  const partagees = [...tout.rendezVous, ...tout.alertes, ...tout.contrats].filter((x) => x.partage).length;
+  const partagees = [...tout.rendezVous, ...tout.alertes, ...tout.contrats].filter((x) => x.partage && x.espace === 'pro').length;
 
   return (
     <Formulaire>

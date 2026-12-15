@@ -9,6 +9,7 @@ import { couleurs } from '@/components/theme';
 import { Bouton, Carte, Champ, Formulaire, styles, Titre } from '@/components/ui';
 import { cleValide, formaterCle, nettoyerCle } from '@/lib/chiffrement';
 import { formatDate, formatHeure } from '@/lib/dates';
+import { retour } from '@/lib/navigation';
 import { useStore } from '@/lib/store';
 
 const taille = (octets: number | null) =>
@@ -280,7 +281,7 @@ export default function Sauvegarde() {
           <Bouton label="Désactiver la sauvegarde et effacer la copie en ligne" variante="danger" onPress={desactiver} desactive={occupe} />
         </>
       )}
-      {depuisAccueil && <Bouton label="Retour" variante="secondaire" onPress={() => router.back()} />}
+      {depuisAccueil && <Bouton label="Retour" variante="secondaire" onPress={() => retour()} />}
     </Formulaire>
   );
 }

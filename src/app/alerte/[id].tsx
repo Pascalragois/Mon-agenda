@@ -27,6 +27,7 @@ import { empreinteEvenement } from '@/lib/evenements';
 import { categorie as infoCategorie, domaine } from '@/lib/nomenclature';
 import { ExportAgenda } from '@/components/ExportAgenda';
 import { evenementAlerte } from '@/lib/ics';
+import { retour } from '@/lib/navigation';
 import { useStore } from '@/lib/store';
 import type { Alerte, DocumentJoint, Priorite } from '@/lib/types';
 
@@ -166,7 +167,7 @@ export default function FormulaireAlerte() {
     if (estEvenement && (partager || existant?.partagerParticipation)) {
       await synchroniserParticipation(alerte, partager);
     }
-    router.back();
+    retour();
   };
 
   // Contrôle effectué : la fiche est close et le suivant est planifié (date du contrôle + périodicité)
@@ -181,7 +182,7 @@ export default function FormulaireAlerte() {
         ? `Contrôle enregistré. Prochain « ${suivant.titre} » avant le ${formatDate(suivant.date)} : vous serez prévenu.`
         : 'Contrôle enregistré.',
     );
-    router.back();
+    retour();
   };
 
   const supprimer = async () => {
@@ -191,7 +192,7 @@ export default function FormulaireAlerte() {
       if (existant.recevoirOffres) await retirerLeads(profil.appareilId, existant.id).catch(() => undefined);
       existant.documents?.forEach(supprimerFichier);
       await supprimerAlerte(existant.id);
-      router.back();
+      retour();
     }
   };
 

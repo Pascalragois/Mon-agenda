@@ -1,5 +1,5 @@
 import * as Clipboard from 'expo-clipboard';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Linking, Text, TextInput, View } from 'react-native';
 
@@ -10,6 +10,7 @@ import { dateLimiteResiliation } from '@/lib/contrats';
 import { formatDate } from '@/lib/dates';
 import { html, imprimer, pageA4, partagerPdf } from '@/lib/impression';
 import { coordonneesDuProfil, JOURS_SUIVI_RESILIATION, lienEmail, MOTIFS, motifSuggere, texteLettre, type Motif } from '@/lib/resiliation';
+import { retour } from '@/lib/navigation';
 import { useStore } from '@/lib/store';
 
 /** Lettre de résiliation prête à envoyer, à partir d'un contrat. */
@@ -67,7 +68,7 @@ export default function Resiliation() {
   const envoyee = async () => {
     await memoriser();
     await enregistrerContrat({ ...avecRef, resiliationEnvoyeeLe: new Date().toISOString() });
-    router.back();
+    retour();
   };
 
   const annulerEnvoi = async () => {

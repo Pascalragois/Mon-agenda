@@ -152,6 +152,8 @@ export type Donnees = {
   categoriesPerso: Categorie[];
   espaceActif: Espace;
   equipe: EquipeLocale | null;
+  /** Famille (espace Perso) : même mécanisme de partage que l'équipe Pro, sans services. */
+  famille: EquipeLocale | null;
 };
 
 /** Résultat renvoyé par /api/analyser (voir src/server/extraction.ts). */
