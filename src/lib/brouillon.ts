@@ -2,6 +2,29 @@ import { ajouterMois, estControle, regleControle } from './controles';
 import { depuisDateExtraite, joursAvant, nouvelId } from './dates';
 import type { Alerte, Brouillon, Contrat, Espace, Extraction, RendezVous } from './types';
 
+/**
+ * Document qui n'a pas pu être lu (photo sans lecture automatique, PDF scanné, hors connexion) :
+ * il est quand même joint à une alerte, que l'utilisateur complète (titre, date).
+ */
+export function extractionACompleter(nomFichier: string, raison: string, espace: Espace): Extraction {
+  const nom = nomFichier.replace(/\.[a-z0-9]{2,4}$/i, '').trim();
+  return {
+    nature: 'rappel',
+    categorie: espace === 'pro' ? 'PRJ-TAC' : 'DIV-AUT',
+    // Les noms génériques des photos (IMG_1234, Photo) ne font pas un bon titre
+    titre: /^(img|image|photo|scan|dsc|pxl)[\s_-]?\d*$/i.test(nom) ? '' : nom,
+    resume: '',
+    date: null,
+    lieu: null,
+    organisateurs: [],
+    date_limite_reponse: null,
+    contrat: null,
+    points_a_verifier: [raison],
+    fournisseur: null,
+    moteur: 'aucun',
+  };
+}
+
 /** Notes pré-remplies : résumé + explications + points à vérifier. */
 export function notesDepuisExtraction(e: Extraction) {
   const parties = [e.resume];
@@ -83,7 +106,7 @@ export function alerteDepuisBrouillon(brouillon: Brouillon | null, espace: Espac
         }
       : {}),
     priorite: e && estControle(e.categorie) ? 'haute' : 'normale',
-    notes: e ? notesDepuisExtraction(e) : '',
+    notes: e && e.moteur !== 'aucun' ? notesDepuisExtraction(e) : '',
     terminee: false,
     categorie: e?.categorie ?? 'DIV-AUT',
     documents: brouillon ? [brouillon.document] : [],

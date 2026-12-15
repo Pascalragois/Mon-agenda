@@ -8,6 +8,7 @@ import { ActivityIndicator, Platform, Pressable, Text, TextInput, View } from 'r
 
 import { couleurs } from '@/components/theme';
 import { analyserDocument, type SourceAnalyse } from '@/lib/api';
+import { extractionACompleter } from '@/lib/brouillon';
 import { conserverFichier, documentTexte, lireBase64 } from '@/lib/documents';
 import { ESPACES } from '@/lib/nomenclature';
 import { useStore } from '@/lib/store';
@@ -60,7 +61,16 @@ export function ZoneCapture({ remplacer = false }: { remplacer?: boolean }) {
       if (remplacer) router.replace('/resultat');
       else router.push('/resultat');
     } catch (e) {
-      setErreur(e instanceof Error ? e.message : 'Lecture impossible.');
+      const raison = e instanceof Error ? e.message : 'Lecture impossible.';
+      if (source.type === 'texte') {
+        setErreur(raison);
+      } else {
+        // Photo ou PDF non lu : le document est quand même joint à une alerte à compléter
+        setBrouillon({ extraction: extractionACompleter(document.nom, raison, espaceActif), document });
+        const cible = '/alerte/nouveau' as const;
+        if (remplacer) router.replace(cible);
+        else router.push(cible);
+      }
     } finally {
       setEnCours(false);
     }

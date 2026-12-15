@@ -211,14 +211,23 @@ export default function FormulaireAlerte() {
     <Formulaire>
       <Stack.Screen options={{ title: existant ? "Modifier l'alerte" : estEvenement ? 'Nouvel événement' : 'Nouvelle alerte' }} />
       <BandeauEspace espace={espace} />
-      {brouillon && !existant && (
+      {brouillon && !existant && brouillon.extraction.moteur === 'aucun' && (
+        <Carte accent={couleurs.attention}>
+          <Text style={styles.carteTitre}>Document joint, à compléter</Text>
+          <Text style={styles.carteSousTitre}>{brouillon.extraction.points_a_verifier[0]}</Text>
+          <Text style={[styles.carteSousTitre, { color: couleurs.texte }]}>
+            Indiquez le titre, la catégorie et la date : le rappel et le document seront dans votre agenda.
+          </Text>
+        </Carte>
+      )}
+      {brouillon && !existant && brouillon.extraction.moteur !== 'aucun' && (
         <Carte accent={couleurs.primaire}>
           <Text style={styles.carteSousTitre}>
             Pré-rempli à partir du document ({infoCategorie(categorie).libelle}). Vérifiez avant d&apos;enregistrer.
           </Text>
         </Carte>
       )}
-      <Champ label="Titre *" value={titre} onChangeText={setTitre} placeholder="Ex. Mariage de Julie et Marc" autoFocus={!existant && !brouillon} />
+      <Champ label="Titre *" value={titre} onChangeText={setTitre} placeholder="Ex. Mariage de Julie et Marc" autoFocus={!existant && (!brouillon || !depart.titre)} />
       <ChoixCategorie valeur={categorie} onChange={changerCategorie} />
       {controle && (
         <>

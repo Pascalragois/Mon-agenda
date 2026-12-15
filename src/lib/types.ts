@@ -175,8 +175,8 @@ export type Extraction = {
   points_a_verifier: string[];
   /** Fournisseur reconnu (Free, EDF, AXA…), ajouté par le lecteur. */
   fournisseur?: string | null;
-  /** Lecture par Claude ou par les règles locales (texte seulement). */
-  moteur?: 'claude' | 'local';
+  /** Lecture par Claude, par les règles locales (texte, PDF numérique), ou aucune (fiche à compléter). */
+  moteur?: 'claude' | 'local' | 'aucun';
 };
 
 /** Brouillon pré-rempli par l'analyse d'un document, consommé par les formulaires. */

@@ -37,7 +37,9 @@ La prochaine fois : ouvrir le Terminal, taper `cd Mon-agenda` puis `npx expo sta
 
 ### Lecture des photos et PDF par Claude (facultatif)
 
-Sans clé, le texte collé est lu par la lecture rapide. Pour les photos et PDF :
+Sans clé, le texte collé et les PDF « numériques » (contrats, factures, rapports générés par un
+logiciel) sont lus par la lecture rapide. Une photo ou un PDF scanné est joint à une alerte que vous
+complétez (titre, date). Pour que les photos et PDF scannés soient lus automatiquement :
 1. Créer une clé sur https://console.anthropic.com (« API Keys », payant à l'usage).
 2. Dans le dossier Mon-agenda, créer un fichier `.env.local` contenant une ligne :
    `ANTHROPIC_API_KEY=votre-clé`

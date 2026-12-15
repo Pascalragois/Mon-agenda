@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { lireTexte } from '@/lib/lecteur';
 import { ExtractionImpossible, extraire } from '@/server/extraction';
+import { texteDuPdf } from '@/server/pdf';
 
 const MAX_BASE64 = 20 * 1024 * 1024; // ~15 Mo de fichier
 
@@ -30,9 +31,25 @@ export async function POST(request: Request) {
     return Response.json({ erreur: 'Requête invalide.' }, { status: 400 });
   }
   const { source, aujourdhui, espace } = corps.data;
-  // Sans clé Claude, un texte est lu par les règles locales (fournisseurs connus, dates, préavis)
-  if (!process.env.ANTHROPIC_API_KEY && source.type === 'texte') {
-    return Response.json({ extraction: lireTexte(source.texte, aujourdhui, espace) });
+  // Sans clé Claude : lecture par les règles locales (fournisseurs connus, dates, préavis, contrôles)
+  if (!process.env.ANTHROPIC_API_KEY) {
+    if (source.type === 'texte') return Response.json({ extraction: lireTexte(source.texte, aujourdhui, espace) });
+    if (source.type === 'pdf') {
+      // PDF numérique : son texte est lu comme un texte collé
+      const texte = await texteDuPdf(source.base64).catch((e) => {
+        console.warn('Lecture du PDF impossible', e);
+        return '';
+      });
+      if (texte.length >= 20) return Response.json({ extraction: lireTexte(texte, aujourdhui, espace) });
+      return Response.json(
+        { erreur: 'Ce PDF est une image scannée : sa lecture demande la lecture automatique par Claude.', code: 'sans_lecture' },
+        { status: 422 },
+      );
+    }
+    return Response.json(
+      { erreur: 'La lecture des photos demande la lecture automatique par Claude (clé à configurer sur le serveur).', code: 'sans_lecture' },
+      { status: 503 },
+    );
   }
   try {
     const extraction = await extraire(corps.data.source, corps.data.aujourdhui, corps.data.categoriesPerso, corps.data.espace);
