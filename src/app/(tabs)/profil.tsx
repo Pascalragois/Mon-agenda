@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Text } from 'react-native';
+import { Platform, Text } from 'react-native';
 
 import { confirmer } from '@/components/confirmer';
 import { ChoixDomainesOffres } from '@/components/ChoixDomainesOffres';
@@ -9,6 +9,7 @@ import { Bouton, Carte, Champ, Choix, Formulaire, styles, Titre } from '@/compon
 import { consentementAJour, domainesAcceptes, profilComplet } from '@/lib/consentement';
 import { formatDate } from '@/lib/dates';
 import { changerDomainesOffres } from '@/lib/offres';
+import { HEURES_RESUME, libelleHeure, RESUME_PAR_DEFAUT } from '@/lib/resume';
 import { useStore } from '@/lib/store';
 import type { TypeCompte } from '@/lib/types';
 
@@ -62,6 +63,7 @@ export default function Profil() {
     }
   };
 
+  const resume = profil.resumeMatin ?? RESUME_PAR_DEFAUT;
   const acceptes = domainesAcceptes(profil);
   const actifs = contrats.filter((c) => c.recevoirOffres).length;
   const controlesActifs = tout.alertes.filter((a) => a.recevoirOffres && !a.terminee).length;
@@ -140,6 +142,23 @@ export default function Profil() {
             ? 'Chiffrée, automatique après chaque changement. Toucher pour voir votre clé ou exporter un fichier.'
             : 'Si vous perdez ou changez de téléphone, vos données seraient perdues. Toucher pour activer la sauvegarde chiffrée.'}
         </Text>
+      </Carte>
+
+      <Titre>Résumé du matin</Titre>
+      <Carte>
+        <Text style={styles.carteSousTitre}>
+          Chaque matin, une notification avec vos rendez-vous, alertes et contrats du jour (les jours sans rien, pas de
+          notification).
+        </Text>
+        <Choix<number>
+          label="Heure"
+          valeur={resume.actif ? resume.heure : -1}
+          onChange={(h) => void enregistrerProfil({ ...profil, resumeMatin: h < 0 ? { ...resume, actif: false } : { actif: true, heure: h } })}
+          options={[...HEURES_RESUME.map((h) => ({ valeur: h, libelle: libelleHeure(h) })), { valeur: -1, libelle: 'Désactivé' }]}
+        />
+        {Platform.OS === 'web' && (
+          <Text style={styles.carteSousTitre}>Les notifications arrivent sur l’application installée (iPhone, iPad, Android).</Text>
+        )}
       </Carte>
 
       <Titre>Rangement</Titre>

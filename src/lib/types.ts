@@ -115,6 +115,8 @@ export type Profil = {
   emailPro: string;
   telephonePro: string;
   consentementOffres: Consentement | null;
+  /** Notification du matin résumant la journée (absent = activée à 7 h 30). */
+  resumeMatin?: { actif: boolean; heure: number };
 };
 
 export type TypeFiche = 'rdv' | 'alerte' | 'contrat';

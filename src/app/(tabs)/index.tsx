@@ -11,6 +11,7 @@ import { elementsAgenda, type ElementAgenda } from '@/lib/agenda';
 import { domainesAcceptes, libellesDomaines } from '@/lib/consentement';
 import { formatDate, formatDateHeure } from '@/lib/dates';
 import { domaine, ESPACES } from '@/lib/nomenclature';
+import { phraseResume, resumeJour, resumeVide } from '@/lib/resume';
 import { useStore } from '@/lib/store';
 
 function LigneAgenda({ e }: { e: ElementAgenda }) {
@@ -35,11 +36,14 @@ function LigneAgenda({ e }: { e: ElementAgenda }) {
 export default function Accueil() {
   const { rendezVous, alertes, contrats, espaceActif, espaces, profil, annonce, setAnnonce } = useStore();
   const maintenant = new Date();
-  const debutJour = new Date(maintenant.getFullYear(), maintenant.getMonth(), maintenant.getDate()).toISOString();
+  const demain = new Date(maintenant.getFullYear(), maintenant.getMonth(), maintenant.getDate() + 1).toISOString();
+  const jour = resumeJour(rendezVous, alertes, contrats, maintenant);
+  // « À venir » : après aujourd'hui (la journée est dans le résumé)
   const aVenir = elementsAgenda(rendezVous, alertes, contrats)
-    .filter((x) => !x.terminee && x.date >= debutJour)
+    .filter((x) => !x.terminee && x.date >= demain)
     .slice(0, 3);
-  const enRetard = alertes.filter((a) => !a.terminee && new Date(a.date) < maintenant).length;
+  const enRetard = jour.enRetard.length;
+  const avecResume = aVenir.length > 0 || !resumeVide(jour);
   const offres = domainesAcceptes(profil);
 
   useEffect(() => {
@@ -64,12 +68,31 @@ export default function Accueil() {
         </Carte>
       )}
 
-      {enRetard > 0 && (
-        <Pressable onPress={() => router.push('/alertes')}>
-          <Text style={{ color: couleurs.danger, textAlign: 'center' }}>
-            {enRetard} alerte{enRetard > 1 ? 's' : ''} en retard
-          </Text>
-        </Pressable>
+      {avecResume && (
+        <View style={{ gap: 8, marginTop: 8 }} accessibilityLabel="Résumé du jour">
+          <View style={{ paddingHorizontal: 4 }}>
+            <Text style={styles.titreSection}>
+              {profil.prenom ? `Bonjour ${profil.prenom}` : 'Bonjour'} · {maintenant.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
+            </Text>
+            <Text style={[styles.carteSousTitre, { marginTop: 2 }]}>{phraseResume({ ...jour, enRetard: [] })}</Text>
+          </View>
+          {jour.aujourdhui.map((x) => (
+            <LigneAgenda key={x.cle} e={x} />
+          ))}
+          {enRetard > 0 && (
+            <Pressable onPress={() => router.push('/alertes')} accessibilityRole="button">
+              <Carte accent={couleurs.danger}>
+                <View style={styles.ligne}>
+                  <Ionicons name="alert-circle" size={20} color={couleurs.danger} />
+                  <Text style={[styles.carteTitre, { flex: 1, color: couleurs.danger }]}>
+                    {enRetard} alerte{enRetard > 1 ? 's' : ''} en retard
+                  </Text>
+                  <Ionicons name="chevron-forward" size={18} color={couleurs.texteDoux} />
+                </View>
+              </Carte>
+            </Pressable>
+          )}
+        </View>
       )}
 
       {aVenir.length > 0 && (

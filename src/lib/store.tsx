@@ -16,7 +16,8 @@ import {
 import { controleEffectue } from './controles';
 import { synchroniserLeadControle } from './offres';
 import { nouvelId } from './dates';
-import { annuler, planifierAlerte, planifierContrat, planifierRendezVous } from './notifications';
+import { annuler, planifierAlerte, planifierContrat, planifierRendezVous, planifierResumes } from './notifications';
+import { RESUME_PAR_DEFAUT } from './resume';
 import {
   chargerEtat,
   choisirFichier,
@@ -412,6 +413,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       abonnement.remove();
     };
   }, [pret, lancerSynchro]);
+
+  // Résumé du matin : replanifié (contenu de chaque journée) après chaque changement et au retour dans l'app
+  const reglageResume = donnees.profil.resumeMatin ?? RESUME_PAR_DEFAUT;
+  const { actif: resumeActif, heure: resumeHeure } = reglageResume;
+  useEffect(() => {
+    if (!pret) return;
+    const replanifier = () => {
+      const d = ref.current;
+      void planifierResumes(d, { actif: resumeActif, heure: resumeHeure }).catch((e) => console.warn('Résumé non planifié', e));
+    };
+    const minuterie = setTimeout(replanifier, 2000);
+    const abonnement = AppState.addEventListener('change', (etat) => etat === 'active' && replanifier());
+    return () => {
+      clearTimeout(minuterie);
+      abonnement.remove();
+    };
+  }, [pret, donnees.rendezVous, donnees.alertes, donnees.contrats, resumeActif, resumeHeure]);
 
   // Sauvegarde : au démarrage s'il reste des changements, et dès que l'app passe en arrière-plan
   useEffect(() => {

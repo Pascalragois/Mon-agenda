@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
@@ -5,6 +6,7 @@ import { Platform } from 'react-native';
 import { dateLimiteResiliation, dateRappelContrat } from './contrats';
 import { formatDate, formatHeure } from './dates';
 import { JOURS_SUIVI_RESILIATION } from './resiliation';
+import { JOURS_RESUMES, notificationResume, resumeJour, type ReglageResume } from './resume';
 import type { Alerte, Contrat, RendezVous } from './types';
 
 const SUPPORTE = Platform.OS !== 'web';
@@ -89,4 +91,32 @@ export function planifierContrat(c: Contrat) {
     `Date limite de résiliation le ${formatDate(limite.toISOString())}`,
     quand,
   );
+}
+
+const CLE_RESUMES = 'mon-agenda/resumes-matin/v1';
+
+/**
+ * Résumé du matin : une notification par jour pour les prochains jours, avec le contenu de chaque journée.
+ * Replanifiés à chaque changement (le contenu dépend des fiches). Les jours sans rien ne sont pas notifiés.
+ */
+export async function planifierResumes(
+  fiches: { rendezVous: RendezVous[]; alertes: Alerte[]; contrats: Contrat[] },
+  reglage: ReglageResume,
+) {
+  if (!SUPPORTE) return;
+  const anciens: string[] = JSON.parse((await AsyncStorage.getItem(CLE_RESUMES)) ?? '[]');
+  for (const id of anciens) await annuler(id);
+  const ids: string[] = [];
+  if (reglage.actif) {
+    const maintenant = new Date();
+    for (let i = 0; i < JOURS_RESUMES; i++) {
+      const quand = new Date(maintenant.getFullYear(), maintenant.getMonth(), maintenant.getDate() + i, 0, reglage.heure);
+      if (quand.getTime() <= maintenant.getTime()) continue;
+      const contenu = notificationResume(resumeJour(fiches.rendezVous, fiches.alertes, fiches.contrats, quand));
+      if (!contenu) continue;
+      const id = await planifier(contenu.titre, contenu.corps, quand);
+      if (id) ids.push(id);
+    }
+  }
+  await AsyncStorage.setItem(CLE_RESUMES, JSON.stringify(ids));
 }
