@@ -1,0 +1,29 @@
+Starting project at /home/user/gestion-agenda
+Using src/app as the root directory for Expo Router.
+Metro is running in CI mode, reloads are disabled. Remove CI=true to enable watch mode.
+Starting Metro Bundler
+
+Waiting on http://localhost:8081
+
+Logs for your project will appear below.
+λ Bundled 668ms node_modules/expo/node_modules/@expo/cli/node_modules/@expo/router-server/node/render.js (1079 modules)
+Web Bundled 336ms node_modules/expo-router/entry.js (841 modules)
+[expo-notifications] Listening to push token changes is not yet fully supported on web. Adding a listener will have no effect.
+λ Bundled 6ms src/app/(tabs)/index.tsx (1 module)
+λ Bundled 164ms node_modules/expo/node_modules/@expo/cli/node_modules/@expo/router-server/node/render.js (1 module)
+Web Bundled 18ms node_modules/expo-router/entry.js (1 module)
+[expo-notifications] Listening to push token changes is not yet fully supported on web. Adding a listener will have no effect.
+λ Bundled 2ms src/app/(tabs)/index.tsx (1 module)
+Web Bundled 186ms node_modules/expo-router/entry.js (841 modules)
+Web  INFO  %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold
+Web  LOG  Running application "main" with appParams: {"hydrate": true, "rootTag": "#root"}
+Web Bundled 403ms src/app/(tabs)/_layout.tsx (976 modules)
+Web Bundled 432ms src/app/_layout.tsx (835 modules)
+Web  WARN  [expo-notifications] Listening to push token changes is not yet fully supported on web. Adding a listener will have no effect.
+Web Bundled 213ms src/app/bienvenue.tsx (977 modules)
+Web Bundled 213ms src/app/(tabs)/index.tsx (993 modules)
+λ Bundled 598ms src/app/api/analyser+api.ts (592 modules)
+Web Bundled 239ms src/app/resultat.tsx (988 modules)
+Web Bundled 214ms src/app/(tabs)/contrats.tsx (977 modules)
+Web Bundled 219ms src/app/contrat/[id].tsx (999 modules)
+Web Bundled 211ms src/app/resiliation/[id].tsx (989 modules)

@@ -42,6 +42,7 @@ const DOMAINES_BASE: Domaine[] = [
   { code: 'LOG', libelle: 'Logement', icone: 'home-outline', couleur: '#65A30D', nature: 'contrat', espaces: ['perso'] },
   { code: 'EDU', libelle: 'École & études', icone: 'school-outline', couleur: '#0891B2', nature: 'rappel', espaces: ['perso'] },
   { code: 'SAN', libelle: 'Santé', icone: 'medkit-outline', couleur: '#DC2626', nature: 'rappel', espaces: ['perso'] },
+  { code: 'ACH', libelle: 'Achats & garanties', icone: 'receipt-outline', couleur: '#9333EA', nature: 'rappel' },
   { code: 'ADM', libelle: 'Administratif', icone: 'folder-open-outline', couleur: '#64748B', nature: 'rappel', espaces: ['perso'] },
   // Espace professionnel
   { code: 'CLI', libelle: 'Clients & prospects', icone: 'people-outline', couleur: '#0F766E', nature: 'rappel', espaces: ['pro'] },
@@ -154,8 +155,16 @@ const CATEGORIES_BASE: Categorie[] = [
   c('SAN-VAC', 'Vaccin / suivi'),
 
   c('ADM-IMP', 'Impôts'),
-  c('ADM-PAP', "Papiers d'identité"),
+  c('ADM-CNI', "Carte d'identité"),
+  c('ADM-PAS', 'Passeport'),
+  c('ADM-PER', 'Permis de conduire'),
+  c('ADM-SEJ', 'Titre de séjour'),
+  c('ADM-PAP', "Autre papier d'identité"),
   c('ADM-AUT', 'Autre démarche'),
+
+  c('ACH-GAR', "Garantie d'achat"),
+  c('ACH-RET', 'Retour / rétractation'),
+  c('ACH-AUT', 'Autre (achats)'),
 
   c('DIV-AUT', 'Divers'),
 ];

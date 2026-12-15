@@ -1,3 +1,4 @@
+import { reglePapier } from '@/lib/papiers';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Redirect, router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -31,6 +32,15 @@ function Ligne({ icone, texte, fort, couleur }: { icone: Icone; texte: string; f
 const SUFFIXE = { mensuel: ' / mois', trimestriel: ' / trimestre', annuel: ' / an', unique: '' } as const;
 
 /** Ce que le lecteur a compris du document, et l'alerte qui sera créée : un geste pour enregistrer. */
+/** « Expire le » pour un papier, « Fin de garantie le » pour un achat… */
+function prefixeDate(categorie: string | undefined, nature: string | undefined) {
+  const papier = reglePapier(categorie);
+  if (papier?.categorie.startsWith('ADM')) return 'Expire le ';
+  if (papier?.categorie === 'ACH-GAR') return 'Garantie jusqu’au ';
+  if (papier?.categorie === 'ACH-RET') return 'Retour possible jusqu’au ';
+  return nature === 'rappel' ? 'À faire pour le ' : '';
+}
+
 export default function Resultat() {
   const { tout, brouillon, setBrouillon, setAnnonce, espaceActif, equipe, espaces, profil, enregistrerContrat, enregistrerAlerte, enregistrerRendezVous } = useStore();
   const versFormulaire = useRef(false);
@@ -103,7 +113,7 @@ export default function Resultat() {
     lignes = [
       {
         icone: 'calendar-outline',
-        texte: `${e.nature === 'rappel' ? 'À faire pour le ' : ''}${avecHeure ? formatDateHeure(a.date) : formatDate(a.date)}`,
+        texte: `${prefixeDate(e.categorie, e.nature)}${avecHeure ? formatDateHeure(a.date) : formatDate(a.date)}`,
         fort: true,
       },
       ...(a.lieu ? [{ icone: 'location-outline' as Icone, texte: a.lieu }] : []),

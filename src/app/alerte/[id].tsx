@@ -6,7 +6,7 @@ import { Platform, Text, View } from 'react-native';
 
 import { ChampDate } from '@/components/ChampDate';
 import { ChoixCategorie } from '@/components/ChoixCategorie';
-import { ChoixRappel, PRESETS_ALERTE, PRESETS_CONTROLE } from '@/components/ChoixRappel';
+import { ChoixRappel, PRESETS_ALERTE, PRESETS_CONTROLE, PRESETS_PAPIER } from '@/components/ChoixRappel';
 import { BandeauEspace } from '@/components/SelecteurEspace';
 import { confirmer } from '@/components/confirmer';
 import { Documents } from '@/components/Documents';
@@ -17,6 +17,7 @@ import { chargerOffres, partagerParticipation, retirerLeads, type Offre } from '
 import { domainesAcceptes, offresAcceptees, profilComplet, texteConsentement } from '@/lib/consentement';
 import { changerDomainesOffres, synchroniserLeadControle } from '@/lib/offres';
 import { alerteDepuisBrouillon } from '@/lib/brouillon';
+import { reglePapier } from '@/lib/papiers';
 import { estControle, libellePeriodicite, PERIODICITES_CONTROLE, regleControle } from '@/lib/controles';
 import { ajouterAuCalendrier, lienEtNotes } from '@/lib/calendrier';
 import { formatDate } from '@/lib/dates';
@@ -64,6 +65,7 @@ export default function FormulaireAlerte() {
   const estEvenement = domaine(categorie).nature === 'evenement';
   const controle = estControle(categorie);
   const regle = regleControle(categorie);
+  const papier = reglePapier(categorie);
   // Offres d'organismes concurrents pour un contrôle (accord par domaine, comme les contrats)
   const offrePossible = controle && infoCategorie(categorie).comparable;
   const domaineAccepte = offresAcceptees(profil, categorie);
@@ -241,7 +243,7 @@ export default function FormulaireAlerte() {
         </>
       )}
       <ChampDate
-        label={controle ? 'Prochain contrôle avant le' : estEvenement ? "Date de l'événement" : 'Échéance (à faire / à rendre pour le)'}
+        label={controle ? 'Prochain contrôle avant le' : papier?.categorie.startsWith('ADM') ? "Date d'expiration" : papier?.categorie === 'ACH-GAR' ? 'Fin de garantie' : papier?.categorie === 'ACH-RET' ? 'Retour possible jusqu’au' : estEvenement ? "Date de l'événement" : 'Échéance (à faire / à rendre pour le)'}
         valeur={date}
         onChange={setDate}
       />
@@ -249,8 +251,13 @@ export default function FormulaireAlerte() {
         echeance={date}
         valeur={new Date(date.getTime() - rappel * 60000)}
         onChange={(d) => setRappel(Math.round((date.getTime() - d.getTime()) / 60000))}
-        presets={controle ? PRESETS_CONTROLE : PRESETS_ALERTE}
+        presets={controle ? PRESETS_CONTROLE : papier ? PRESETS_PAPIER : PRESETS_ALERTE}
       />
+      {papier && (
+        <Carte accent={couleurs.primaire}>
+          <Text style={styles.carteSousTitre}>{papier.conseil}</Text>
+        </Carte>
+      )}
       {controle && (
         <>
           <Choix<number>

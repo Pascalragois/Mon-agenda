@@ -11,6 +11,7 @@
 import { ajouterMois as ajouterMoisControle, estControle, reconnaitreControle, reconnaitreOrganisme, regleControle, type RegleControle } from './controles';
 import { preciserCategorie, reconnaitreFournisseur, regleResiliation } from './fournisseurs';
 import { categorie as infoCategorie, codesDeLEspace, type Espace } from './nomenclature';
+import { dureeGarantie, PAPIERS, reconnaitrePapier, type ReglePapier } from './papiers';
 import type { Extraction, Periodicite } from './types';
 
 const MOIS = ['janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'];
@@ -319,12 +320,109 @@ function lireControle(texte: string, t: string, aujourdhui: Date, aujourdhuiISO:
   );
 }
 
+/**
+ * Papier d'identité (date d'expiration) ou achat (fin de garantie, fin du délai de rétractation).
+ * Si seule la date de délivrance ou d'achat figure, l'expiration est calculée avec la durée habituelle.
+ */
+function lirePapier(texte: string, t: string, aujourdhui: Date, espace: Espace, regleLue: ReglePapier): Extraction {
+  const points: string[] = [];
+  const dates = trouverDates(texte, aujourdhui).map((d) => {
+    const avant = t.slice(Math.max(0, d.index - 60), d.index);
+    const indices: [string, RegExp][] = [
+      ['expiration', /expir\w*|valable jusqu|valid until|fin de validite|date of expiry|\b4b\b|jusqu'au|fin de (?:la )?garantie/g],
+      ['depart', /delivr\w*|date of issue|\b4a\b|emis\w*|achat|achete|facture|commande|command\w*|livr\w*|recu|reception|date de vente/g],
+      ['naissance', /naissance|ne le|nee le|date of birth/g],
+    ];
+    let role = 'autre';
+    let pos = -1;
+    for (const [r, motif] of indices) for (const m of avant.matchAll(motif)) if (m.index! > pos) [role, pos] = [r, m.index!];
+    return { ...d, role };
+  });
+  const utiles = dates.filter((d) => d.role !== 'naissance');
+  const lue = (r: string) => utiles.find((d) => d.role === r)?.date ?? null;
+  let depart = lue('depart');
+  let expiration = lue('expiration');
+  // Une seule date sans indice : dans le futur, c'est l'expiration ; dans le passé, la délivrance ou l'achat
+  const autre = utiles.find((d) => d.role === 'autre')?.date ?? null;
+  if (!expiration && !depart && autre) {
+    if (autre > aujourdhui) expiration = autre;
+    else depart = autre;
+  }
+
+  let regle = regleLue;
+  if (regle.categorie === 'ACH-RET' && depart && ajouterJours(depart, 14) < aujourdhui) {
+    // Délai de rétractation passé : on garde la garantie, si le document en parle
+    const garantie = PAPIERS.find((p) => p.categorie === 'ACH-GAR')!;
+    if (/garantie/.test(t)) regle = garantie;
+  }
+
+  if (!expiration && depart) {
+    if (regle.categorie === 'ACH-RET') {
+      expiration = ajouterJours(depart, 14);
+      points.push('Fin du délai de rétractation calculée : 14 jours après la date du document (comptez à partir de la réception du colis).');
+    } else {
+      const duree = regle.categorie === 'ACH-GAR' ? (dureeGarantie(t) ?? regle.validiteMois) : regle.validiteMois;
+      if (duree) {
+        expiration = ajouterMois(depart, duree);
+        points.push(
+          regle.categorie === 'ACH-GAR'
+            ? `Fin de garantie calculée : ${duree % 12 === 0 ? `${duree / 12} an(s)` : `${duree} mois`} après l'achat du ${depart.toLocaleDateString('fr-FR')}.`
+            : `Date d'expiration calculée : ${duree / 12} ans après la délivrance. Vérifiez-la sur le document.`,
+        );
+      }
+    }
+  }
+  if (!expiration) points.push("Date d'expiration non trouvée : indiquez-la.");
+  else if (expiration < aujourdhui) points.push(`Déjà expiré depuis le ${expiration.toLocaleDateString('fr-FR')} : à renouveler au plus vite.`);
+
+  const fournisseur = reconnaitreFournisseur(texte);
+  const produit = regle.categorie.startsWith('ACH') ? produitDe(texte) : null;
+  const titre =
+    regle.categorie === 'ACH-GAR'
+      ? `Fin de garantie${produit ? ` ${produit}` : ''}${fournisseur ? ` (${fournisseur.nom})` : ''}`
+      : regle.categorie === 'ACH-RET'
+        ? `Dernier jour pour retourner${produit ? ` ${produit}` : ' la commande'}`
+        : `Renouveler ${regle.court.toLowerCase().replace(/^carte/, 'la carte').replace(/^passeport/, 'le passeport').replace(/^permis/, 'le permis').replace(/^titre/, 'le titre')}`;
+  let categorie = regle.categorie;
+  if (!codesDeLEspace(espace).includes(categorie)) categorie = espace === 'pro' ? 'RHA-AUT' : 'DIV-AUT';
+  return {
+    nature: 'rappel',
+    categorie,
+    titre,
+    resume: [
+      expiration ? `${regle.categorie.startsWith('ACH') ? 'Jusqu’au' : 'Expire le'} ${expiration.toLocaleDateString('fr-FR')}.` : '',
+      regle.conseil,
+    ]
+      .filter(Boolean)
+      .join(' '),
+    date: expiration ? versTexte(expiration) : null,
+    lieu: null,
+    organisateurs: [],
+    date_limite_reponse: null,
+    contrat: null,
+    points_a_verifier: points,
+    fournisseur: fournisseur?.nom ?? null,
+    moteur: 'local',
+  };
+}
+
+/** Désignation du produit sur une facture : la ligne qui suit « Article », « Produit », « Désignation ». */
+function produitDe(texte: string): string | null {
+  const m = texte.match(/(?:article|produit|d[ée]signation|appareil)\s*:\s*([^\n€]{3,60})/i);
+  if (!m) return null;
+  // On s'arrête à la fin de la phrase ou à un séparateur « - »
+  const nom = m[1].split(/\.\s|\s[-–]\s|\s{2,}/)[0].trim().replace(/[\s.,;-]+$/, '');
+  return nom.length >= 3 ? nom : null;
+}
+
 /** Lecture d'un texte par règles (sans IA). */
 export function lireTexte(texte: string, aujourdhuiISO: string, espace: Espace = 'perso'): Extraction {
   const aujourdhui = new Date(`${aujourdhuiISO}T12:00:00`);
   const t = sansAccents(texte).toLowerCase();
   const ctl = reconnaitreControle(t);
   if (ctl) return lireControle(texte, t, aujourdhui, aujourdhuiISO, ctl);
+  const papier = reconnaitrePapier(t);
+  if (papier) return lirePapier(texte, t, aujourdhui, espace, papier);
   const fournisseur = reconnaitreFournisseur(texte);
   const nature = natureDe(t, !!fournisseur);
   const points: string[] = [];

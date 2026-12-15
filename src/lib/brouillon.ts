@@ -1,3 +1,4 @@
+import { reglePapier, rappelPapierMinutes } from './papiers';
 import { ajouterMois, estControle, regleControle } from './controles';
 import { depuisDateExtraite, joursAvant, nouvelId } from './dates';
 import type { Alerte, Brouillon, Contrat, Espace, Extraction, RendezVous } from './types';
@@ -90,13 +91,15 @@ export function alerteDepuisBrouillon(brouillon: Brouillon | null, espace: Espac
   const e = brouillon?.extraction;
   const date = depuisDateExtraite(e?.date) ?? demainNeufHeures();
   const ctl = e && estControle(e.categorie) ? e.controle : null;
+  const papier = reglePapier(e?.categorie);
   return {
     id: nouvelId(),
     titre: e?.titre ?? '',
     date: date.toISOString(),
     // Contrôle : prévenir 1 mois avant pour prendre rendez-vous ; autre document scanné : la veille ;
     // alerte saisie à la main : à l'heure indiquée
-    rappelMinutes: ctl ? rappelUnMoisAvant(date) : e ? 1440 : 0,
+    // Papier d'identité, garantie : assez tôt pour faire la démarche (6 mois avant pour un passeport…)
+    rappelMinutes: ctl ? rappelUnMoisAvant(date) : papier && e?.date ? rappelPapierMinutes(papier, date) : e ? 1440 : 0,
     ...(e && estControle(e.categorie)
       ? {
           periodiciteMois: ctl?.periodicite_mois ?? regleControle(e.categorie)?.periodiciteMois ?? 12,
@@ -105,7 +108,7 @@ export function alerteDepuisBrouillon(brouillon: Brouillon | null, espace: Espac
           dernierControle: depuisDateExtraite(ctl?.date_controle)?.toISOString() ?? null,
         }
       : {}),
-    priorite: e && estControle(e.categorie) ? 'haute' : 'normale',
+    priorite: e && (estControle(e.categorie) || papier?.categorie.startsWith('ADM')) ? 'haute' : 'normale',
     notes: e && e.moteur !== 'aucun' ? notesDepuisExtraction(e) : '',
     terminee: false,
     categorie: e?.categorie ?? 'DIV-AUT',

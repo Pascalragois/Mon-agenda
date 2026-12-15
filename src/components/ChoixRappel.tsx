@@ -45,6 +45,14 @@ export const PRESETS_CONTROLE: PresetRappel[] = [
   { libelle: '2 mois avant', calcul: (e) => moisAvant(e, 2) },
 ];
 
+/** Papier d'identité, garantie : le temps d'obtenir un rendez-vous ou de faire jouer la garantie. */
+export const PRESETS_PAPIER: PresetRappel[] = [
+  { libelle: '1 semaine avant', calcul: (e) => joursAvant(e, 7) },
+  { libelle: '1 mois avant', calcul: (e) => moisAvant(e, 1) },
+  { libelle: '3 mois avant', calcul: (e) => moisAvant(e, 3) },
+  { libelle: '6 mois avant', calcul: (e) => moisAvant(e, 6) },
+];
+
 /** Rappel par défaut d'un contrat : 7 jours avant la date limite, à 9 h. */
 export const rappelContratParDefaut = (limite: Date) => joursAvant(limite, 7);
 
