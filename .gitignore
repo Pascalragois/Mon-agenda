@@ -43,3 +43,4 @@ yarn-error.*
 .donnees-serveur/
 .env
 .env.local
+*.log
