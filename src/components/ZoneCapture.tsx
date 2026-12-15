@@ -3,8 +3,8 @@ import * as Clipboard from 'expo-clipboard';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, AppState, Platform, Pressable, Text, TextInput, View } from 'react-native';
 
 import { couleurs } from '@/components/theme';
 import { analyserDocument, type SourceAnalyse } from '@/lib/api';
@@ -46,9 +46,10 @@ function Rond({ icone, libelle, onPress, couleur }: { icone: keyof typeof Ionico
  * Point d'entrée unique : coller / taper un texte, scanner avec l'appareil photo, choisir une photo ou un fichier.
  * Le document est lu aussitôt, puis l'écran Résultat propose d'enregistrer l'alerte en un geste.
  */
-export function ZoneCapture({ remplacer = false }: { remplacer?: boolean }) {
+export function ZoneCapture({ remplacer = false, initial }: { remplacer?: boolean; /** Texte reçu (partage) : lu dès l'ouverture. */ initial?: string }) {
   const { setBrouillon, espaceActif } = useStore();
-  const [texte, setTexte] = useState('');
+  const [texte, setTexte] = useState(initial ?? '');
+  const dejaLu = useRef(false);
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const [ecoute, setEcoute] = useState(false);
@@ -131,8 +132,29 @@ export function ZoneCapture({ remplacer = false }: { remplacer?: boolean }) {
     const t = await Clipboard.getStringAsync().catch(() => '');
     if (!t.trim()) return setErreur('Rien à coller : copiez d’abord le texte (SMS, e-mail, page web…).');
     setTexte(t);
+    colle.current = true;
+    setCopie(false);
     await lireTexte(t);
   };
+
+  // Application : un texte copié (SMS, e-mail…) est signalé au retour dans l'app.
+  // hasStringAsync ne lit pas le contenu : pas d'alerte « coller depuis » sur iPhone tant qu'on ne touche pas Coller.
+  // Après un collage, plus d'invitation (on ne peut pas savoir si c'est le même texte sans le lire).
+  const [copie, setCopie] = useState(false);
+  const colle = useRef(false);
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const verifier = () => void Clipboard.hasStringAsync().then((oui) => setCopie(oui && !colle.current), () => setCopie(false));
+    verifier();
+    const abonnement = AppState.addEventListener('change', (etat) => etat === 'active' && verifier());
+    return () => abonnement.remove();
+  }, []);
+
+  useEffect(() => {
+    if (!initial?.trim() || dejaLu.current) return;
+    dejaLu.current = true;
+    void lireTexte(initial);
+  });
 
   /** Navigateur : dictée intégrée, puis lecture de la phrase. Application : micro du clavier. */
   const dicter = () => {
@@ -224,6 +246,9 @@ export function ZoneCapture({ remplacer = false }: { remplacer?: boolean }) {
         <Rond icone="folder-open-outline" libelle="Fichiers" onPress={fichiers} couleur={couleur} />
         <Rond icone={ecoute ? 'stop-circle-outline' : 'mic-outline'} libelle={ecoute ? 'J’écoute…' : 'Dicter'} onPress={dicter} couleur={ecoute ? couleurs.danger : couleur} />
       </View>
+      {copie && !texte.trim() && !enCours && !astuce && (
+        <Text style={{ color: couleurs.texteDoux, textAlign: 'center' }}>📋 Vous avez copié un texte : touchez « Coller » pour l’ajouter.</Text>
+      )}
       {astuce && <Text style={{ color: couleurs.texteDoux, textAlign: 'center' }}>{astuce}</Text>}
 
       {enCours && (

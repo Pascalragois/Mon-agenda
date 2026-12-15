@@ -86,6 +86,19 @@ rendez-vous, alertes, contrats, catégories, profil et documents joints (jusqu'�
 disparaissent au redémarrage. L'app l'indique alors à l'utilisateur et lui conseille d'exporter un fichier.
 Pour une mise en production, prévoir une base de données ou un stockage de fichiers.
 
+## Envoyer un texte vers Mon Agenda depuis une autre app
+
+- **Android** (version web installée sur l'écran d'accueil avec Chrome) : dans un SMS, un e-mail ou une page, touchez **Partager**, puis **Mon Agenda**. Le texte est lu aussitôt.
+- **iPhone / iPad** : Safari ne permet pas à une version web d'apparaître dans le menu Partager. On passe par l'app **Raccourcis** (une seule fois) :
+  1. Raccourcis › **+** › *Ajouter une action* › **Ouvrir les URL**.
+  2. Dans l'URL, tapez l'adresse de l'application suivie de `/partage?texte=`, puis insérez la variable **Entrée du raccourci** (exemple : `https://votre-adresse/partage?texte=` + *Entrée du raccourci*).
+  3. Réglages du raccourci (ⓘ) › activez **Afficher dans la feuille de partage**, type d'entrée **Texte**. Nommez-le « Mon Agenda ».
+  4. Ensuite, dans n'importe quelle app : sélectionnez un texte › **Partager** › **Mon Agenda**.
+  Avec l'application installée (version compilée), l'URL peut être `monagenda://partage?texte=` + *Entrée du raccourci*.
+- **Partout** : copiez le texte puis touchez **Coller** dans Mon Agenda. Dans l'application, un rappel « Vous avez copié un texte » s'affiche au retour.
+
+Une vraie entrée « Mon Agenda » dans le menu Partager d'iOS et d'Android, avec photos et PDF, demande une version compilée de l'application (pas Expo Go) : c'est prévu pour la publication sur les stores.
+
 ## Appareils compatibles (depuis 2016)
 
 | Appareil | Application (Expo Go ou App Store) | Version web (Safari / Chrome) |
