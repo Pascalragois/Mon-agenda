@@ -66,7 +66,7 @@ export function contratDepuisBrouillon(brouillon: Brouillon | null, espace: Espa
     reconductionTacite: c?.reconduction_tacite ?? true,
     notes: e ? notesDepuisExtraction(e) : '',
     categorie: e?.categorie ?? (espace === 'pro' ? 'FOU-LOC' : 'TEL-MOB'),
-    documents: brouillon ? [brouillon.document] : [],
+    documents: brouillon?.document ? [brouillon.document] : [],
     recevoirOffres,
     espace,
   };
@@ -112,7 +112,7 @@ export function alerteDepuisBrouillon(brouillon: Brouillon | null, espace: Espac
     notes: e && e.moteur !== 'aucun' ? notesDepuisExtraction(e) : '',
     terminee: false,
     categorie: e?.categorie ?? 'DIV-AUT',
-    documents: brouillon ? [brouillon.document] : [],
+    documents: brouillon?.document ? [brouillon.document] : [],
     espace,
     lieu: e?.lieu ?? '',
     organisateurs: e?.organisateurs ?? [],
@@ -136,7 +136,7 @@ export function rendezVousDepuisBrouillon(brouillon: Brouillon | null, espace: E
     notes: e ? notesDepuisExtraction(e) : '',
     rappelMinutes: 30,
     categorie: e?.categorie ?? 'DIV-AUT',
-    documents: brouillon ? [brouillon.document] : [],
+    documents: brouillon?.document ? [brouillon.document] : [],
     espace,
   };
 }

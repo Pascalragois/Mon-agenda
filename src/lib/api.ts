@@ -1,3 +1,4 @@
+import { estPhrase } from './phrase';
 import { consentementAJour } from './consentement';
 import { lireTexte } from './lecteur';
 import { dateLimiteResiliation } from './contrats';
@@ -37,6 +38,8 @@ const aujourdhui = () => {
 };
 
 export async function analyserDocument(source: SourceAnalyse, espace: Espace): Promise<Extraction> {
+  // Phrase courte (« Dentiste mardi à 15h ») : lue sur l'appareil, instantané, hors connexion et à l'heure locale
+  if (source.type === 'texte' && estPhrase(source.texte)) return lireTexte(source.texte, aujourdhui(), espace);
   try {
     return await analyserEnLigne(source, espace);
   } catch (e) {

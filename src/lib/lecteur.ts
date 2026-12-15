@@ -8,6 +8,7 @@
  *
  * Utilisé par l'app quand le serveur est injoignable, et par le serveur quand Claude n'est pas configuré.
  */
+import { estPhrase, lirePhrase } from './phrase';
 import { ajouterMois as ajouterMoisControle, estControle, reconnaitreControle, reconnaitreOrganisme, regleControle, type RegleControle } from './controles';
 import { preciserCategorie, reconnaitreFournisseur, regleResiliation } from './fournisseurs';
 import { categorie as infoCategorie, codesDeLEspace, type Espace } from './nomenclature';
@@ -424,8 +425,14 @@ export function lireTexte(texte: string, aujourdhuiISO: string, espace: Espace =
   const papier = reconnaitrePapier(t);
   if (papier) return lirePapier(texte, t, aujourdhui, espace, papier);
   const fournisseur = reconnaitreFournisseur(texte);
-  const nature = natureDe(t, !!fournisseur);
+  let nature = natureDe(t, !!fournisseur);
   const points: string[] = [];
+  // Phrase courte tapée ou dictée : « Dentiste mardi à 15h », « rappelle-moi de payer la cantine demain »
+  const maintenant = versTexte(new Date()) === aujourdhuiISO ? new Date() : aujourdhui;
+  const phrase = nature !== 'contrat' && estPhrase(texte) ? lirePhrase(texte, maintenant) : null;
+  if (phrase?.heure && nature === 'rappel' && /reunion|rendez|\brdv\b|dejeuner|diner|apero|visite|entretien|seance|consultation|coiffeur|kine|osteo/.test(t)) {
+    nature = 'rendez_vous';
+  }
 
   let categorie =
     nature === 'contrat'
@@ -454,13 +461,19 @@ export function lireTexte(texte: string, aujourdhuiISO: string, espace: Espace =
   };
 
   if (nature !== 'contrat') {
-    const evt = nature === 'rappel' ? (avec('rendu') ?? avec('evenement') ?? dates[0]) : (avec('evenement') ?? dates.find((d) => d.role !== 'reponse') ?? dates[0]);
+    let evt: { date: Date; heure: boolean } | undefined =
+      nature === 'rappel' ? (avec('rendu') ?? avec('evenement') ?? dates[0]) : (avec('evenement') ?? dates.find((d) => d.role !== 'reponse') ?? dates[0]);
+    if (phrase) {
+      if (phrase.date) evt = { date: phrase.date, heure: phrase.heure };
+      if (phrase.titre && nature !== 'invitation') base.titre = phrase.titre;
+      if (phrase.lieu) base.lieu = phrase.lieu;
+    }
     base.date = evt ? versTexte(evt.date, evt.heure) : null;
     const rsvp = avec('reponse');
     base.date_limite_reponse = rsvp ? versTexte(rsvp.date) : null;
     if (!evt) points.push('Aucune date trouvée : indiquez-la.');
     base.resume = [
-      titre,
+      base.titre,
       evt ? `le ${evt.date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${evt.heure ? ` à ${evt.date.getHours()}h${deux(evt.date.getMinutes()).replace('00', '')}` : ''}` : '',
       base.lieu ? `(${base.lieu})` : '',
     ]

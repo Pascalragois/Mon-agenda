@@ -3,12 +3,14 @@ import * as Clipboard from 'expo-clipboard';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, Text, TextInput, View } from 'react-native';
 
 import { couleurs } from '@/components/theme';
 import { analyserDocument, type SourceAnalyse } from '@/lib/api';
 import { extractionACompleter } from '@/lib/brouillon';
+import { estPhrase } from '@/lib/phrase';
+import { dicteeNavigateur, ecouter } from '@/lib/dictee';
 import { conserverFichier, documentTexte, lireBase64 } from '@/lib/documents';
 import { ESPACES } from '@/lib/nomenclature';
 import { useStore } from '@/lib/store';
@@ -49,9 +51,13 @@ export function ZoneCapture({ remplacer = false }: { remplacer?: boolean }) {
   const [texte, setTexte] = useState('');
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
+  const [ecoute, setEcoute] = useState(false);
+  const [astuce, setAstuce] = useState<string | null>(null);
+  const arreter = useRef<(() => void) | null>(null);
+  const champ = useRef<React.ComponentRef<typeof TextInput>>(null);
   const couleur = ESPACES[espaceActif].couleur;
 
-  const lire = async (source: SourceAnalyse, document: DocumentJoint) => {
+  const lire = async (source: SourceAnalyse, document: DocumentJoint | null) => {
     setEnCours(true);
     setErreur(null);
     try {
@@ -62,7 +68,7 @@ export function ZoneCapture({ remplacer = false }: { remplacer?: boolean }) {
       else router.push('/resultat');
     } catch (e) {
       const raison = e instanceof Error ? e.message : 'Lecture impossible.';
-      if (source.type === 'texte') {
+      if (source.type === 'texte' || !document) {
         setErreur(raison);
       } else {
         // Photo ou PDF non lu : le document est quand même joint à une alerte à compléter
@@ -79,7 +85,8 @@ export function ZoneCapture({ remplacer = false }: { remplacer?: boolean }) {
   const lireTexte = (t: string) => {
     const propre = t.trim();
     if (propre.length < 5) return setErreur('Texte trop court.');
-    return lire({ type: 'texte', texte: propre }, documentTexte(propre));
+    // Une phrase (« Dentiste mardi 15h ») n'est pas un document à joindre
+    return lire({ type: 'texte', texte: propre }, estPhrase(propre) ? null : documentTexte(propre));
   };
 
   const depuisImage = async (asset: ImagePicker.ImagePickerAsset) => {
@@ -127,6 +134,41 @@ export function ZoneCapture({ remplacer = false }: { remplacer?: boolean }) {
     await lireTexte(t);
   };
 
+  /** Navigateur : dictée intégrée, puis lecture de la phrase. Application : micro du clavier. */
+  const dicter = () => {
+    setErreur(null);
+    if (ecoute) {
+      arreter.current?.();
+      return;
+    }
+    if (!dicteeNavigateur()) {
+      champ.current?.focus();
+      setAstuce(
+        Platform.OS === 'web'
+          ? 'Ce navigateur ne propose pas la dictée : tapez votre phrase, par exemple « Dentiste mardi à 15h ».'
+          : 'Touchez le micro 🎤 du clavier et dites par exemple « Dentiste mardi à 15h ».',
+      );
+      return;
+    }
+    setAstuce('Parlez : « Dentiste mardi à 15h », « rappelle-moi de payer la cantine demain »…');
+    setEcoute(true);
+    arreter.current = ecouter({
+      partiel: setTexte,
+      fin: (t) => {
+        setEcoute(false);
+        setAstuce(null);
+        arreter.current = null;
+        if (t.trim()) void lireTexte(t);
+      },
+      erreur: (m) => {
+        setEcoute(false);
+        setAstuce(null);
+        arreter.current = null;
+        setErreur(m);
+      },
+    });
+  };
+
   return (
     <View style={{ gap: 18 }}>
       <View
@@ -148,10 +190,11 @@ export function ZoneCapture({ remplacer = false }: { remplacer?: boolean }) {
         }}
       >
         <TextInput
+          ref={champ}
           accessibilityLabel="Texte du document"
           value={texte}
           onChangeText={setTexte}
-          placeholder="Collez ou tapez un texte : invitation, contrat, devoir…"
+          placeholder="Collez un document ou tapez « Dentiste mardi 15h »"
           placeholderTextColor={couleurs.texteDoux}
           multiline
           style={{ flex: 1, fontSize: 16, color: couleurs.texte, minHeight: 40, maxHeight: 140, paddingVertical: 9 }}
@@ -179,7 +222,9 @@ export function ZoneCapture({ remplacer = false }: { remplacer?: boolean }) {
         <Rond icone="scan-outline" libelle="Scanner" onPress={scanner} couleur={couleur} />
         <Rond icone="images-outline" libelle="Photos" onPress={photos} couleur={couleur} />
         <Rond icone="folder-open-outline" libelle="Fichiers" onPress={fichiers} couleur={couleur} />
+        <Rond icone={ecoute ? 'stop-circle-outline' : 'mic-outline'} libelle={ecoute ? 'J’écoute…' : 'Dicter'} onPress={dicter} couleur={ecoute ? couleurs.danger : couleur} />
       </View>
+      {astuce && <Text style={{ color: couleurs.texteDoux, textAlign: 'center' }}>{astuce}</Text>}
 
       {enCours && (
         <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 }}>

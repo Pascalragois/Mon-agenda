@@ -38,7 +38,7 @@ export default function FormulaireRendezVous() {
   const [titre, setTitre] = useState(existant?.titre ?? e?.titre ?? '');
   const [date, setDate] = useState(existant ? new Date(existant.date) : (depuisDateExtraite(e?.date) ?? dateParDefaut()));
   const [categorie, setCategorie] = useState(existant?.categorie ?? e?.categorie ?? 'DIV-AUT');
-  const [documents, setDocuments] = useState<DocumentJoint[]>(existant?.documents ?? (brouillon ? [brouillon.document] : []));
+  const [documents, setDocuments] = useState<DocumentJoint[]>(existant?.documents ?? (brouillon?.document ? [brouillon.document] : []));
   useEffect(() => () => setBrouillon(null), [setBrouillon]);
   const [duree, setDuree] = useState(existant?.dureeMinutes ?? 60);
   const [lieu, setLieu] = useState(existant?.lieu ?? e?.lieu ?? '');

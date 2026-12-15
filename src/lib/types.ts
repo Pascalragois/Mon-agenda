@@ -189,5 +189,6 @@ export type Extraction = {
 /** Brouillon pré-rempli par l'analyse d'un document, consommé par les formulaires. */
 export type Brouillon = {
   extraction: Extraction;
-  document: DocumentJoint;
+  /** Absent pour une phrase tapée ou dictée (rien à joindre). */
+  document: DocumentJoint | null;
 };
