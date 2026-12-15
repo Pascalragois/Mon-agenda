@@ -17,7 +17,7 @@ import {
 import { formatDate } from '@/lib/dates';
 import { useStore } from '@/lib/store';
 
-const ORDRE = { a_surveiller: 0, actif: 1, sans_fin: 2, expire: 3 } as const;
+const ORDRE = { a_surveiller: 0, actif: 1, sans_fin: 2, resilie: 3, expire: 4 } as const;
 const SUFFIXE = { mensuel: '/mois', trimestriel: '/trim.', annuel: '/an', unique: '' } as const;
 
 export default function ListeContrats() {
@@ -33,7 +33,7 @@ export default function ListeContrats() {
     .map((c) => ({ c, statut: statutContrat(c) }))
     .sort((a, b) => ORDRE[a.statut] - ORDRE[b.statut] || (a.c.dateFin ?? '9').localeCompare(b.c.dateFin ?? '9'));
 
-  const budget = contrats.filter((c) => statutContrat(c) !== 'expire').reduce((s, c) => s + coutAnnuel(c), 0);
+  const budget = contrats.filter((c) => !['expire', 'resilie'].includes(statutContrat(c))).reduce((s, c) => s + coutAnnuel(c), 0);
 
   return (
     <View style={styles.ecran}>

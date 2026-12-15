@@ -62,7 +62,7 @@ export const FOURNISSEURS: Fournisseur[] = [
 const PRECISIONS: { motif: RegExp; categorie: string }[] = [
   { motif: /forfait (mobile|\d+ ?go)|carte sim|\bmobile\b|\b\d+ ?go\b/i, categorie: 'TEL-MOB' },
   { motif: /\bbox\b|fibre|adsl|freebox|livebox|bbox|internet/i, categorie: 'TEL-BOX' },
-  { motif: /assurance (auto|automobile|moto|v[ée]hicule)|flotte (automobile|de v[ée]hicules)|\bauto\b.*\bassur|immatricul|bonus.malus/i, categorie: 'ASS-AUTO' },
+  { motif: /assurance (auto|automobile|moto|v[ée]hicule)|flotte (automobile|de v[ée]hicules)|\bauto\b.*\bassur|\bassur\w*.{0,40}\b(auto|moto)\b|contrat (auto|moto|automobile)\b|immatricul|bonus.malus/i, categorie: 'ASS-AUTO' },
   { motif: /(assurance )?(multirisque )?habitation|locataire|propri[ée]taire non occupant|\bmrh\b/i, categorie: 'ASS-HAB' },
   { motif: /mutuelle|compl[ée]mentaire sant[ée]|tiers payant/i, categorie: 'ASS-SAN' },
   { motif: /assurance emprunteur|assurance de pr[eê]t/i, categorie: 'ASS-EMP' },

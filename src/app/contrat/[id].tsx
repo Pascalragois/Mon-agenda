@@ -268,6 +268,25 @@ export default function FormulaireContrat() {
       />
       <Documents documents={documents} onRetirer={(d) => setDocuments((l) => l.filter((x) => x.id !== d.id))} />
       {message && <Text style={{ color: couleurs.texteDoux, paddingHorizontal: 4 }}>{message}</Text>}
+      {existant && (
+        <>
+          <Titre>Résilier</Titre>
+          {existant.resiliationEnvoyeeLe ? (
+            <Carte accent={couleurs.succes}>
+              <Text style={styles.carteTitre}>Résiliation envoyée le {formatDate(existant.resiliationEnvoyeeLe)}</Text>
+              <Text style={styles.carteSousTitre}>Pensez à vérifier que vous avez reçu la confirmation.</Text>
+            </Carte>
+          ) : null}
+          <Bouton
+            label={existant.resiliationEnvoyeeLe ? 'Revoir la lettre de résiliation' : 'Préparer la lettre de résiliation'}
+            variante="secondaire"
+            onPress={async () => {
+              if (nom.trim() && montantValide) await enregistrerContrat(brouillonContrat);
+              router.push(`/resiliation/${existant.id}`);
+            }}
+          />
+        </>
+      )}
       <Bouton label="Enregistrer" onPress={enregistrer} desactive={!nom.trim() || !montantValide} />
       {existant && <Bouton label="Supprimer" variante="danger" onPress={supprimer} />}
     </Formulaire>

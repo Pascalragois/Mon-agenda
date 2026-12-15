@@ -34,6 +34,7 @@ export default function RootLayout() {
         <Stack.Screen name="offres" options={{ title: 'Offres pour vous' }} />
         <Stack.Screen name="equipe" options={{ title: 'Mon équipe Pro' }} />
         <Stack.Screen name="echeancier" options={{ title: 'Échéances par service' }} />
+        <Stack.Screen name="resiliation/[id]" options={{ title: 'Lettre de résiliation' }} />
         <Stack.Screen name="sauvegarde" options={{ title: 'Sauvegarde' }} />
         <Stack.Screen name="bienvenue" options={{ headerShown: false, gestureEnabled: false }} />
       </Stack>

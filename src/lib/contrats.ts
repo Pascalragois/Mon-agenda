@@ -11,7 +11,7 @@ export function dateRappelContrat(c: Contrat): Date | null {
   return d;
 }
 
-export type StatutContrat = 'actif' | 'a_surveiller' | 'expire' | 'sans_fin';
+export type StatutContrat = 'actif' | 'a_surveiller' | 'expire' | 'sans_fin' | 'resilie';
 
 /** Date limite pour résilier (date de fin moins le préavis). */
 export function dateLimiteResiliation(c: Contrat): Date | null {
@@ -20,6 +20,7 @@ export function dateLimiteResiliation(c: Contrat): Date | null {
 }
 
 export function statutContrat(c: Contrat, seuilJours = 60): StatutContrat {
+  if (c.resiliationEnvoyeeLe) return 'resilie';
   if (!c.dateFin) return 'sans_fin';
   const j = joursAvant(c.dateFin);
   if (j < 0) return 'expire';
@@ -33,6 +34,7 @@ export const LIBELLES_STATUT: Record<StatutContrat, string> = {
   a_surveiller: 'Échéance proche',
   expire: 'Expiré',
   sans_fin: 'Sans échéance',
+  resilie: 'Résiliation envoyée',
 };
 
 export const COULEURS_STATUT: Record<StatutContrat, string> = {
@@ -40,6 +42,7 @@ export const COULEURS_STATUT: Record<StatutContrat, string> = {
   a_surveiller: '#EA580C',
   expire: '#DC2626',
   sans_fin: '#64748B',
+  resilie: '#7C3AED',
 };
 
 /** Coût ramené à l'année, pour le total affiché. */

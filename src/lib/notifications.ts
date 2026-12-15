@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 
 import { dateLimiteResiliation, dateRappelContrat } from './contrats';
 import { formatDate, formatHeure } from './dates';
+import { JOURS_SUIVI_RESILIATION } from './resiliation';
 import type { Alerte, Contrat, RendezVous } from './types';
 
 const SUPPORTE = Platform.OS !== 'web';
@@ -74,6 +75,12 @@ export function planifierAlerte(a: Alerte) {
 
 /** Rappel à la date choisie (par défaut 7 jours avant la date limite de résiliation, à 9 h). */
 export function planifierContrat(c: Contrat) {
+  // Lettre envoyée : on rappelle seulement de vérifier la confirmation de l'opérateur
+  if (c.resiliationEnvoyeeLe) {
+    const suivi = new Date(new Date(c.resiliationEnvoyeeLe).getTime() + JOURS_SUIVI_RESILIATION * 86_400_000);
+    suivi.setHours(9, 0, 0, 0);
+    return planifier(`📄 Résiliation « ${c.nom} »`, `Avez-vous reçu la confirmation de ${c.partenaire || 'votre fournisseur'} ?`, suivi);
+  }
   const limite = dateLimiteResiliation(c);
   const quand = dateRappelContrat(c);
   if (!limite || !quand) return Promise.resolve(null);

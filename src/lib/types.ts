@@ -82,6 +82,8 @@ export type Contrat = Partageable & {
   espace?: Espace;
   recevoirOffres?: boolean; // consentement à être recontacté par des concurrents
   dateRappel?: string | null; // date choisie pour être prévenu (absent = 7 jours avant la date limite, à 9 h)
+  /** Date d'envoi de la lettre de résiliation (le rappel devient « vérifier la confirmation »). */
+  resiliationEnvoyeeLe?: string | null;
   notificationId?: string | null;
 };
 
@@ -104,6 +106,9 @@ export type Profil = {
   email: string;
   telephone: string;
   codePostal: string;
+  /** Pour les courriers (lettre de résiliation). */
+  adresse?: string;
+  ville?: string;
   pseudo: string; // nom affiché aux autres invités
   // Espace professionnel
   entreprise: string;
