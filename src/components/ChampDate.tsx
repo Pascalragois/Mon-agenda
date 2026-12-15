@@ -1,8 +1,12 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { useState } from 'react';
 import { Platform, Pressable, Text, TextInput, View } from 'react-native';
 
+import { elementsAgenda } from '@/lib/agenda';
 import { formatDate, formatHeure } from '@/lib/dates';
+import { useStore } from '@/lib/store';
+import { Calendrier } from './Calendrier';
 import { couleurs } from './theme';
 import { styles } from './ui';
 
@@ -16,17 +20,24 @@ type Props = {
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
+/** Format français : 16/12/2026 09:00 */
 function versTexte(d: Date, avecHeure: boolean) {
-  const j = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const j = `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
   return avecHeure ? `${j} ${pad(d.getHours())}:${pad(d.getMinutes())}` : j;
 }
 
-function depuisTexte(t: string): Date | null {
-  const m = t.trim().match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?$/);
-  if (!m) return null;
-  const d = new Date(+m[1], +m[2] - 1, +m[3], m[4] ? +m[4] : 9, m[5] ? +m[5] : 0);
-  return isNaN(d.getTime()) ? null : d;
+/** Accepte 16/12/2026, 16/12/2026 09:00, 16-12-2026 9h30 (et l'ancien format 2026-12-16 09:00). */
+function depuisTexte(t: string, heureParDefaut: { h: number; m: number }): Date | null {
+  const s = t.trim();
+  const fr = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})(?:\s+(?:à\s+)?(\d{1,2})\s*[:h]\s*(\d{2})?)?$/i);
+  const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?$/);
+  const [j, mo, a, h, mi] = fr ? [fr[1], fr[2], fr[3], fr[4], fr[5]] : iso ? [iso[3], iso[2], iso[1], iso[4], iso[5]] : [];
+  if (!j) return null;
+  const d = new Date(+a!, +mo! - 1, +j, h ? +h : heureParDefaut.h, h ? (mi ? +mi : 0) : heureParDefaut.m);
+  return isNaN(d.getTime()) || d.getDate() !== +j || +(h ?? 0) > 23 ? null : d;
 }
+
+const HEURES = ['08:00', '09:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00'];
 
 /** Sélecteur date (+ heure) : natif sur iOS/Android, saisie texte sur le web. */
 export function ChampDate({ label, valeur, onChange, avecHeure = true }: Props) {
@@ -88,23 +99,82 @@ export function ChampDate({ label, valeur, onChange, avecHeure = true }: Props) 
   );
 }
 
+/**
+ * Web : saisie au format français (JJ/MM/AAAA HH:MM) et calendrier du mois,
+ * qui montre ce qui est déjà prévu dans l'agenda de l'utilisateur.
+ */
 function ChampDateWeb({ label, valeur, onChange, avecHeure = true }: Props) {
+  const { rendezVous, alertes, contrats } = useStore();
   const [texte, setTexte] = useState(versTexte(valeur, avecHeure));
-  const valide = depuisTexte(texte) !== null;
+  const [ouvert, setOuvert] = useState(false);
+  const valide = depuisTexte(texte, { h: valeur.getHours(), m: valeur.getMinutes() }) !== null;
+
+  const changer = (d: Date) => {
+    setTexte(versTexte(d, avecHeure));
+    onChange(d);
+  };
+  const heure = (hhmm: string) => {
+    const [h, m] = hhmm.split(':').map(Number);
+    const d = new Date(valeur);
+    d.setHours(h, m, 0, 0);
+    changer(d);
+  };
+
   return (
     <View style={styles.champ}>
-      <Text style={styles.label}>
-        {label} ({avecHeure ? 'AAAA-MM-JJ HH:MM' : 'AAAA-MM-JJ'})
+      <Text style={styles.label}>{label}</Text>
+      <View style={[styles.ligne, { alignItems: 'center' }]}>
+        <TextInput
+          accessibilityLabel={label}
+          value={texte}
+          placeholder={avecHeure ? 'JJ/MM/AAAA HH:MM' : 'JJ/MM/AAAA'}
+          placeholderTextColor={couleurs.texteDoux}
+          onChangeText={(t) => {
+            setTexte(t);
+            const d = depuisTexte(t, { h: valeur.getHours(), m: valeur.getMinutes() });
+            if (d) onChange(d);
+          }}
+          style={[styles.input, { flex: 1 }, !valide && { color: couleurs.danger }]}
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={ouvert ? 'Fermer le calendrier' : 'Ouvrir le calendrier'}
+          onPress={() => setOuvert((o) => !o)}
+          style={[styles.pastille, styles.ligne, ouvert && styles.pastilleActive, { gap: 6 }]}
+        >
+          <Ionicons name="calendar-outline" size={18} color={ouvert ? '#fff' : couleurs.primaire} />
+          <Text style={[styles.pastilleTexte, ouvert && { color: '#fff', fontWeight: '600' }]}>Calendrier</Text>
+        </Pressable>
+      </View>
+      <Text style={[styles.carteSousTitre, { marginTop: 4 }]}>
+        {valide
+          ? valeur.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) +
+            (avecHeure ? ` à ${formatHeure(valeur.toISOString())}` : '')
+          : `Date non reconnue : écrivez-la sous la forme ${avecHeure ? '16/12/2026 09:00' : '16/12/2026'}, ou choisissez-la dans le calendrier.`}
       </Text>
-      <TextInput
-        value={texte}
-        onChangeText={(t) => {
-          setTexte(t);
-          const d = depuisTexte(t);
-          if (d) onChange(d);
-        }}
-        style={[styles.input, !valide && { color: couleurs.danger }]}
-      />
+      {ouvert && (
+        <>
+          <Calendrier valeur={valeur} onChange={changer} elements={elementsAgenda(rendezVous, alertes, contrats)} />
+          {avecHeure && (
+            <View style={[styles.choix, { marginTop: 6 }]}>
+              {HEURES.map((h) => {
+                const choisi = formatHeure(valeur.toISOString()) === h;
+                return (
+                  <Pressable
+                    key={h}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: choisi }}
+                    onPress={() => heure(h)}
+                    style={[styles.pastille, choisi && styles.pastilleActive]}
+                  >
+                    <Text style={[styles.pastilleTexte, choisi && { color: '#fff', fontWeight: '600' }]}>{h}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+        </>
+      )}
     </View>
   );
 }
