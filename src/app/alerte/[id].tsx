@@ -25,6 +25,8 @@ import { formatDate } from '@/lib/dates';
 import { supprimerFichier } from '@/lib/documents';
 import { empreinteEvenement } from '@/lib/evenements';
 import { categorie as infoCategorie, domaine } from '@/lib/nomenclature';
+import { ExportAgenda } from '@/components/ExportAgenda';
+import { evenementAlerte } from '@/lib/ics';
 import { useStore } from '@/lib/store';
 import type { Alerte, DocumentJoint, Priorite } from '@/lib/types';
 
@@ -430,6 +432,7 @@ export default function FormulaireAlerte() {
       {message && <Text style={{ color: couleurs.texteDoux, paddingHorizontal: 4 }}>{message}</Text>}
       <Bouton label="Enregistrer" onPress={enregistrer} desactive={!titre.trim()} />
       {Platform.OS !== 'web' && <Bouton label="Ajouter à l'agenda du téléphone (avec le document)" variante="secondaire" onPress={versCalendrier} />}
+      {!!titre.trim() && !terminee && <ExportAgenda evenement={evenementAlerte(construire())} />}
       {existant && <Bouton label="Supprimer" variante="danger" onPress={supprimer} />}
     </Formulaire>
   );

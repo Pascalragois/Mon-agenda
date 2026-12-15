@@ -16,6 +16,8 @@ import { notesDepuisExtraction } from '@/lib/brouillon';
 import { depuisDateExtraite, nouvelId } from '@/lib/dates';
 import { supprimerFichier } from '@/lib/documents';
 import type { DocumentJoint } from '@/lib/types';
+import { ExportAgenda } from '@/components/ExportAgenda';
+import { evenementRendezVous } from '@/lib/ics';
 import { useStore } from '@/lib/store';
 
 function dateParDefaut() {
@@ -149,6 +151,7 @@ export default function FormulaireRendezVous() {
       {Platform.OS !== 'web' && (
         <Bouton label="Ajouter à l'agenda du téléphone (avec le document)" variante="secondaire" onPress={versCalendrier} desactive={!titre.trim()} />
       )}
+      {!!titre.trim() && <ExportAgenda evenement={evenementRendezVous(construire())} />}
       {existant && <Bouton label="Supprimer" variante="danger" onPress={supprimer} />}
     </Formulaire>
   );

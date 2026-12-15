@@ -1,11 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as DocumentPicker from 'expo-document-picker';
 import { Directory, File, Paths } from 'expo-file-system';
-import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 
 import { chiffrer, dechiffrer, depuisBase64, deriverCle, type CleDerivee } from './chiffrement';
 import { lireBase64 } from './documents';
+import { partagerFichierTexte } from './fichier';
 import type { DocumentJoint, Donnees } from './types';
 
 /**
@@ -184,22 +184,7 @@ export async function exporterFichier(cle: CleDerivee, contenu: Contenu) {
   const fichier: FichierSauvegarde = { format: 'mon-agenda-sauvegarde', version: 1, creeLe: contenu.creeLe, contenu: chiffrer(cle, contenu) };
   const texte = JSON.stringify(fichier);
   const nom = `mon-agenda-sauvegarde-${contenu.creeLe.slice(0, 10)}.json`;
-  if (Platform.OS === 'web') {
-    const url = URL.createObjectURL(new Blob([texte], { type: 'application/json' }));
-    const lien = document.createElement('a');
-    lien.href = url;
-    lien.download = nom;
-    document.body.appendChild(lien);
-    lien.click();
-    lien.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    return;
-  }
-  const cible = new File(Paths.cache, nom);
-  if (cible.exists) cible.delete();
-  cible.create();
-  cible.write(texte);
-  await Sharing.shareAsync(cible.uri, { mimeType: 'application/json', dialogTitle: 'Enregistrer la sauvegarde', UTI: 'public.json' });
+  await partagerFichierTexte(texte, nom, { mime: 'application/json', uti: 'public.json', titre: 'Enregistrer la sauvegarde' });
 }
 
 /** Demande un fichier de sauvegarde ; null si l'utilisateur annule. */

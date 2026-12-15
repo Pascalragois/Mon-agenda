@@ -21,6 +21,8 @@ import { formatDate, libelleEcheance } from '@/lib/dates';
 import { supprimerFichier } from '@/lib/documents';
 import { domaine as infoDomaine, categorie as infoCategorie } from '@/lib/nomenclature';
 import { changerDomainesOffres, synchroniserLead } from '@/lib/offres';
+import { ExportAgenda } from '@/components/ExportAgenda';
+import { evenementContrat } from '@/lib/ics';
 import { useStore } from '@/lib/store';
 import type { Contrat, DocumentJoint, Periodicite } from '@/lib/types';
 
@@ -194,6 +196,7 @@ export default function FormulaireContrat() {
                 libelleEcheance="la date limite"
               />
               {Platform.OS !== 'web' && <Bouton label="Ajouter au calendrier du téléphone" variante="secondaire" onPress={versCalendrier} />}
+              <ExportAgenda evenement={evenementContrat(brouillonContrat)} />
             </Carte>
           )}
         </>

@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { SectionList, Text, View } from 'react-native';
+import { Pressable, SectionList, Text, View } from 'react-native';
 
 import { PastilleCategorie } from '@/components/ChoixCategorie';
 import { couleurs } from '@/components/theme';
@@ -9,6 +9,8 @@ import { BoutonAjout, BoutonScanner, Carte, Choix, FiltreDomaines, styles, Titre
 import { elementsAgenda, type ElementAgenda } from '@/lib/agenda';
 import { formatDate, formatHeure, memeJour } from '@/lib/dates';
 import { domaine, tousLesDomaines } from '@/lib/nomenclature';
+import { exporterIcs } from '@/components/ExportAgenda';
+import { evenementsAgenda } from '@/lib/ics';
 import { useStore } from '@/lib/store';
 
 type Filtre = 'avenir' | 'passes';
@@ -66,6 +68,17 @@ export default function Agenda() {
               ]}
             />
             <FiltreDomaines domaines={domainesPresents} valeur={filtreDomaine} onChange={setFiltreDomaine} />
+            {tous.length > 0 && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Exporter vers Outlook ou Google Agenda"
+                onPress={() => void exporterIcs(evenementsAgenda({ rendezVous, alertes, contrats }), 'mon-agenda.ics')}
+                style={[styles.ligne, { alignSelf: 'flex-start', paddingHorizontal: 4 }]}
+              >
+                <Ionicons name="download-outline" size={16} color={couleurs.primaire} />
+                <Text style={{ color: couleurs.primaire, fontWeight: '600' }}>Exporter vers Outlook / Google Agenda (.ics)</Text>
+              </Pressable>
+            )}
           </View>
         }
         renderSectionHeader={({ section }) => <Titre>{section.title}</Titre>}
