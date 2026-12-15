@@ -36,6 +36,7 @@ export default function RootLayout() {
         <Stack.Screen name="echeancier" options={{ title: 'Échéances par service' }} />
         <Stack.Screen name="resiliation/[id]" options={{ title: 'Lettre de résiliation' }} />
         <Stack.Screen name="sauvegarde" options={{ title: 'Sauvegarde' }} />
+        <Stack.Screen name="abonnements" options={{ title: 'Mes abonnements' }} />
         <Stack.Screen name="bienvenue" options={{ headerShown: false, gestureEnabled: false }} />
       </Stack>
     </StoreProvider>

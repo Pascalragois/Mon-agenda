@@ -9,11 +9,11 @@ import { Badge, BoutonAjout, BoutonScanner, Carte, FiltreDomaines, styles, Vide 
 import { domaine, tousLesDomaines } from '@/lib/nomenclature';
 import {
   COULEURS_STATUT,
-  coutAnnuel,
   formatMontant,
   LIBELLES_STATUT,
   statutContrat,
 } from '@/lib/contrats';
+import { resumeBudget } from '@/lib/budget';
 import { formatDate } from '@/lib/dates';
 import { useStore } from '@/lib/store';
 
@@ -33,7 +33,7 @@ export default function ListeContrats() {
     .map((c) => ({ c, statut: statutContrat(c) }))
     .sort((a, b) => ORDRE[a.statut] - ORDRE[b.statut] || (a.c.dateFin ?? '9').localeCompare(b.c.dateFin ?? '9'));
 
-  const budget = contrats.filter((c) => !['expire', 'resilie'].includes(statutContrat(c))).reduce((s, c) => s + coutAnnuel(c), 0);
+  const budget = resumeBudget(contrats);
 
   return (
     <View style={styles.ecran}>
@@ -60,10 +60,26 @@ export default function ListeContrats() {
               <Ionicons name="chevron-forward" size={18} color={couleurs.texteDoux} />
             </Pressable>
           )}
-          {budget > 0 && (
-            <Text style={[styles.carteSousTitre, { paddingHorizontal: 4 }]}>
-              Budget : {formatMontant(budget)} / an, soit {formatMontant(budget / 12)} par mois
-            </Text>
+          {budget.enCours.length > 0 && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Mes abonnements"
+              onPress={() => router.push('/abonnements')}
+              style={[styles.carte, styles.ligne]}
+            >
+              <Ionicons name="wallet-outline" size={20} color={couleurs.primaire} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.carteTitre}>
+                  {formatMontant(budget.mensuel)} / mois · {formatMontant(budget.annuel)} / an
+                </Text>
+                <Text style={styles.carteSousTitre}>
+                  {budget.aDecider.length > 0
+                    ? `${budget.aDecider.length} contrat${budget.aDecider.length > 1 ? 's' : ''} à décider bientôt`
+                    : 'Mes abonnements en détail'}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={couleurs.texteDoux} />
+            </Pressable>
           )}
           </View>
         }
