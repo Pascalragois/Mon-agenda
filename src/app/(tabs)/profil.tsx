@@ -172,6 +172,9 @@ export default function Profil() {
         )}
       </Carte>
 
+      <Titre>Confidentialité</Titre>
+      <Bouton label="Vos données : ce qui est gardé, partagé, effacer" variante="secondaire" onPress={() => router.push('/donnees')} />
+
       <Titre>Rangement</Titre>
       <Bouton label="Mes catégories (créer, renommer, supprimer)" variante="secondaire" onPress={() => router.push('/categories')} />
 

@@ -35,7 +35,9 @@ import {
   type Contenu,
   type EtatSauvegarde,
 } from './sauvegarde';
+import { oublierParticipations, retirerLeads } from './api';
 import { genererCle } from './chiffrement';
+import { supprimerFichier } from './documents';
 import { definirPersonnalisees, espacesDuCompte, type Categorie, type Domaine, type Espace } from './nomenclature';
 import type { Alerte, Brouillon, Contrat, Donnees, EquipeLocale, Profil, RendezVous, TypeFiche } from './types';
 
@@ -119,6 +121,12 @@ type Store = Donnees & {
   /** Équipe Pro : installation après création / adhésion, départ, synchronisation manuelle. */
   installerEquipe: (e: EquipeLocale, partagerExistants: boolean) => Promise<void>;
   quitterEquipe: () => Promise<void>;
+  /**
+   * Efface tout : offres, participations, équipe, famille et sauvegarde en ligne, puis ce téléphone.
+   * Sans connexion, rien n'est effacé sur le téléphone (sinon les copies en ligne ne pourraient plus l'être) : la liste
+   * des échecs est renvoyée ; forcer efface quand même le téléphone.
+   */
+  toutEffacer: (forcer?: boolean) => Promise<string[]>;
   /** Famille : partage des fiches Perso avec ses proches (même serveur que l'équipe). */
   installerFamille: (f: EquipeLocale, partagerExistants: boolean) => Promise<void>;
   quitterFamille: () => Promise<void>;
@@ -727,6 +735,43 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const quitterEquipe = useCallback(() => quitterGroupe('equipe'), [quitterGroupe]);
   const quitterFamille = useCallback(() => quitterGroupe('famille'), [quitterGroupe]);
 
+  const toutEffacer = useCallback(
+    async (forcer = false) => {
+      const d = ref.current;
+      const problemes: string[] = [];
+      const essayer = async (libelle: string, action: () => Promise<unknown>) => {
+        try {
+          await action();
+        } catch (e) {
+          // 401 / 404 : déjà retiré côté serveur
+          const statut = (e as { statut?: number }).statut;
+          if (statut !== 401 && statut !== 404) problemes.push(libelle);
+        }
+      };
+      await essayer('offres des partenaires', () => retirerLeads(d.profil.appareilId));
+      await essayer('participations aux événements', () => oublierParticipations(d.profil.appareilId));
+      if (d.equipe) await essayer('équipe Pro', () => quitterEquipeServeur(d.equipe!.jeton));
+      if (d.famille) await essayer('famille', () => quitterEquipeServeur(d.famille!.jeton));
+      const sauvegardeActive = etatSauvegarde.current;
+      if (sauvegardeActive) await essayer('sauvegarde en ligne', () => effacerEnLigne(deriverCle(sauvegardeActive.cle)));
+      if (problemes.length && !forcer) return problemes;
+
+      for (const f of [...d.rendezVous, ...d.alertes, ...d.contrats]) {
+        await annuler(f.notificationId);
+        f.documents?.forEach(supprimerFichier);
+      }
+      await planifierResumes({ rendezVous: [], alertes: [], contrats: [] }, { actif: false, heure: 0 }).catch(() => undefined);
+      if (minuterieSauvegarde.current) clearTimeout(minuterieSauvegarde.current);
+      await majSauvegarde(null);
+      await AsyncStorage.removeItem(CLE);
+      ref.current = normaliser({});
+      definirPersonnalisees([], []);
+      setDonnees(ref.current);
+      return problemes;
+    },
+    [majSauvegarde],
+  );
+
   const valeur = useMemo<Store>(
     () => ({
       ...donnees,
@@ -755,6 +800,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       quitterEquipe,
       installerFamille,
       quitterFamille,
+      toutEffacer,
       synchroniserEquipe,
       changerServices,
       changerRecevoirRetards,
@@ -787,6 +833,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       quitterEquipe,
       installerFamille,
       quitterFamille,
+      toutEffacer,
       synchroniserEquipe,
       changerServices,
       changerRecevoirRetards,

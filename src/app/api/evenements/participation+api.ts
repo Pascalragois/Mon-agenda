@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { participer } from '@/server/evenements';
+import { participer, supprimerParticipations } from '@/server/evenements';
 
 const Corps = z.object({
   empreinte: z.string().regex(/^[a-f0-9]{64}$/),
@@ -17,4 +17,12 @@ export async function POST(request: Request) {
   }
   const autres = await participer(corps.data);
   return Response.json({ autres });
+}
+
+/** « Tout effacer » : retire toutes les participations de cet appareil. */
+export async function DELETE(request: Request) {
+  const appareilId = new URL(request.url).searchParams.get('appareilId');
+  if (!appareilId || appareilId.length < 8 || appareilId.length > 64) return Response.json({ erreur: 'appareilId manquant' }, { status: 400 });
+  const supprimees = await supprimerParticipations(appareilId);
+  return Response.json({ ok: true, supprimees });
 }

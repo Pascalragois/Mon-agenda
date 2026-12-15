@@ -150,6 +150,10 @@ export async function retirerLeads(appareilId: string, contratId?: string) {
   await appel(`/api/leads?${q}`, { method: 'DELETE' });
 }
 
+export async function oublierParticipations(appareilId: string) {
+  await appel(`/api/evenements/participation?${new URLSearchParams({ appareilId })}`, { method: 'DELETE' });
+}
+
 export async function partagerParticipation(p: {
   empreinte: string;
   appareilId: string;
