@@ -7,6 +7,8 @@ import { Badge, Bouton, Carte, Choix, styles, Titre, Vide } from '@/components/u
 import { COULEURS_STATUT, coutAnnuel, dateLimiteResiliation, formatMontant, LIBELLES_STATUT, statutContrat } from '@/lib/contrats';
 import { formatDate, joursAvant, libelleEcheance } from '@/lib/dates';
 import { categorie as infoCategorie } from '@/lib/nomenclature';
+import { bilan, COULEURS_ETAT, etatControle, LIBELLES_ETAT, libelleTaux, pageRegistre } from '@/lib/conformite';
+import { partagerPdf } from '@/lib/impression';
 import { useStore } from '@/lib/store';
 import { estControle, libellePeriodicite } from '@/lib/controles';
 import type { Alerte, Contrat } from '@/lib/types';
@@ -18,7 +20,7 @@ const limiteISO = (c: Contrat) => dateLimiteResiliation(c)?.toISOString() ?? nul
 
 /** Registre des contrats et des contrôles obligatoires de l'entreprise, rangés par service, avec les prochaines dates limites. */
 export default function Echeancier() {
-  const { tout, equipe } = useStore();
+  const { tout, equipe, profil } = useStore();
   const [filtre, setFiltre] = useState<Filtre>('tous');
 
   const garder = (f: { responsable?: string; service?: string }) =>
@@ -40,9 +42,19 @@ export default function Echeancier() {
   const serviceDe = (f: { service?: string }) => (f.service && services.includes(f.service) ? f.service : SANS_SERVICE);
   const groupes = services
     .map((s) => ({ service: s, liste: contrats.filter((c) => serviceDe(c) === s), controles: controles.filter((a) => serviceDe(a) === s) }))
-    .filter((g) => g.liste.length + g.controles.length > 0);
-  const enRetard = controles.filter((a) => joursAvant(a.date) < 0).length;
-  const controles90 = controles.filter((a) => joursAvant(a.date) >= 0 && joursAvant(a.date) <= 90).length;
+    .filter((g) => g.liste.length + g.controles.length > 0)
+    .map((g) => ({ ...g, bilan: bilan(g.controles) }));
+  const global = bilan(controles);
+  const libelleFiltre = filtre === 'moi' ? `Suivis par ${equipe?.pseudo ?? 'moi'}` : filtre === 'mes_services' ? 'Mes services' : 'Toute l’entreprise';
+  const exporterPdf = () =>
+    partagerPdf(
+      pageRegistre({
+        entreprise: profil.entreprise,
+        filtre: libelleFiltre,
+        groupes: groupes.map((g) => ({ service: g.service, contrats: g.liste, controles: g.controles, bilan: g.bilan })),
+      }),
+      'Registre des contrôles et contrats',
+    ).catch(() => undefined);
   const budget = contrats.reduce((t, c) => t + coutAnnuel(c), 0);
   const sous90 = contrats.filter((c) => {
     const l = limiteISO(c);
@@ -99,15 +111,36 @@ export default function Echeancier() {
           ]}
         />
       )}
+      {controles.length > 0 && (
+        <Carte accent={global.retard ? COULEURS_ETAT.retard : global.bientot ? COULEURS_ETAT.bientot : COULEURS_ETAT.ok}>
+          <Text style={styles.carteSousTitre}>Conformité des contrôles obligatoires</Text>
+          <Text accessibilityLabel="Taux de conformité" style={{ fontSize: 30, fontWeight: '800', color: couleurs.texte }}>
+            {libelleTaux(global)}
+          </Text>
+          <View style={[styles.ligne, { flexWrap: 'wrap' }]}>
+            {(['retard', 'bientot', 'ok'] as const).map((e) => (
+              <Badge key={e} texte={`${global[e]} ${LIBELLES_ETAT[e].toLowerCase()}`} couleur={COULEURS_ETAT[e]} />
+            ))}
+          </View>
+          {groupes
+            .filter((g) => g.bilan.total > 0)
+            .map((g) => (
+              <View key={g.service} style={[styles.ligne, { justifyContent: 'space-between' }]}>
+                <Text style={[styles.carteSousTitre, { color: couleurs.texte, flex: 1 }]}>{g.service}</Text>
+                <Text style={[styles.carteSousTitre, { color: g.bilan.retard ? COULEURS_ETAT.retard : g.bilan.bientot ? COULEURS_ETAT.bientot : COULEURS_ETAT.ok, fontWeight: '600' }]}>
+                  {libelleTaux(g.bilan)}
+                  {g.bilan.retard ? ` · ${g.bilan.retard} en retard` : ''}
+                </Text>
+              </View>
+            ))}
+        </Carte>
+      )}
       <Carte>
         <Text style={styles.carteTitre}>
           {contrats.length} contrat(s) · {formatMontant(budget)} / an
         </Text>
         <Text style={[styles.carteSousTitre, sous90 > 0 && { color: couleurs.attention }]}>
           {sous90} date(s) limite(s) de résiliation dans les 90 jours
-        </Text>
-        <Text style={[styles.carteSousTitre, enRetard > 0 ? { color: couleurs.danger } : controles90 > 0 && { color: couleurs.attention }]}>
-          {controles.length} contrôle(s) obligatoire(s) · {enRetard} en retard · {controles90} dans les 90 jours
         </Text>
       </Carte>
       {groupes.length === 0 && (
@@ -139,13 +172,13 @@ export default function Echeancier() {
             );
           })}
           {g.controles.map((a) => {
-            const j = joursAvant(a.date);
-            const couleur = j < 0 ? couleurs.danger : j <= 30 ? couleurs.attention : '#B91C1C';
+            const etat = etatControle(a);
+            const dernier = a.historique?.[a.historique.length - 1];
             return (
-              <Carte key={a.id} accent={couleur} onPress={() => router.push(`/alerte/${a.id}`)}>
+              <Carte key={a.id} accent={COULEURS_ETAT[etat]} onPress={() => router.push(`/alerte/${a.id}`)}>
                 <View style={styles.ligne}>
                   <Text style={[styles.carteTitre, { flex: 1 }]}>{a.titre}</Text>
-                  <Badge texte={j < 0 ? 'En retard' : 'Contrôle'} couleur={couleur} />
+                  <Badge texte={etat === 'retard' ? `En retard (${-joursAvant(a.date)} j)` : LIBELLES_ETAT[etat]} couleur={COULEURS_ETAT[etat]} />
                 </View>
                 <Text style={styles.carteSousTitre}>
                   {[infoCategorie(a.categorie).libelle, a.organisme, libellePeriodicite(a.periodiciteMois)].filter(Boolean).join(' · ')}
@@ -153,13 +186,24 @@ export default function Echeancier() {
                 <Text style={[styles.carteSousTitre, { color: couleurs.texte }]}>
                   Prochain contrôle avant le {formatDate(a.date)} ({libelleEcheance(a.date)})
                 </Text>
+                {(dernier || a.dernierControle) && (
+                  <Text style={styles.carteSousTitre}>
+                    Dernier fait le {formatDate(dernier?.fait ?? a.dernierControle!)}
+                    {dernier?.par ? ` par ${dernier.par}` : ''}
+                  </Text>
+                )}
                 <Text style={styles.carteSousTitre}>Suivi par {a.responsable ?? 'personne'}</Text>
               </Carte>
             );
           })}
         </View>
       ))}
-      {contrats.length + controles.length > 0 && <Bouton label="Exporter le registre (CSV)" variante="secondaire" onPress={exporter} />}
+      {contrats.length + controles.length > 0 && (
+        <>
+          <Bouton label="Registre en PDF (impression, envoi)" onPress={exporterPdf} />
+          <Bouton label="Exporter le registre (CSV, tableur)" variante="secondaire" onPress={exporter} />
+        </>
+      )}
     </ScrollView>
   );
 }

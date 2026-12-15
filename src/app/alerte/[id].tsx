@@ -17,6 +17,7 @@ import { chargerOffres, partagerParticipation, retirerLeads, type Offre } from '
 import { domainesAcceptes, offresAcceptees, profilComplet, texteConsentement } from '@/lib/consentement';
 import { changerDomainesOffres, synchroniserLeadControle } from '@/lib/offres';
 import { alerteDepuisBrouillon } from '@/lib/brouillon';
+import { joursRestants } from '@/lib/conformite';
 import { reglePapier } from '@/lib/papiers';
 import { estControle, libellePeriodicite, PERIODICITES_CONTROLE, regleControle } from '@/lib/controles';
 import { ajouterAuCalendrier, lienEtNotes } from '@/lib/calendrier';
@@ -108,6 +109,7 @@ export default function FormulaireAlerte() {
     equipement: controle ? equipement.trim() : undefined,
     organisme: controle ? organisme.trim() : undefined,
     dernierControle: existant?.dernierControle ?? depart.dernierControle ?? null,
+    historique: controle ? depart.historique : undefined,
     recevoirOffres: !!(offrePossible && domaineAccepte && recevoirOffres),
     espace,
     partage,
@@ -268,8 +270,23 @@ export default function FormulaireAlerte() {
           />
           <Carte accent="#B91C1C">
             {regle && <Text style={styles.carteSousTitre}>{regle.regle}</Text>}
-            {depart.dernierControle && (
-              <Text style={styles.carteSousTitre}>Dernier contrôle le {formatDate(depart.dernierControle)}.</Text>
+            {depart.historique?.length ? (
+              <View accessibilityLabel="Historique des contrôles" style={{ gap: 2 }}>
+                <Text style={[styles.carteSousTitre, { color: couleurs.texte, fontWeight: '600' }]}>Historique</Text>
+                {[...depart.historique].reverse().slice(0, 6).map((h) => {
+                  const ecart = h.prevu ? -joursRestants(h.prevu, new Date(h.fait)) : 0;
+                  return (
+                    <Text key={h.fait} style={styles.carteSousTitre}>
+                      ✓ {formatDate(h.fait)}
+                      {h.par ? ` par ${h.par}` : ''}
+                      {h.organisme ? ` · ${h.organisme}` : ''}
+                      {ecart > 0 ? ` · ${ecart} j de retard` : ''}
+                    </Text>
+                  );
+                })}
+              </View>
+            ) : (
+              depart.dernierControle && <Text style={styles.carteSousTitre}>Dernier contrôle le {formatDate(depart.dernierControle)}.</Text>
             )}
             <Text style={[styles.carteSousTitre, { color: couleurs.texte }]}>
               {periodicite

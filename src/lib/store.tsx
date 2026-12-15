@@ -119,6 +119,8 @@ type Store = Donnees & {
   quitterEquipe: () => Promise<void>;
   synchroniserEquipe: () => Promise<void>;
   changerServices: (c: { services?: string[]; mesServices?: string[] }) => Promise<void>;
+  /** Direction : recevoir les alertes de retard des contrôles de tous les services. */
+  changerRecevoirRetards: (oui: boolean) => Promise<void>;
   /** Sauvegarde du compte (null : pas activée sur cet appareil). */
   sauvegarde: EtatSauvegarde | null;
   sauvegardeEnCours: boolean;
@@ -149,7 +151,11 @@ const LISTE = { rdv: 'rendezVous', alerte: 'alertes', contrat: 'contrats' } as c
 
 /** Rappel planifié seulement si la fiche concerne ce membre de l'équipe. */
 function planifier(type: TypeFiche, f: Fiche, equipe: EquipeLocale | null) {
-  if (!concerne(f, equipe)) return Promise.resolve(null);
+  if (!concerne(f, equipe)) {
+    // Direction : prévenue des contrôles obligatoires restés en retard dans tous les services
+    if (type === 'alerte' && equipe?.recevoirRetards) return planifierAlerte(f as Alerte, 'escalade');
+    return Promise.resolve(null);
+  }
   if (type === 'rdv') return planifierRendezVous(f as RendezVous);
   if (type === 'alerte') return planifierAlerte(f as Alerte);
   return planifierContrat(f as Contrat);
@@ -558,7 +564,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     async (id: string, fait: Date) => {
       const a = ref.current.alertes.find((x) => x.id === id);
       if (!a) return null;
-      const { fait: termine, suivant } = controleEffectue(a, fait, nouvelId());
+      const d = ref.current;
+      const { fait: termine, suivant } = controleEffectue(a, fait, nouvelId(), d.equipe?.pseudo || [d.profil.prenom, d.profil.nom].filter(Boolean).join(' ') || undefined);
       await enregistrerAlerte(termine);
       if (suivant) await enregistrerAlerte(suivant);
       // Offres : le lead du contrôle fait est retiré, celui du suivant est envoyé
@@ -646,6 +653,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [sauver],
   );
 
+  const changerRecevoirRetards = useCallback(
+    async (oui: boolean) => {
+      const d = ref.current;
+      if (!d.equipe) return;
+      const equipe: EquipeLocale = { ...d.equipe, recevoirRetards: oui };
+      await sauver({ ...d, equipe, alertes: await replanifier('alerte', d.alertes, equipe) });
+    },
+    [sauver],
+  );
+
   /** Quitter l'équipe : les fiches des collègues disparaissent de cet appareil, les siennes restent (non partagées). */
   const quitterEquipe = useCallback(async () => {
     const equipe = ref.current.equipe;
@@ -701,6 +718,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       quitterEquipe,
       synchroniserEquipe,
       changerServices,
+      changerRecevoirRetards,
       sauvegarde,
       sauvegardeEnCours,
       activerSauvegarde,
@@ -730,6 +748,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       quitterEquipe,
       synchroniserEquipe,
       changerServices,
+      changerRecevoirRetards,
       sauvegarde,
       sauvegardeEnCours,
       activerSauvegarde,

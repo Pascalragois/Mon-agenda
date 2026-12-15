@@ -14,7 +14,7 @@ const formatCode = (c: string) => `${c.slice(0, 4)}-${c.slice(4)}`;
 
 /** Équipe de l'espace Pro : partager rendez-vous, alertes et contrats avec des collègues. */
 export default function Equipe() {
-  const { equipe, profil, tout, installerEquipe, quitterEquipe, synchroniserEquipe, changerServices } = useStore();
+  const { equipe, profil, tout, installerEquipe, quitterEquipe, synchroniserEquipe, changerServices, changerRecevoirRetards } = useStore();
   const [nouveauService, setNouveauService] = useState('');
   const [nomEquipe, setNomEquipe] = useState(profil.entreprise);
   const [pseudo, setPseudo] = useState([profil.prenom, profil.nom].filter(Boolean).join(' ') || profil.pseudo);
@@ -112,6 +112,12 @@ export default function Equipe() {
           );
         })}
       </View>
+
+      <Interrupteur
+        label="Direction / responsable conformité : me prévenir des contrôles en retard de tous les services (après 7 jours)"
+        valeur={!!equipe.recevoirRetards}
+        onChange={(v) => agir(() => changerRecevoirRetards(v))}
+      />
 
       <Titre>Services de l&apos;entreprise</Titre>
       <Carte>

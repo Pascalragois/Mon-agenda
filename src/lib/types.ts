@@ -38,6 +38,8 @@ export type RendezVous = Partageable & {
 
 export type Priorite = 'basse' | 'normale' | 'haute';
 
+export type PassageControle = { fait: string; /** prévu pour cette date */ prevu?: string; par?: string; organisme?: string };
+
 export type Alerte = Partageable & {
   id: string;
   titre: string;
@@ -59,6 +61,8 @@ export type Alerte = Partageable & {
   equipement?: string; // véhicule (immatriculation), appareil, site…
   organisme?: string; // Apave, Bureau Veritas, centre de contrôle technique…
   dernierControle?: string | null; // ISO, date du dernier contrôle effectué
+  /** Contrôles déjà faits sur cet équipement (le plus récent en dernier), transmis au contrôle suivant. */
+  historique?: PassageControle[];
   recevoirOffres?: boolean; // contrôle : accord pour recevoir des devis d'organismes concurrents
   notificationId?: string | null;
 };
@@ -135,6 +139,8 @@ export type EquipeLocale = {
   services: string[]; // services de l'entreprise
   affectations: Record<string, string[]>; // services suivis par chaque collègue
   mesServices: string[]; // services suivis sur cet appareil : leurs rappels sont reçus
+  /** Direction / responsable conformité : prévenu des contrôles en retard de tous les services. */
+  recevoirRetards?: boolean;
 };
 
 export type Donnees = {

@@ -6,7 +6,7 @@
  * Chaque catégorie CTL-* a une périodicité par défaut (droit français, à vérifier selon l'équipement).
  * Quand un contrôle est effectué, le suivant est planifié automatiquement à la date du contrôle + la périodicité.
  */
-import type { Alerte } from './types';
+import type { Alerte, PassageControle } from './types';
 
 export type RegleControle = {
   categorie: string;
@@ -156,8 +156,10 @@ export function ajouterMois(d: Date, n: number) {
  * Contrôle effectué : la fiche passe en « terminée » avec la date du contrôle,
  * et la suivante est créée à cette date + la périodicité (même rappel, service, responsable…).
  */
-export function controleEffectue(a: Alerte, fait: Date, nouvelId: string): { fait: Alerte; suivant: Alerte | null } {
-  const termine: Alerte = { ...a, terminee: true, dernierControle: fait.toISOString(), notificationId: null };
+export function controleEffectue(a: Alerte, fait: Date, nouvelId: string, par?: string): { fait: Alerte; suivant: Alerte | null } {
+  const passage: PassageControle = { fait: fait.toISOString(), prevu: a.date, ...(par ? { par } : {}), ...(a.organisme ? { organisme: a.organisme } : {}) };
+  const historique = [...(a.historique ?? []), passage];
+  const termine: Alerte = { ...a, terminee: true, dernierControle: fait.toISOString(), notificationId: null, historique };
   if (!a.periodiciteMois) return { fait: termine, suivant: null };
   const prochaine = ajouterMois(fait, a.periodiciteMois);
   const echeance = new Date(a.date);
@@ -168,6 +170,7 @@ export function controleEffectue(a: Alerte, fait: Date, nouvelId: string): { fai
     date: prochaine.toISOString(),
     terminee: false,
     dernierControle: fait.toISOString(),
+    historique,
     documents: [],
     notificationId: null,
     auteur: undefined,

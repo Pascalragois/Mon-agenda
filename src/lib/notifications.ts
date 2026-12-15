@@ -4,6 +4,7 @@ import { AndroidImportance } from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import { dateLimiteResiliation, dateRappelContrat } from './contrats';
+import { estControle } from './controles';
 import { formatDate, formatHeure } from './dates';
 import { JOURS_SUIVI_RESILIATION } from './resiliation';
 import { JOURS_RESUMES, notificationResume, resumeJour, type ReglageResume } from './resume';
@@ -51,14 +52,33 @@ async function planifier(titre: string, corps: string, quand: Date): Promise<str
   }
 }
 
+/** Annule une notification, ou plusieurs (identifiants séparés par des virgules : rappel + relances). */
 export async function annuler(id?: string | null) {
   if (!SUPPORTE || !id) return;
-  try {
-    await Notifications.cancelScheduledNotificationAsync(id);
-  } catch {
-    // déjà déclenchée ou inexistante
+  for (const x of id.split(',')) {
+    try {
+      await Notifications.cancelScheduledNotificationAsync(x);
+    } catch {
+      // déjà déclenchée ou inexistante
+    }
   }
 }
+
+/** Plusieurs notifications pour une même fiche : identifiants regroupés (null si aucune). */
+async function plusieurs(envois: Promise<string | null>[]) {
+  const ids = (await Promise.all(envois)).filter((x): x is string => !!x);
+  return ids.length ? ids.join(',') : null;
+}
+
+/** Jours après l'échéance d'un contrôle obligatoire : relance du responsable, puis escalade. */
+export const RELANCES_CONTROLE = [1, 7] as const;
+export const JOURS_ESCALADE = 7;
+
+const apres = (iso: string, jours: number) => {
+  const d = new Date(new Date(iso).getTime() + jours * 86_400_000);
+  d.setHours(9, 0, 0, 0);
+  return d;
+};
 
 export function planifierRendezVous(rdv: RendezVous) {
   if (rdv.rappelMinutes == null) return Promise.resolve(null);
@@ -67,12 +87,32 @@ export function planifierRendezVous(rdv: RendezVous) {
   return planifier(`${rdv.espace === 'pro' ? '💼 ' : ''}📅 ${rdv.titre}`, `Rendez-vous à ${formatHeure(rdv.date)}${lieu}`, quand);
 }
 
-export function planifierAlerte(a: Alerte) {
+/**
+ * normal : le rappel, puis pour un contrôle obligatoire des relances s'il n'est pas fait (lendemain, une semaine après).
+ * escalade : seulement l'alerte « en retard depuis 7 jours » (direction, responsable conformité).
+ */
+export function planifierAlerte(a: Alerte, mode: 'normal' | 'escalade' = 'normal') {
   if (a.terminee) return Promise.resolve(null);
+  const qui = [a.service, a.responsable && `suivi par ${a.responsable}`].filter(Boolean).join(', ');
+  if (mode === 'escalade') {
+    if (!estControle(a.categorie)) return Promise.resolve(null);
+    return planifier(`⚠️ Contrôle en retard : ${a.titre}`, `Pas fait depuis ${JOURS_ESCALADE} jours${qui ? ` (${qui})` : ''}. Échéance : ${formatDate(a.date)}.`, apres(a.date, JOURS_ESCALADE));
+  }
   const avant = a.rappelMinutes ?? 0;
   const quand = new Date(new Date(a.date).getTime() - avant * 60 * 1000);
   const corps = avant > 0 ? `Échéance : ${formatDate(a.date)} à ${formatHeure(a.date)}` : a.notes.split('\n')[0] || 'Alerte';
-  return planifier(`${a.espace === 'pro' ? '💼 ' : ''}🔔 ${a.titre}`, corps, quand);
+  const rappel = planifier(`${a.espace === 'pro' ? '💼 ' : ''}🔔 ${a.titre}`, corps, quand);
+  if (!estControle(a.categorie)) return rappel;
+  return plusieurs([
+    rappel,
+    ...RELANCES_CONTROLE.map((j) =>
+      planifier(
+        `⚠️ ${j === 1 ? 'Contrôle en retard' : `Toujours en retard (${j} jours)`} : ${a.titre}`,
+        `L'échéance était le ${formatDate(a.date)}. Une fois fait, touchez « Contrôle effectué ».`,
+        apres(a.date, j),
+      ),
+    ),
+  ]);
 }
 
 /** Rappel à la date choisie (par défaut 7 jours avant la date limite de résiliation, à 9 h). */
