@@ -67,6 +67,24 @@ Limites de la version en ligne : pas de notifications ni d'ajout au calendrier d
 les données d'équipe et d'offres sont gardées en mémoire du serveur (démonstration) tant qu'une
 vraie base de données n'est pas branchée.
 
+## Appareils compatibles (depuis 2016)
+
+| Appareil | Application (Expo Go ou App Store) | Version web (Safari / Chrome) |
+|---|---|---|
+| iPhone 8 et plus récents (2017 →) | Oui (iOS 16.4 minimum) | Oui |
+| iPhone 7, iPhone SE (1re gén.), iPhone 6s (restés sous iOS 15) | Non | **Oui**, mise à jour iOS 15.8 conseillée |
+| iPad 5e gén. (2017) et plus récents, iPad Pro (2016 →) | Oui | Oui |
+| iPad Air 2, iPad mini 4 (restés sous iPadOS 15) | Non | **Oui** |
+| Téléphones et tablettes Android 7.0 et plus récents (2016 →) | Oui | Oui |
+| Android 6 (jamais mis à jour) | Non | Oui avec un Chrome récent, sinon non |
+
+**Pour les appareils trop anciens pour l'application** : ouvrez l'adresse de la version web
+dans Safari, touchez le bouton Partager puis **« Sur l'écran d'accueil »**. Mon Agenda apparaît
+alors comme une application, avec son icône. Limite : sous iOS 15, Safari ne sait pas envoyer
+de notifications ; les rappels restent visibles dans l'application, mais sans alerte sonore.
+
+Sur tablette, l'écran peut tourner (portrait ou paysage) et le contenu reste centré.
+
 ## En cas de problème
 
 Faire une photo de l'écran du Terminal et l'envoyer à Claude.

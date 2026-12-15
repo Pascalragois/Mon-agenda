@@ -195,7 +195,7 @@ function preavisDe(t: string): number | null {
 
 function referenceDe(texte: string): string | null {
   const m = texte.match(
-    /(?<![A-Za-zÀ-ÿ])(?:n°|no\.?|num[ée]ro|identifiant|r[ée]f(?:[ée]rence)?\.?)\s*(?:de\s*|d')?(?:contrat|client|ligne|police|abonn[ée]|adh[ée]rent|soci[ée]taire|dossier)?\s*:?\s*([A-Z0-9][A-Z0-9\-/]{4,})/i,
+    /(?:^|[^A-Za-zÀ-ÿ])(?:n°|no\.?|num[ée]ro|identifiant|r[ée]f(?:[ée]rence)?\.?)\s*(?:de\s*|d')?(?:contrat|client|ligne|police|abonn[ée]|adh[ée]rent|soci[ée]taire|dossier)?\s*:?\s*([A-Z0-9][A-Z0-9\-/]{4,})/i,
   );
   return m?.[1] ?? null;
 }

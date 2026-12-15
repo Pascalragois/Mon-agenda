@@ -201,7 +201,7 @@ export function Interrupteur({
 export function Formulaire({ children }: { children: React.ReactNode }) {
   return (
     <SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: couleurs.fond }}>
-      <ScrollView contentContainerStyle={{ padding: espace.l, gap: espace.s }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ padding: espace.l, gap: espace.s, width: '100%', maxWidth: 760, alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
         {children}
       </ScrollView>
     </SafeAreaView>
@@ -218,7 +218,8 @@ export function Badge({ texte, couleur }: { texte: string; couleur: string }) {
 
 export const styles = StyleSheet.create({
   ecran: { flex: 1, backgroundColor: couleurs.fond },
-  liste: { padding: espace.l, gap: espace.m, paddingBottom: 100 },
+  // Sur tablette et ordinateur, le contenu reste centré avec une largeur confortable
+  liste: { padding: espace.l, gap: espace.m, paddingBottom: 100, width: '100%', maxWidth: 760, alignSelf: 'center' },
   carte: {
     backgroundColor: couleurs.carte,
     borderRadius: 12,
