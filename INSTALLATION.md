@@ -67,6 +67,25 @@ Limites de la version en ligne : pas de notifications ni d'ajout au calendrier d
 les données d'équipe et d'offres sont gardées en mémoire du serveur (démonstration) tant qu'une
 vraie base de données n'est pas branchée.
 
+## Sauvegarde du compte
+
+Dans **Profil → Sauvegarde**, l'utilisateur active la sauvegarde et reçoit une **clé de 32 caractères**
+à noter en lieu sûr. Ensuite, tout est sauvegardé automatiquement quelques secondes après chaque changement :
+rendez-vous, alertes, contrats, catégories, profil et documents joints (jusqu'à environ 9 Mo de documents).
+
+- **Chiffrement de bout en bout** : les données sont chiffrées sur l'appareil (AES-256-GCM) avant d'être envoyées.
+  Le serveur ne reçoit qu'un contenu illisible et ne peut pas retrouver la clé.
+- **Nouveau téléphone** : sur le premier écran, « J'ai déjà utilisé Mon Agenda : récupérer mes données », puis la clé.
+- **Deux appareils** : si une sauvegarde plus récente a été faite ailleurs, l'app le signale et demande quelle version garder.
+- **Fichier de sauvegarde** : export d'une copie chiffrée (Fichiers, iCloud, Drive…), relisible avec la même clé.
+- **Clé perdue = données irrécupérables** : c'est le prix de la confidentialité. L'app le dit clairement.
+
+**Côté serveur**, les sauvegardes sont des fichiers dans le dossier `.donnees-serveur/sauvegardes`
+(ou dans le dossier indiqué par la variable `DATA_DIR`). Il faut donc un hébergement **avec un disque permanent**
+(un serveur ou un VPS). EAS Hosting n'a pas de disque : les sauvegardes y restent en mémoire et
+disparaissent au redémarrage. L'app l'indique alors à l'utilisateur et lui conseille d'exporter un fichier.
+Pour une mise en production, prévoir une base de données ou un stockage de fichiers.
+
 ## Appareils compatibles (depuis 2016)
 
 | Appareil | Application (Expo Go ou App Store) | Version web (Safari / Chrome) |

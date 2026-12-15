@@ -76,6 +76,15 @@ export default function Bienvenue() {
             <Ionicons name="chevron-forward" size={20} color={couleurs.texteDoux} />
           </Pressable>
         ))}
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/sauvegarde?restaurer=1')}
+          hitSlop={8}
+          style={[styles.ligne, { alignSelf: 'center', gap: 6, marginTop: 12, padding: 8 }]}
+        >
+          <Ionicons name="cloud-download-outline" size={18} color={couleurs.primaire} />
+          <Text style={{ color: couleurs.primaire, fontSize: 15, fontWeight: '600' }}>J&apos;ai déjà utilisé Mon Agenda : récupérer mes données</Text>
+        </Pressable>
       </ScrollView>
     );
   }

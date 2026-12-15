@@ -137,6 +137,7 @@ export function Champ({ label, ...props }: { label: string } & TextInputProps) {
       <Text style={styles.label}>{label}</Text>
       <TextInput
         placeholderTextColor={couleurs.texteDoux}
+        accessibilityLabel={label.replace(/\s*\*$/, '')}
         {...props}
         style={[styles.input, props.multiline && { minHeight: 90, textAlignVertical: 'top' }]}
       />

@@ -13,7 +13,7 @@ import { useStore } from '@/lib/store';
 import type { TypeCompte } from '@/lib/types';
 
 export default function Profil() {
-  const { profil, tout, espaces, equipe, enregistrerProfil, enregistrerContrat, enregistrerAlerte } = useStore();
+  const { profil, tout, espaces, equipe, sauvegarde, enregistrerProfil, enregistrerContrat, enregistrerAlerte } = useStore();
   const contrats = tout.contrats;
   const [typeCompte, setTypeCompte] = useState<TypeCompte>(profil.typeCompte ?? 'particulier');
   const [prenom, setPrenom] = useState(profil.prenom);
@@ -121,6 +121,26 @@ export default function Profil() {
           />
         </>
       )}
+
+      <Titre>Sauvegarde</Titre>
+      <Carte accent={!sauvegarde ? couleurs.attention : sauvegarde.conflit || sauvegarde.erreur ? couleurs.danger : couleurs.succes} onPress={() => router.push('/sauvegarde')}>
+        <Text style={styles.carteTitre}>
+          {!sauvegarde
+            ? 'Sauvegarde désactivée'
+            : sauvegarde.conflit
+              ? 'Action requise : sauvegarde faite depuis un autre appareil'
+              : sauvegarde.erreur
+                ? 'Sauvegarde en attente'
+                : sauvegarde.derniereLe
+                  ? `Sauvegardé le ${formatDate(sauvegarde.derniereLe)}`
+                  : 'Sauvegarde activée'}
+        </Text>
+        <Text style={styles.carteSousTitre}>
+          {sauvegarde
+            ? 'Chiffrée, automatique après chaque changement. Toucher pour voir votre clé ou exporter un fichier.'
+            : 'Si vous perdez ou changez de téléphone, vos données seraient perdues. Toucher pour activer la sauvegarde chiffrée.'}
+        </Text>
+      </Carte>
 
       <Titre>Rangement</Titre>
       <Bouton label="Mes catégories (créer, renommer, supprimer)" variante="secondaire" onPress={() => router.push('/categories')} />

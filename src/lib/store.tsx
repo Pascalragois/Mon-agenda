@@ -17,6 +17,24 @@ import { controleEffectue } from './controles';
 import { synchroniserLeadControle } from './offres';
 import { nouvelId } from './dates';
 import { annuler, planifierAlerte, planifierContrat, planifierRendezVous } from './notifications';
+import {
+  chargerEtat,
+  choisirFichier,
+  construireContenu,
+  deriverCle,
+  effacerEnLigne,
+  enregistrerEtat,
+  envoyer,
+  ErreurSauvegarde,
+  exporterFichier,
+  lireFichier,
+  nouvelEtat,
+  restaurerDocuments,
+  telecharger,
+  type Contenu,
+  type EtatSauvegarde,
+} from './sauvegarde';
+import { genererCle } from './chiffrement';
 import { definirPersonnalisees, espacesDuCompte, type Categorie, type Domaine, type Espace } from './nomenclature';
 import type { Alerte, Brouillon, Contrat, Donnees, EquipeLocale, Profil, RendezVous, TypeFiche } from './types';
 
@@ -45,6 +63,9 @@ const VIDE: Donnees = {
   espaceActif: 'perso',
   equipe: null,
 };
+
+/** Délai après une modification avant la sauvegarde automatique (les saisies rapprochées sont regroupées). */
+const DELAI_SAUVEGARDE = 5_000;
 
 /** Synchronisation automatique avec l'équipe pendant que l'app est ouverte. */
 const INTERVALLE_SYNCHRO = 60_000;
@@ -97,6 +118,20 @@ type Store = Donnees & {
   quitterEquipe: () => Promise<void>;
   synchroniserEquipe: () => Promise<void>;
   changerServices: (c: { services?: string[]; mesServices?: string[] }) => Promise<void>;
+  /** Sauvegarde du compte (null : pas activée sur cet appareil). */
+  sauvegarde: EtatSauvegarde | null;
+  sauvegardeEnCours: boolean;
+  /** Active la sauvegarde et renvoie la clé à conserver. */
+  activerSauvegarde: () => Promise<string>;
+  /** `forcer` : remplace une version plus récente faite depuis un autre appareil. */
+  sauvegarderMaintenant: (forcer?: boolean) => Promise<void>;
+  /** Remplace les données de cet appareil par la sauvegarde en ligne de cette clé. */
+  restaurerSauvegarde: (cle: string) => Promise<void>;
+  /** Remplace les données de cet appareil par un fichier de sauvegarde ; false si l'utilisateur annule. */
+  restaurerDepuisFichier: (cle: string) => Promise<boolean>;
+  exporterSauvegarde: () => Promise<void>;
+  /** Désactive la sauvegarde et efface la copie en ligne. */
+  desactiverSauvegarde: () => Promise<void>;
 };
 
 const Ctx = createContext<Store | null>(null);
@@ -158,6 +193,13 @@ async function fusionner<T extends Fiche>(type: TypeFiche, liste: T[], el: Eleme
   return remplacer(liste, { ...recu, notificationId });
 }
 
+/** Recrée tous les rappels de cet appareil (après une restauration). */
+async function planifierTout<T extends Fiche>(type: TypeFiche, liste: T[], equipe: EquipeLocale | null): Promise<T[]> {
+  const r: T[] = [];
+  for (const x of liste) r.push({ ...x, notificationId: await planifier(type, x, equipe) });
+  return r;
+}
+
 /** Replanifie les rappels des fiches partagées (après un changement des services suivis). */
 async function replanifier<T extends Fiche>(type: TypeFiche, liste: T[], equipe: EquipeLocale | null): Promise<T[]> {
   const r: T[] = [];
@@ -189,9 +231,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const synchroEnCours = useRef(false);
   const synchroARefaire = useRef(false);
   const relancerSynchro = useRef<() => void>(() => undefined);
+  const [sauvegarde, setSauvegarde] = useState<EtatSauvegarde | null>(null);
+  const [sauvegardeEnCours, setSauvegardeEnCours] = useState(false);
+  const etatSauvegarde = useRef<EtatSauvegarde | null>(null);
+  const minuterieSauvegarde = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const envoiEnCours = useRef<Promise<void> | null>(null);
+  const envoiARefaire = useRef(false);
+  const relancerSauvegarde = useRef<() => void>(() => undefined);
 
   useEffect(() => {
-    AsyncStorage.getItem(CLE)
+    const lecture = AsyncStorage.getItem(CLE);
+    chargerEtat().then((e) => {
+      etatSauvegarde.current = e;
+      setSauvegarde(e);
+    });
+    lecture
       .then((brut) => {
         ref.current = normaliser(brut ? JSON.parse(brut) : {});
         setDonnees(ref.current);
@@ -204,12 +258,79 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       .finally(() => setPret(true));
   }, []);
 
+  /** Met à jour l'état de la sauvegarde (null : désactivée), en mémoire et sur l'appareil. */
+  const majSauvegarde = useCallback(async (changement: Partial<EtatSauvegarde> | null) => {
+    const e = changement && etatSauvegarde.current ? { ...etatSauvegarde.current, ...changement } : null;
+    etatSauvegarde.current = e;
+    setSauvegarde(e);
+    await enregistrerEtat(e);
+  }, []);
+
   const sauver = useCallback(async (suivant: Donnees) => {
     ref.current = suivant;
     definirPersonnalisees(suivant.domainesPerso, suivant.categoriesPerso);
     setDonnees(suivant);
     await AsyncStorage.setItem(CLE, JSON.stringify(suivant));
-  }, []);
+    if (etatSauvegarde.current) {
+      if (!etatSauvegarde.current.enAttente) await majSauvegarde({ enAttente: true });
+      if (minuterieSauvegarde.current) clearTimeout(minuterieSauvegarde.current);
+      minuterieSauvegarde.current = setTimeout(() => relancerSauvegarde.current(), DELAI_SAUVEGARDE);
+    }
+  }, [majSauvegarde]);
+
+  /** Envoie la sauvegarde chiffrée (une seule à la fois ; une modification pendant l'envoi en relance une). */
+  const envoyerSauvegarde = useCallback(async (forcer = false): Promise<void> => {
+    if (envoiEnCours.current) {
+      envoiARefaire.current = true;
+      return envoiEnCours.current;
+    }
+    const tache = (async () => {
+      const etat = etatSauvegarde.current;
+      if (!etat) return;
+      if (minuterieSauvegarde.current) clearTimeout(minuterieSauvegarde.current);
+      setSauvegardeEnCours(true);
+      try {
+        const cle = deriverCle(etat.cle);
+        const { contenu, documents, nonInclus } = await construireContenu(ref.current);
+        const r = await envoyer(cle, contenu, etat.version, forcer);
+        if (etatSauvegarde.current?.cle !== etat.cle) return; // désactivée ou changée pendant l'envoi
+        await majSauvegarde({
+          version: r.version,
+          derniereLe: r.majLe,
+          taille: r.taille,
+          documents,
+          documentsNonInclus: nonInclus,
+          enAttente: envoiARefaire.current,
+          erreur: null,
+          conflit: null,
+          durable: r.durable,
+        });
+      } catch (e) {
+        if (etatSauvegarde.current?.cle !== etat.cle) return;
+        if (e instanceof ErreurSauvegarde && e.code === 'conflit') await majSauvegarde({ conflit: { majLe: e.majLe ?? '' }, erreur: null });
+        else await majSauvegarde({ erreur: (e as Error).message });
+      } finally {
+        setSauvegardeEnCours(false);
+      }
+    })();
+    envoiEnCours.current = tache;
+    try {
+      await tache;
+    } finally {
+      envoiEnCours.current = null;
+      if (envoiARefaire.current) {
+        envoiARefaire.current = false;
+        setTimeout(() => relancerSauvegarde.current(), 0);
+      }
+    }
+  }, [majSauvegarde]);
+
+  useEffect(() => {
+    // Pas d'envoi automatique tant qu'un conflit attend la décision de l'utilisateur
+    relancerSauvegarde.current = () => {
+      if (etatSauvegarde.current && !etatSauvegarde.current.conflit) void envoyerSauvegarde();
+    };
+  }, [envoyerSauvegarde]);
 
   /** Envoie les fiches partagées modifiées et les suppressions, puis intègre celles des collègues. */
   const synchroniserEquipe = useCallback(async () => {
@@ -291,6 +412,87 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       abonnement.remove();
     };
   }, [pret, lancerSynchro]);
+
+  // Sauvegarde : au démarrage s'il reste des changements, et dès que l'app passe en arrière-plan
+  useEffect(() => {
+    if (!pret) return;
+    if (etatSauvegarde.current?.enAttente) relancerSauvegarde.current();
+    const abonnement = AppState.addEventListener('change', (etat) => {
+      if (etat !== 'active' && etatSauvegarde.current?.enAttente) relancerSauvegarde.current();
+    });
+    return () => abonnement.remove();
+  }, [pret]);
+
+  /** Remplace toutes les données de cet appareil par celles d'une sauvegarde. */
+  const appliquerContenu = useCallback(
+    async (contenu: Contenu) => {
+      const d = ref.current;
+      for (const f of [...d.rendezVous, ...d.alertes, ...d.contrats]) await annuler(f.notificationId);
+      const restaurees = normaliser(restaurerDocuments(contenu));
+      const equipe = restaurees.equipe;
+      await sauver({
+        ...restaurees,
+        rendezVous: await planifierTout('rdv', restaurees.rendezVous, equipe),
+        alertes: await planifierTout('alerte', restaurees.alertes, equipe),
+        contrats: await planifierTout('contrat', restaurees.contrats, equipe),
+      });
+      if (equipe) lancerSynchro();
+    },
+    [sauver, lancerSynchro],
+  );
+
+  const activerSauvegarde = useCallback(async () => {
+    const cle = genererCle();
+    etatSauvegarde.current = nouvelEtat(cle);
+    await majSauvegarde({});
+    await envoyerSauvegarde();
+    return cle;
+  }, [envoyerSauvegarde, majSauvegarde]);
+
+  const sauvegarderMaintenant = useCallback((forcer = false) => envoyerSauvegarde(forcer), [envoyerSauvegarde]);
+
+  const restaurerSauvegarde = useCallback(
+    async (saisie: string) => {
+      const cle = deriverCle(saisie);
+      const r = await telecharger(cle);
+      etatSauvegarde.current = { ...nouvelEtat(saisie), version: r.version, derniereLe: r.majLe, durable: r.durable };
+      await appliquerContenu(r.contenu);
+      // Les données viennent d'être reprises de la sauvegarde : rien à renvoyer
+      if (minuterieSauvegarde.current) clearTimeout(minuterieSauvegarde.current);
+      await majSauvegarde({ enAttente: false, documents: Object.keys(r.contenu.fichiers).length });
+    },
+    [appliquerContenu, majSauvegarde],
+  );
+
+  const restaurerDepuisFichier = useCallback(
+    async (saisie: string) => {
+      const cle = deriverCle(saisie);
+      const texte = await choisirFichier();
+      if (texte === null) return false;
+      const contenu = lireFichier(cle, texte);
+      // La sauvegarde en ligne reprend avec cette clé ; si elle contient une version plus récente, l'utilisateur choisira
+      etatSauvegarde.current = nouvelEtat(saisie);
+      await appliquerContenu(contenu);
+      await majSauvegarde({});
+      return true;
+    },
+    [appliquerContenu, majSauvegarde],
+  );
+
+  const exporterSauvegarde = useCallback(async () => {
+    const etat = etatSauvegarde.current;
+    if (!etat) throw new Error('Activez d’abord la sauvegarde.');
+    const { contenu } = await construireContenu(ref.current);
+    await exporterFichier(deriverCle(etat.cle), contenu);
+  }, []);
+
+  const desactiverSauvegarde = useCallback(async () => {
+    const etat = etatSauvegarde.current;
+    if (!etat) return;
+    if (minuterieSauvegarde.current) clearTimeout(minuterieSauvegarde.current);
+    await effacerEnLigne(deriverCle(etat.cle));
+    await majSauvegarde(null);
+  }, [majSauvegarde]);
 
   const enregistrerFiche = useCallback(
     async (type: TypeFiche, fiche: Fiche) => {
@@ -481,6 +683,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       quitterEquipe,
       synchroniserEquipe,
       changerServices,
+      sauvegarde,
+      sauvegardeEnCours,
+      activerSauvegarde,
+      sauvegarderMaintenant,
+      restaurerSauvegarde,
+      restaurerDepuisFichier,
+      exporterSauvegarde,
+      desactiverSauvegarde,
     }),
     [
       donnees,
@@ -502,6 +712,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       quitterEquipe,
       synchroniserEquipe,
       changerServices,
+      sauvegarde,
+      sauvegardeEnCours,
+      activerSauvegarde,
+      sauvegarderMaintenant,
+      restaurerSauvegarde,
+      restaurerDepuisFichier,
+      exporterSauvegarde,
+      desactiverSauvegarde,
     ],
   );
 
