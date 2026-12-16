@@ -4,6 +4,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 
 import { chiffrer, dechiffrer, depuisBase64, deriverCle, type CleDerivee } from './chiffrement';
+import { COFFRE_DISPONIBLE, rangerAuCoffre, uriCoffre } from './coffre';
 import { lireBase64 } from './documents';
 import { partagerFichierTexte } from './fichier';
 import { t } from './i18n';
@@ -114,7 +115,11 @@ export function restaurerDocuments(c: Contenu): Donnees {
     try {
       const octets = depuisBase64(f.base64);
       if (Platform.OS === 'web') {
-        uris.set(id, URL.createObjectURL(new Blob([octets], { type: TYPES_MIME[f.type] ?? 'application/octet-stream' })));
+        const blob = new Blob([octets], { type: TYPES_MIME[f.type] ?? 'application/octet-stream' });
+        if (COFFRE_DISPONIBLE) {
+          rangerAuCoffre(id, blob);
+          uris.set(id, uriCoffre(id));
+        } else uris.set(id, URL.createObjectURL(blob));
       } else {
         const dossier = new Directory(Paths.document, 'documents');
         dossier.create({ idempotent: true });
