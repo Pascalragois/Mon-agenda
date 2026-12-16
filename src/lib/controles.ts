@@ -240,3 +240,25 @@ export function demandeDevis(
   const corps = lignes.join('\n').trim();
   return { sujet, corps, lien: `mailto:?subject=${encodeURIComponent(sujet)}&body=${encodeURIComponent(corps)}` };
 }
+
+/** Un contrôle effectué, avec la fiche de l'équipement concerné. */
+export type PassageFait = PassageControle & { alerte: Alerte; aTemps: boolean; joursRetard: number };
+
+/**
+ * Tous les contrôles effectués, une seule fois chacun : la fiche terminée et le contrôle suivant
+ * portent le même historique. Un contrôle « à temps » est fait au plus tard le lendemain de la date prévue.
+ */
+export function passagesControles(alertes: Alerte[]): PassageFait[] {
+  const vus = new Set<string>();
+  const r: PassageFait[] = [];
+  for (const a of alertes) {
+    for (const p of a.historique ?? []) {
+      const cle = `${a.societeId ?? ''}|${a.categorie ?? ''}|${a.equipement || a.titre}|${p.fait}`;
+      if (vus.has(cle)) continue;
+      vus.add(cle);
+      const retard = p.prevu ? Math.floor((new Date(p.fait).getTime() - new Date(p.prevu).getTime()) / 86_400_000) : 0;
+      r.push({ ...p, alerte: a, aTemps: retard <= 1, joursRetard: Math.max(0, retard) });
+    }
+  }
+  return r.sort((x, y) => x.fait.localeCompare(y.fait));
+}

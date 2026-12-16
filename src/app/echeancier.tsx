@@ -14,6 +14,7 @@ import { partagerPdf } from '@/lib/impression';
 import { partagerFichierOctets } from '@/lib/fichier';
 import { classeurXlsx, MIME_XLSX, type Feuille } from '@/lib/xlsx';
 import { logosDataUri } from '@/lib/logo';
+import { pageRapportAnnuel, rapportAnnuel } from '@/lib/rapportAnnuel';
 import { useStore } from '@/lib/store';
 import { estControle, libellePeriodicite } from '@/lib/controles';
 import type { Alerte, Contrat } from '@/lib/types';
@@ -26,6 +27,8 @@ const limiteISO = (c: Contrat) => dateLimiteResiliation(c)?.toISOString() ?? nul
 export default function Echeancier() {
   const { tout, equipe, profil, societe, societes } = useStore();
   const [filtre, setFiltre] = useState<Filtre>('tous');
+  const anneeCourante = new Date().getFullYear();
+  const [annee, setAnnee] = useState(anneeCourante);
   const SANS_SERVICE = t('Sans service');
 
   const garder = (f: { responsable?: string; service?: string }) =>
@@ -67,17 +70,35 @@ export default function Echeancier() {
   const global = bilan(controles);
   const libelleFiltre =
     filtre === 'moi' ? t('Suivis par {nom}', { nom: equipe?.pseudo ?? t('moi') }) : filtre === 'mes_services' ? t('Mes services') : t('Toute l’entreprise');
+  const nomEntreprise = societe ? societe.nom : plusieurs ? t('Groupe : {noms}', { noms: concernees.map((x) => x.nom).join(', ') }) : (concernees[0]?.nom ?? profil.entreprise);
   const exporterPdf = async () => {
     const logos = await logosDataUri(concernees);
     return partagerPdf(
       pageRegistre({
-        entreprise: societe ? societe.nom : plusieurs ? t('Groupe : {noms}', { noms: concernees.map((x) => x.nom).join(', ') }) : (concernees[0]?.nom ?? profil.entreprise),
+        entreprise: nomEntreprise,
         logos,
         filtre: libelleFiltre,
         groupes: groupes.map((g) => ({ service: g.service, contrats: g.liste, controles: g.controles, bilan: g.bilan })),
       }),
       t('Registre des contrôles et contrats'),
     ).catch(() => undefined);
+  };
+  // Rapport annuel : toutes les fiches Pro du périmètre, terminées et expirées comprises
+  const serviceDe = (f: { service?: string; societeId?: string }) => {
+    const soc = concernees.find((x) => x.id === f.societeId) ?? concernees[0];
+    const services = soc?.equipe?.services ?? [];
+    const s = f.service && services.includes(f.service) ? f.service : SANS_SERVICE;
+    return plusieurs && soc ? `${soc.nom} · ${s}` : s;
+  };
+  const rapport = rapportAnnuel({
+    annee,
+    alertes: tout.alertes.filter((a) => a.espace === 'pro' && dansPerimetre(a)).filter(garder),
+    contrats: tout.contrats.filter((c) => c.espace === 'pro' && dansPerimetre(c)).filter(garder),
+    serviceDe,
+  });
+  const exporterRapport = async () => {
+    const logos = await logosDataUri(concernees);
+    return partagerPdf(pageRapportAnnuel(rapport, { entreprise: nomEntreprise, logos }), t('Rapport annuel {annee}', { annee })).catch(() => undefined);
   };
   const budget = contrats.reduce((s, c) => s + coutAnnuel(c), 0);
   const sous90 = contrats.filter((c) => {
@@ -256,6 +277,33 @@ export default function Echeancier() {
           })}
         </View>
       ))}
+      {contrats.length + controles.length + rapport.passages.length + rapport.resilies.length > 0 && (
+        <>
+          <Titre>{t('Rapport annuel')}</Titre>
+          <Carte>
+            <Choix<number>
+              label={t('Année')}
+              valeur={annee}
+              onChange={setAnnee}
+              options={[anneeCourante, anneeCourante - 1].map((a) => ({ valeur: a, libelle: String(a) }))}
+            />
+            <Text style={styles.carteSousTitre}>
+              {t('{n} contrôle(s) effectué(s), {taux} à temps · {pv} avec PV · {retard} en retard aujourd’hui', {
+                n: rapport.passages.length,
+                taux: rapport.ponctualite == null ? '—' : `${rapport.ponctualite} %`,
+                pv: rapport.avecPv,
+                retard: rapport.enRetard.length,
+              })}
+            </Text>
+            {rapport.resilies.length > 0 && (
+              <Text style={styles.carteSousTitre}>
+                {t('{n} contrat(s) résilié(s) à temps · {montant} évités', { n: rapport.resilies.length, montant: formatMontant(rapport.economies) })}
+              </Text>
+            )}
+            <Bouton label={t('Rapport annuel {annee} en PDF', { annee })} onPress={exporterRapport} />
+          </Carte>
+        </>
+      )}
       {contrats.length + controles.length > 0 && (
         <>
           <Bouton label={t('Registre en PDF (impression, envoi)')} onPress={exporterPdf} />

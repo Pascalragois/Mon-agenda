@@ -1,3 +1,4 @@
+import { passagesControles } from './controles';
 import { coutAnnuel } from './contrats';
 import { regleResiliation } from './fournisseurs';
 import { formatEuros, t } from './i18n';
@@ -57,10 +58,7 @@ export function bilanAnnee(contrats: Contrat[], alertes: Alerte[], aujourdhui = 
   const annee = aujourdhui.getFullYear();
   const cetteAnnee = (iso?: string | null) => !!iso && new Date(iso).getFullYear() === annee;
   const resilies = contrats.filter((c) => cetteAnnee(c.resiliationEnvoyeeLe));
-  let controlesATemps = 0;
-  for (const a of alertes)
-    for (const p of a.historique ?? [])
-      if (cetteAnnee(p.fait) && (!p.prevu || new Date(p.fait).getTime() <= new Date(p.prevu).getTime() + 86_400_000)) controlesATemps++;
+  const controlesATemps = passagesControles(alertes).filter((p) => cetteAnnee(p.fait) && p.aTemps).length;
   return {
     annee,
     economies: resilies.reduce((s, c) => s + economieResiliation(c), 0),
