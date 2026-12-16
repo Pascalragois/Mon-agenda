@@ -3,6 +3,7 @@ import * as Sharing from 'expo-sharing';
 import { Linking, Platform } from 'react-native';
 
 import { nouvelId } from './dates';
+import { t } from './i18n';
 import type { DocumentJoint } from './types';
 
 /** Copie le fichier choisi/photographié dans le dossier de l'app pour qu'il ne soit pas effacé. */
@@ -23,7 +24,7 @@ export function conserverFichier(uri: string, nom: string, type: 'image' | 'pdf'
 }
 
 export function documentTexte(texte: string): DocumentJoint {
-  return { id: nouvelId(), nom: 'Texte copié', type: 'texte', texte, ajouteLe: new Date().toISOString() };
+  return { id: nouvelId(), nom: t('Texte copié'), type: 'texte', texte, ajouteLe: new Date().toISOString() };
 }
 
 export async function lireBase64(uri: string): Promise<string> {

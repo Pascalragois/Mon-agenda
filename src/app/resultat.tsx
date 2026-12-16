@@ -14,6 +14,7 @@ import { estControle, libellePeriodicite } from '@/lib/controles';
 import { offresAcceptees } from '@/lib/consentement';
 import { dateLimiteResiliation, formatMontant } from '@/lib/contrats';
 import { formatDate, formatDateHeure, libelleEcheance } from '@/lib/dates';
+import { t, tx } from '@/lib/i18n';
 import { categorie as infoCategorie, domaine } from '@/lib/nomenclature';
 import { synchroniserLead, synchroniserLeadControle } from '@/lib/offres';
 import { retour } from '@/lib/navigation';
@@ -30,16 +31,16 @@ function Ligne({ icone, texte, fort, couleur }: { icone: Icone; texte: string; f
   );
 }
 
-const SUFFIXE = { mensuel: ' / mois', trimestriel: ' / trimestre', annuel: ' / an', unique: '' } as const;
+const SUFFIXE = { mensuel: tx('{montant} / mois'), trimestriel: tx('{montant} / trimestre'), annuel: tx('{montant} / an'), unique: null } as const;
 
 /** Ce que le lecteur a compris du document, et l'alerte qui sera créée : un geste pour enregistrer. */
 /** « Expire le » pour un papier, « Fin de garantie le » pour un achat… */
-function prefixeDate(categorie: string | undefined, nature: string | undefined) {
+function texteDate(categorie: string | undefined, nature: string | undefined, date: string) {
   const papier = reglePapier(categorie);
-  if (papier?.categorie.startsWith('ADM')) return 'Expire le ';
-  if (papier?.categorie === 'ACH-GAR') return 'Garantie jusqu’au ';
-  if (papier?.categorie === 'ACH-RET') return 'Retour possible jusqu’au ';
-  return nature === 'rappel' ? 'À faire pour le ' : '';
+  if (papier?.categorie.startsWith('ADM')) return t('Expire le {date}', { date });
+  if (papier?.categorie === 'ACH-GAR') return t('Garantie jusqu’au {date}', { date });
+  if (papier?.categorie === 'ACH-RET') return t('Retour possible jusqu’au {date}', { date });
+  return nature === 'rappel' ? t('À faire pour le {date}', { date }) : date;
 }
 
 export default function Resultat() {
@@ -60,7 +61,7 @@ export default function Resultat() {
 
   if (!brouillon) return <Redirect href="/" />;
   const e = brouillon.extraction;
-  const nomDomaine = domaine(e.categorie).libelle;
+  const nomDomaine = t(domaine(e.categorie).libelle);
   // Espace Pro avec une équipe : la fiche est partagée avec les collègues
   const partage = espaceActif === 'pro' && !!equipe;
   // Rattachée à mon premier service, suivie par moi (modifiable avec « Modifier »)
@@ -78,17 +79,17 @@ export default function Resultat() {
     if (limite && rappel) c.dateRappel = rappel.toISOString();
     cible = '/contrat/nouveau';
     if (c.partenaire) lignes.push({ icone: 'business-outline', texte: c.partenaire });
-    if (c.montant != null) lignes.push({ icone: 'wallet-outline', texte: formatMontant(c.montant) + SUFFIXE[c.periodicite] });
-    if (c.dateFin) lignes.push({ icone: 'calendar-outline', texte: `Échéance : ${formatDate(c.dateFin)}${e.contrat?.reconduction_tacite ? ' (reconduction tacite)' : ''}` });
+    if (c.montant != null) lignes.push({ icone: 'wallet-outline', texte: SUFFIXE[c.periodicite] ? t(SUFFIXE[c.periodicite]!, { montant: formatMontant(c.montant) }) : formatMontant(c.montant) });
+    if (c.dateFin) lignes.push({ icone: 'calendar-outline', texte: e.contrat?.reconduction_tacite ? t('Échéance : {date} (reconduction tacite)', { date: formatDate(c.dateFin) }) : t('Échéance : {date}', { date: formatDate(c.dateFin) }) });
     if (limite) {
-      lignes.push({ icone: 'alarm-outline', texte: `À résilier avant le ${formatDate(limite.toISOString())} (${libelleEcheance(limite.toISOString())})`, fort: true, couleur: couleurs.attention });
+      lignes.push({ icone: 'alarm-outline', texte: t('À résilier avant le {date} ({echeance})', { date: formatDate(limite.toISOString()), echeance: libelleEcheance(limite.toISOString()) }), fort: true, couleur: couleurs.attention });
       const quand = rappel ?? rappelContratParDefaut(limite);
-      lignes.push({ icone: 'notifications-outline', texte: `Je vous préviens le ${formatDateHeure(quand.toISOString())}` });
-      choixRappel = { echeance: limite, valeur: quand, presets: PRESETS_CONTRAT, libelle: 'la date limite' };
+      lignes.push({ icone: 'notifications-outline', texte: t('Je vous préviens le {date}', { date: formatDateHeure(quand.toISOString()) }) });
+      choixRappel = { echeance: limite, valeur: quand, presets: PRESETS_CONTRAT, libelle: t('la date limite') };
     } else {
-      lignes.push({ icone: 'checkmark-circle-outline', texte: 'Pas de date limite trouvée : résiliable à tout moment, ou échéance à compléter (Modifier).', couleur: couleurs.succes });
+      lignes.push({ icone: 'checkmark-circle-outline', texte: t('Pas de date limite trouvée : résiliable à tout moment, ou échéance à compléter (Modifier).'), couleur: couleurs.succes });
     }
-    if (c.recevoirOffres) lignes.push({ icone: 'pricetags-outline', texte: `Offres « ${nomDomaine} » activées : des partenaires pourront vous proposer mieux.`, couleur: couleurs.succes });
+    if (c.recevoirOffres) lignes.push({ icone: 'pricetags-outline', texte: t('Offres « {domaine} » activées : des partenaires pourront vous proposer mieux.', { domaine: nomDomaine }), couleur: couleurs.succes });
     enregistrer = async () => {
       await enregistrerContrat(c);
       await synchroniserLead(c, undefined, profil);
@@ -99,7 +100,7 @@ export default function Resultat() {
     lignes = [
       { icone: 'calendar-outline', texte: formatDateHeure(r.date), fort: true },
       ...(r.lieu ? [{ icone: 'location-outline' as Icone, texte: r.lieu }] : []),
-      { icone: 'notifications-outline', texte: 'Rappel 30 minutes avant' },
+      { icone: 'notifications-outline', texte: t('Rappel 30 minutes avant') },
     ];
     enregistrer = () => enregistrerRendezVous(r);
   } else {
@@ -108,18 +109,18 @@ export default function Resultat() {
     if (rappel) a.rappelMinutes = Math.round((echeance.getTime() - rappel.getTime()) / 60000);
     const quand = new Date(echeance.getTime() - (a.rappelMinutes ?? 0) * 60000);
     const controle = estControle(a.categorie);
-    choixRappel = { echeance, valeur: quand, presets: controle ? PRESETS_CONTROLE : PRESETS_ALERTE, libelle: "l'échéance" };
+    choixRappel = { echeance, valeur: quand, presets: controle ? PRESETS_CONTROLE : PRESETS_ALERTE, libelle: t("l'échéance") };
     cible = '/alerte/nouveau';
     const avecHeure = /T\d{2}:\d{2}/.test(e.date ?? '');
     lignes = [
       {
         icone: 'calendar-outline',
-        texte: `${prefixeDate(e.categorie, e.nature)}${avecHeure ? formatDateHeure(a.date) : formatDate(a.date)}`,
+        texte: texteDate(e.categorie, e.nature, avecHeure ? formatDateHeure(a.date) : formatDate(a.date)),
         fort: true,
       },
       ...(a.lieu ? [{ icone: 'location-outline' as Icone, texte: a.lieu }] : []),
-      ...(a.dateLimiteReponse ? [{ icone: 'mail-outline' as Icone, texte: `Répondre avant le ${formatDate(a.dateLimiteReponse)}` }] : []),
-      { icone: 'notifications-outline', texte: `Je vous préviens le ${formatDateHeure(quand.toISOString())}` },
+      ...(a.dateLimiteReponse ? [{ icone: 'mail-outline' as Icone, texte: t('Répondre avant le {date}', { date: formatDate(a.dateLimiteReponse) }) }] : []),
+      { icone: 'notifications-outline', texte: t('Je vous préviens le {date}', { date: formatDateHeure(quand.toISOString()) }) },
     ];
     enregistrer = () => enregistrerAlerte(a);
     if (controle) {
@@ -143,7 +144,7 @@ export default function Resultat() {
       lignes = [
         {
           icone: 'calendar-outline',
-          texte: `Prochain contrôle avant le ${formatDate(a.date)} (${libelleEcheance(a.date)})`,
+          texte: t('Prochain contrôle avant le {date} ({echeance})', { date: formatDate(a.date), echeance: libelleEcheance(a.date) }),
           fort: true,
           couleur: enRetard ? couleurs.danger : couleurs.attention,
         },
@@ -152,24 +153,27 @@ export default function Resultat() {
           ? [
               {
                 icone: 'checkmark-done-outline' as Icone,
-                texte: `Dernier contrôle le ${formatDate(a.dernierControle)}${a.organisme ? ` par ${a.organisme}` : ''}${e.controle?.resultat ? ` · ${e.controle.resultat}` : ''}`,
+                texte:
+                  (a.organisme
+                    ? t('Dernier contrôle le {date} par {organisme}', { date: formatDate(a.dernierControle), organisme: a.organisme })
+                    : t('Dernier contrôle le {date}', { date: formatDate(a.dernierControle) })) + (e.controle?.resultat ? ` · ${e.controle.resultat}` : ''),
               },
             ]
           : []),
-        { icone: 'repeat-outline', texte: `${libellePeriodicite(a.periodiciteMois)} : le suivant sera planifié automatiquement` },
-        { icone: 'notifications-outline', texte: `Je vous préviens le ${formatDateHeure(quand.toISOString())}` },
+        { icone: 'repeat-outline', texte: t('{periodicite} : le suivant sera planifié automatiquement', { periodicite: libellePeriodicite(a.periodiciteMois) }) },
+        { icone: 'notifications-outline', texte: t('Je vous préviens le {date}', { date: formatDateHeure(quand.toISOString()) }) },
       ];
       if (a.recevoirOffres) {
         lignes.push({
           icone: 'pricetags-outline',
-          texte: `Offres « ${nomDomaine} » activées : des organismes partenaires pourront vous proposer un devis.`,
+          texte: t('Offres « {domaine} » activées : des organismes partenaires pourront vous proposer un devis.', { domaine: nomDomaine }),
           couleur: couleurs.succes,
         });
       }
       if (precedent) {
         lignes.push({
           icone: 'swap-horizontal-outline',
-          texte: `Remplace le contrôle prévu le ${formatDate(precedent.date)} (marqué comme fait)`,
+          texte: t('Remplace le contrôle prévu le {date} (marqué comme fait)', { date: formatDate(precedent.date) }),
           couleur: couleurs.succes,
         });
         enregistrer = async () => {
@@ -183,13 +187,20 @@ export default function Resultat() {
     }
   }
 
-  if (partage) lignes.push({ icone: 'people-outline', texte: `Partagé avec l'équipe « ${equipe!.nom} »${affectation.service ? ` · ${affectation.service}` : ''} · suivi par ${equipe!.pseudo}`, couleur: '#0F766E' });
+  if (partage)
+    lignes.push({
+      icone: 'people-outline',
+      texte: affectation.service
+        ? t("Partagé avec l'équipe « {equipe} » · {service} · suivi par {pseudo}", { equipe: equipe!.nom, service: affectation.service, pseudo: equipe!.pseudo })
+        : t("Partagé avec l'équipe « {equipe} » · suivi par {pseudo}", { equipe: equipe!.nom, pseudo: equipe!.pseudo }),
+      couleur: '#0F766E',
+    });
 
   const valider = async () => {
     setEnCours(true);
     await enregistrer();
     setBrouillon(null);
-    setAnnonce(`« ${e.titre} » est dans votre agenda.`);
+    setAnnonce(t('« {titre} » est dans votre agenda.', { titre: e.titre }));
     retour();
   };
 
@@ -198,11 +209,11 @@ export default function Resultat() {
       {espaces.length > 1 && <BandeauEspace espace={espaceActif} />}
       <View style={[styles.ligne, { flexWrap: 'wrap' }]}>
         {e.fournisseur ? (
-          <Badge texte={`Document ${e.fournisseur} reconnu`} couleur={couleurs.succes} />
+          <Badge texte={t('Document {fournisseur} reconnu', { fournisseur: e.fournisseur })} couleur={couleurs.succes} />
         ) : (
-          <Badge texte="Document lu" couleur={couleurs.primaire} />
+          <Badge texte={t('Document lu')} couleur={couleurs.primaire} />
         )}
-        {e.moteur === 'local' && <Badge texte="Lecture rapide" couleur={couleurs.texteDoux} />}
+        {e.moteur === 'local' && <Badge texte={t('Lecture rapide')} couleur={couleurs.texteDoux} />}
       </View>
       <Carte accent={domaine(e.categorie).couleur}>
         <Text style={{ fontSize: 20, fontWeight: '700', color: couleurs.texte }}>{e.titre}</Text>
@@ -217,7 +228,7 @@ export default function Resultat() {
         (changerRappel ? (
           <Carte>
             <ChoixRappel
-              label="Quand voulez-vous être prévenu ?"
+              label={t('Quand voulez-vous être prévenu ?')}
               echeance={choixRappel.echeance}
               valeur={choixRappel.valeur}
               onChange={setRappel}
@@ -226,11 +237,11 @@ export default function Resultat() {
             />
           </Carte>
         ) : (
-          <Bouton label="Changer la date du rappel" variante="secondaire" onPress={() => setChangerRappel(true)} />
+          <Bouton label={t('Changer la date du rappel')} variante="secondaire" onPress={() => setChangerRappel(true)} />
         ))}
       {e.points_a_verifier.length > 0 && (
         <Carte accent={couleurs.attention}>
-          <Text style={styles.carteTitre}>À vérifier</Text>
+          <Text style={styles.carteTitre}>{t('À vérifier')}</Text>
           {e.points_a_verifier.map((p, i) => (
             <Text key={i} style={styles.carteSousTitre}>
               • {p}
@@ -238,9 +249,9 @@ export default function Resultat() {
           ))}
         </Carte>
       )}
-      <Bouton label={enCours ? 'Enregistrement…' : 'Enregistrer et me prévenir'} onPress={valider} desactive={enCours} />
+      <Bouton label={enCours ? t('Enregistrement…') : t('Enregistrer et me prévenir')} onPress={valider} desactive={enCours} />
       <Bouton
-        label="Modifier avant d'enregistrer"
+        label={t("Modifier avant d'enregistrer")}
         variante="secondaire"
         onPress={() => {
           versFormulaire.current = true;

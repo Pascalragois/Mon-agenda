@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { modifierServices } from '@/server/equipes';
+import { tx } from '@/lib/i18n';
 
 const Service = z.string().trim().min(1).max(40);
 const Corps = z
@@ -10,10 +11,10 @@ const Corps = z
 /** Services de l'entreprise et services suivis par le membre (Authorization: Bearer <jeton>). */
 export async function POST(request: Request) {
   const jeton = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
-  if (!jeton) return Response.json({ erreur: 'Non autorisé.' }, { status: 401 });
+  if (!jeton) return Response.json({ erreur: tx('Non autorisé.') }, { status: 401 });
   const corps = Corps.safeParse(await request.json().catch(() => null));
-  if (!corps.success) return Response.json({ erreur: 'Requête invalide.' }, { status: 400 });
+  if (!corps.success) return Response.json({ erreur: tx('Requête invalide.') }, { status: 400 });
   const equipe = await modifierServices(jeton, corps.data);
-  if (!equipe) return Response.json({ erreur: 'Non autorisé.' }, { status: 401 });
+  if (!equipe) return Response.json({ erreur: tx('Non autorisé.') }, { status: 401 });
   return Response.json({ equipe });
 }

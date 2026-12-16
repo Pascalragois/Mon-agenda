@@ -2,11 +2,12 @@ import '@/lib/compat';
 
 import { Stack } from 'expo-router/stack';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 
 import { couleurs } from '@/components/theme';
 import { initialiserNotifications } from '@/lib/notifications';
-import { StoreProvider } from '@/lib/store';
+import { definirLangue, langue, t } from '@/lib/i18n';
+import { StoreProvider, useStore } from '@/lib/store';
 
 export default function RootLayout() {
   useEffect(() => {
@@ -15,8 +16,25 @@ export default function RootLayout() {
 
   return (
     <StoreProvider>
+      <Navigation />
+    </StoreProvider>
+  );
+}
+
+const sansAbonnement = () => () => undefined;
+
+/** Changer de langue redessine toute la navigation (titres compris). */
+function Navigation() {
+  const { profil } = useStore();
+  // Web : la page préparée par le serveur est en français ; la langue choisie s'applique après le chargement
+  const monte = useSyncExternalStore(sansAbonnement, () => true, () => false);
+  definirLangue(monte ? profil.langue : 'fr');
+  const l = langue();
+  return (
+    <>
       <StatusBar style="dark" />
       <Stack
+        key={l}
         screenOptions={{
           headerTintColor: couleurs.primaire,
           headerTitleStyle: { color: couleurs.texte },
@@ -24,24 +42,24 @@ export default function RootLayout() {
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="rendez-vous/[id]" options={{ title: 'Rendez-vous', presentation: 'modal' }} />
-        <Stack.Screen name="alerte/[id]" options={{ title: 'Alerte', presentation: 'modal' }} />
-        <Stack.Screen name="contrat/[id]" options={{ title: 'Contrat', presentation: 'modal' }} />
-        <Stack.Screen name="categories" options={{ title: 'Mes catégories' }} />
-        <Stack.Screen name="nouveau" options={{ title: 'Ajouter', presentation: 'modal' }} />
-        <Stack.Screen name="capture" options={{ title: 'Ajouter un document', presentation: 'modal' }} />
-        <Stack.Screen name="resultat" options={{ title: 'Document lu', presentation: 'modal' }} />
-        <Stack.Screen name="offres" options={{ title: 'Offres pour vous' }} />
-        <Stack.Screen name="equipe" options={{ title: 'Mon équipe Pro' }} />
-        <Stack.Screen name="famille" options={{ title: 'Famille' }} />
-        <Stack.Screen name="donnees" options={{ title: 'Vos données' }} />
-        <Stack.Screen name="echeancier" options={{ title: 'Échéances par service' }} />
-        <Stack.Screen name="resiliation/[id]" options={{ title: 'Lettre de résiliation' }} />
-        <Stack.Screen name="sauvegarde" options={{ title: 'Sauvegarde' }} />
-        <Stack.Screen name="abonnements" options={{ title: 'Mes abonnements' }} />
-        <Stack.Screen name="partage" options={{ title: 'Ajouter à Mon Agenda', presentation: 'modal' }} />
+        <Stack.Screen name="rendez-vous/[id]" options={{ title: t('Rendez-vous'), presentation: 'modal' }} />
+        <Stack.Screen name="alerte/[id]" options={{ title: t('Alerte'), presentation: 'modal' }} />
+        <Stack.Screen name="contrat/[id]" options={{ title: t('Contrat'), presentation: 'modal' }} />
+        <Stack.Screen name="categories" options={{ title: t('Mes catégories') }} />
+        <Stack.Screen name="nouveau" options={{ title: t('Ajouter'), presentation: 'modal' }} />
+        <Stack.Screen name="capture" options={{ title: t('Ajouter un document'), presentation: 'modal' }} />
+        <Stack.Screen name="resultat" options={{ title: t('Document lu'), presentation: 'modal' }} />
+        <Stack.Screen name="offres" options={{ title: t('Offres pour vous') }} />
+        <Stack.Screen name="equipe" options={{ title: t('Mon équipe Pro') }} />
+        <Stack.Screen name="famille" options={{ title: t('Famille') }} />
+        <Stack.Screen name="donnees" options={{ title: t('Vos données') }} />
+        <Stack.Screen name="echeancier" options={{ title: t('Échéances par service') }} />
+        <Stack.Screen name="resiliation/[id]" options={{ title: t('Lettre de résiliation') }} />
+        <Stack.Screen name="sauvegarde" options={{ title: t('Sauvegarde') }} />
+        <Stack.Screen name="abonnements" options={{ title: t('Mes abonnements') }} />
+        <Stack.Screen name="partage" options={{ title: t('Ajouter à Mon Agenda'), presentation: 'modal' }} />
         <Stack.Screen name="bienvenue" options={{ headerShown: false, gestureEnabled: false }} />
       </Stack>
-    </StoreProvider>
+    </>
   );
 }

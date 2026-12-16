@@ -9,6 +9,7 @@ import { Badge, BoutonAjout, BoutonScanner, Carte, Choix, FiltreDomaines, styles
 import { domaine, tousLesDomaines } from '@/lib/nomenclature';
 import { formatDateHeure, libelleEcheance } from '@/lib/dates';
 import { libellePeriodicite } from '@/lib/controles';
+import { t } from '@/lib/i18n';
 import { useStore } from '@/lib/store';
 import type { Priorite } from '@/lib/types';
 
@@ -42,19 +43,19 @@ export default function ListeAlertes() {
         ListHeaderComponent={
           <View style={{ gap: 10 }}>
           <Choix<Filtre>
-            label="Afficher"
+            label={t('Afficher')}
             valeur={filtre}
             onChange={setFiltre}
             options={[
-              { valeur: 'actives', libelle: 'Actives' },
-              { valeur: 'terminees', libelle: 'Terminées' },
+              { valeur: 'actives', libelle: t('Actives') },
+              { valeur: 'terminees', libelle: t('Terminées') },
             ]}
           />
           <FiltreDomaines domaines={domainesPresents} valeur={filtreDomaine} onChange={setFiltreDomaine} />
           {espaceActif === 'pro' && nbControles > 0 && (
             <Pressable onPress={() => router.push('/echeancier')} style={[styles.carte, styles.ligne]}>
               <Ionicons name="checkmark-done-circle-outline" size={20} color="#B91C1C" />
-              <Text style={[styles.carteTitre, { flex: 1 }]}>{nbControles} contrôle(s) obligatoire(s) par service</Text>
+              <Text style={[styles.carteTitre, { flex: 1 }]}>{t('{n} contrôle(s) obligatoire(s) par service', { n: nbControles })}</Text>
               <Ionicons name="chevron-forward" size={18} color={couleurs.texteDoux} />
             </Pressable>
           )}
@@ -67,7 +68,7 @@ export default function ListeAlertes() {
               <View style={styles.ligne}>
                 <Pressable
                   hitSlop={10}
-                  accessibilityLabel={item.terminee ? 'Marquer comme active' : item.periodiciteMois ? 'Contrôle effectué' : 'Marquer comme terminée'}
+                  accessibilityLabel={item.terminee ? t('Marquer comme active') : item.periodiciteMois ? t('Contrôle effectué') : t('Marquer comme terminée')}
                   onPress={() => basculerAlerte(item.id)}
                 >
                   <Ionicons
@@ -95,7 +96,7 @@ export default function ListeAlertes() {
                     </Text>
                   ) : null}
                 </View>
-                {item.priorite === 'haute' && <Badge texte="Urgent" couleur={couleurs.danger} />}
+                {item.priorite === 'haute' && <Badge texte={t('Urgent')} couleur={couleurs.danger} />}
               </View>
             </Carte>
           );
@@ -103,12 +104,12 @@ export default function ListeAlertes() {
         ListEmptyComponent={
           <Vide
             icone="notifications-outline"
-            texte={filtre === 'actives' ? 'Aucune alerte active.\nAppuyez sur + pour en créer une.' : 'Aucune alerte terminée.'}
+            texte={filtre === 'actives' ? t('Aucune alerte active.\nAppuyez sur + pour en créer une.') : t('Aucune alerte terminée.')}
           />
         }
       />
       <BoutonScanner onPress={() => router.push('/capture')} />
-      <BoutonAjout label="Nouvelle alerte" onPress={() => router.push('/alerte/nouveau')} />
+      <BoutonAjout label={t('Nouvelle alerte')} onPress={() => router.push('/alerte/nouveau')} />
     </View>
   );
 }

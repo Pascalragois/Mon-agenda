@@ -6,6 +6,7 @@ import { Platform } from 'react-native';
 import { chiffrer, dechiffrer, depuisBase64, deriverCle, type CleDerivee } from './chiffrement';
 import { lireBase64 } from './documents';
 import { partagerFichierTexte } from './fichier';
+import { t } from './i18n';
 import type { DocumentJoint, Donnees } from './types';
 
 /**
@@ -154,10 +155,10 @@ async function appel<T>(corps: object): Promise<T> {
   try {
     r = await fetch(`${BASE}/api/sauvegarde`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corps) });
   } catch {
-    throw new ErreurSauvegarde('Pas de connexion : la sauvegarde se fera dès le retour du réseau.', 'reseau');
+    throw new ErreurSauvegarde(t('Pas de connexion : la sauvegarde se fera dès le retour du réseau.'), 'reseau');
   }
   const json = await r.json().catch(() => ({}));
-  if (!r.ok) throw new ErreurSauvegarde(json.erreur ?? `Erreur ${r.status}`, json.code, json.majLe);
+  if (!r.ok) throw new ErreurSauvegarde(json.erreur ? t(json.erreur) : t('Erreur {statut}', { statut: r.status }), json.code, json.majLe);
   return json as T;
 }
 
@@ -177,7 +178,7 @@ export function effacerEnLigne(cle: CleDerivee) {
 }
 
 function verifier(c: Contenu): Contenu {
-  if (c?.format !== 'mon-agenda' || !c.donnees) throw new ErreurSauvegarde('Sauvegarde illisible.');
+  if (c?.format !== 'mon-agenda' || !c.donnees) throw new ErreurSauvegarde(t('Sauvegarde illisible.'));
   return { ...c, fichiers: c.fichiers ?? {} };
 }
 
@@ -190,7 +191,7 @@ export async function exporterFichier(cle: CleDerivee, contenu: Contenu) {
   const fichier: FichierSauvegarde = { format: 'mon-agenda-sauvegarde', version: 1, creeLe: contenu.creeLe, contenu: chiffrer(cle, contenu) };
   const texte = JSON.stringify(fichier);
   const nom = `mon-agenda-sauvegarde-${contenu.creeLe.slice(0, 10)}.json`;
-  await partagerFichierTexte(texte, nom, { mime: 'application/json', uti: 'public.json', titre: 'Enregistrer la sauvegarde' });
+  await partagerFichierTexte(texte, nom, { mime: 'application/json', uti: 'public.json', titre: t('Enregistrer la sauvegarde') });
 }
 
 /** Demande un fichier de sauvegarde ; null si l'utilisateur annule. */
@@ -206,9 +207,9 @@ export function lireFichier(cle: CleDerivee, texte: string): Contenu {
   try {
     f = JSON.parse(texte);
   } catch {
-    throw new ErreurSauvegarde('Ce fichier n’est pas une sauvegarde Mon Agenda.');
+    throw new ErreurSauvegarde(t('Ce fichier n’est pas une sauvegarde Mon Agenda.'));
   }
-  if (f?.format !== 'mon-agenda-sauvegarde' || typeof f.contenu !== 'string') throw new ErreurSauvegarde('Ce fichier n’est pas une sauvegarde Mon Agenda.');
+  if (f?.format !== 'mon-agenda-sauvegarde' || typeof f.contenu !== 'string') throw new ErreurSauvegarde(t('Ce fichier n’est pas une sauvegarde Mon Agenda.'));
   return verifier(dechiffrer<Contenu>(cle, f.contenu));
 }
 

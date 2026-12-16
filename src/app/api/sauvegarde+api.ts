@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { ecrireSauvegarde, effacerSauvegarde, lireSauvegarde, TAILLE_MAX } from '@/server/sauvegardes';
 import { stockageDurable } from '@/server/stockage';
+import { tx } from '@/lib/i18n';
 
 /** Identifiant dérivé de la clé de l'utilisateur (64 caractères hexadécimaux). */
 const Id = z.string().regex(/^[a-f0-9]{64}$/);
@@ -24,12 +25,12 @@ const Requete = z.discriminatedUnion('action', [
  */
 export async function POST(request: Request) {
   const corps = Requete.safeParse(await request.json().catch(() => null));
-  if (!corps.success) return Response.json({ erreur: 'Requête de sauvegarde invalide.' }, { status: 400 });
+  if (!corps.success) return Response.json({ erreur: tx('Requête de sauvegarde invalide.') }, { status: 400 });
   const r = corps.data;
 
   if (r.action === 'lire') {
     const s = await lireSauvegarde(r.id);
-    if (!s) return Response.json({ erreur: 'Aucune sauvegarde ne correspond à cette clé.', code: 'introuvable' }, { status: 404 });
+    if (!s) return Response.json({ erreur: tx('Aucune sauvegarde ne correspond à cette clé.'), code: 'introuvable' }, { status: 404 });
     return Response.json({ contenu: s.contenu, version: s.version, majLe: s.majLe, durable: stockageDurable() });
   }
 
@@ -41,7 +42,7 @@ export async function POST(request: Request) {
   const resultat = await ecrireSauvegarde(r.id, r.contenu, r.versionAttendue, r.forcer ?? false);
   if (!resultat.ok) {
     return Response.json(
-      { erreur: 'Une sauvegarde plus récente a été faite depuis un autre appareil.', code: 'conflit', ...resultat.conflit },
+      { erreur: tx('Une sauvegarde plus récente a été faite depuis un autre appareil.'), code: 'conflit', ...resultat.conflit },
       { status: 409 },
     );
   }

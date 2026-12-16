@@ -6,6 +6,7 @@ import { couleurs } from '@/components/theme';
 import { Badge, Bouton, Carte, Choix, styles, Titre, Vide } from '@/components/ui';
 import { COULEURS_STATUT, coutAnnuel, dateLimiteResiliation, formatMontant, LIBELLES_STATUT, statutContrat } from '@/lib/contrats';
 import { formatDate, joursAvant, libelleEcheance } from '@/lib/dates';
+import { t } from '@/lib/i18n';
 import { categorie as infoCategorie } from '@/lib/nomenclature';
 import { bilan, COULEURS_ETAT, etatControle, LIBELLES_ETAT, libelleTaux, pageRegistre } from '@/lib/conformite';
 import { partagerPdf } from '@/lib/impression';
@@ -14,7 +15,6 @@ import { estControle, libellePeriodicite } from '@/lib/controles';
 import type { Alerte, Contrat } from '@/lib/types';
 
 type Filtre = 'tous' | 'mes_services' | 'moi';
-const SANS_SERVICE = 'Sans service';
 
 const limiteISO = (c: Contrat) => dateLimiteResiliation(c)?.toISOString() ?? null;
 
@@ -22,6 +22,7 @@ const limiteISO = (c: Contrat) => dateLimiteResiliation(c)?.toISOString() ?? nul
 export default function Echeancier() {
   const { tout, equipe, profil } = useStore();
   const [filtre, setFiltre] = useState<Filtre>('tous');
+  const SANS_SERVICE = t('Sans service');
 
   const garder = (f: { responsable?: string; service?: string }) =>
     filtre === 'moi'
@@ -45,7 +46,8 @@ export default function Echeancier() {
     .filter((g) => g.liste.length + g.controles.length > 0)
     .map((g) => ({ ...g, bilan: bilan(g.controles) }));
   const global = bilan(controles);
-  const libelleFiltre = filtre === 'moi' ? `Suivis par ${equipe?.pseudo ?? 'moi'}` : filtre === 'mes_services' ? 'Mes services' : 'Toute l’entreprise';
+  const libelleFiltre =
+    filtre === 'moi' ? t('Suivis par {nom}', { nom: equipe?.pseudo ?? t('moi') }) : filtre === 'mes_services' ? t('Mes services') : t('Toute l’entreprise');
   const exporterPdf = () =>
     partagerPdf(
       pageRegistre({
@@ -53,9 +55,9 @@ export default function Echeancier() {
         filtre: libelleFiltre,
         groupes: groupes.map((g) => ({ service: g.service, contrats: g.liste, controles: g.controles, bilan: g.bilan })),
       }),
-      'Registre des contrôles et contrats',
+      t('Registre des contrôles et contrats'),
     ).catch(() => undefined);
-  const budget = contrats.reduce((t, c) => t + coutAnnuel(c), 0);
+  const budget = contrats.reduce((s, c) => s + coutAnnuel(c), 0);
   const sous90 = contrats.filter((c) => {
     const l = limiteISO(c);
     return l && joursAvant(l) >= 0 && joursAvant(l) <= 90;
@@ -64,12 +66,12 @@ export default function Echeancier() {
   const exporter = () => {
     const q = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const lignes = [
-      ['Type', 'Service', 'Contrat / contrôle', 'Catégorie', 'Fournisseur / organisme', 'Référence / équipement', 'Montant', 'Périodicité', 'Coût annuel', 'Échéance', 'Résilier avant', 'Suivi par'],
+      [t('Type'), t('Service'), t('Contrat / contrôle'), t('Catégorie'), t('Fournisseur / organisme'), t('Référence / équipement'), t('Montant'), t('Périodicité'), t('Coût annuel'), t('Échéance'), t('Résilier avant'), t('Suivi par')],
       ...contrats.map((c) => [
-        'Contrat',
+        t('Contrat'),
         c.service ?? '',
         c.nom,
-        infoCategorie(c.categorie).libelle,
+        t(infoCategorie(c.categorie).libelle),
         c.partenaire,
         c.reference,
         c.montant ?? '',
@@ -80,10 +82,10 @@ export default function Echeancier() {
         c.responsable ?? '',
       ]),
       ...controles.map((a: Alerte) => [
-        'Contrôle',
+        t('Contrôle'),
         a.service ?? '',
         a.titre,
-        infoCategorie(a.categorie).libelle,
+        t(infoCategorie(a.categorie).libelle),
         a.organisme ?? '',
         a.equipement ?? '',
         '',
@@ -94,32 +96,32 @@ export default function Echeancier() {
         a.responsable ?? '',
       ]),
     ];
-    Share.share({ title: 'Registre des contrats et contrôles', message: lignes.map((l) => l.map(q).join(';')).join('\n') }).catch(() => undefined);
+    Share.share({ title: t('Registre des contrats et contrôles'), message: lignes.map((l) => l.map(q).join(';')).join('\n') }).catch(() => undefined);
   };
 
   return (
     <ScrollView style={styles.ecran} contentContainerStyle={styles.liste}>
       {equipe && (
         <Choix<Filtre>
-          label="Afficher"
+          label={t('Afficher')}
           valeur={filtre}
           onChange={setFiltre}
           options={[
-            { valeur: 'tous', libelle: 'Toute l’entreprise' },
-            { valeur: 'mes_services', libelle: 'Mes services' },
-            { valeur: 'moi', libelle: 'Suivis par moi' },
+            { valeur: 'tous', libelle: t('Toute l’entreprise') },
+            { valeur: 'mes_services', libelle: t('Mes services') },
+            { valeur: 'moi', libelle: t('Suivis par moi') },
           ]}
         />
       )}
       {controles.length > 0 && (
         <Carte accent={global.retard ? COULEURS_ETAT.retard : global.bientot ? COULEURS_ETAT.bientot : COULEURS_ETAT.ok}>
-          <Text style={styles.carteSousTitre}>Conformité des contrôles obligatoires</Text>
-          <Text accessibilityLabel="Taux de conformité" style={{ fontSize: 30, fontWeight: '800', color: couleurs.texte }}>
+          <Text style={styles.carteSousTitre}>{t('Conformité des contrôles obligatoires')}</Text>
+          <Text accessibilityLabel={t('Taux de conformité')} style={{ fontSize: 30, fontWeight: '800', color: couleurs.texte }}>
             {libelleTaux(global)}
           </Text>
           <View style={[styles.ligne, { flexWrap: 'wrap' }]}>
             {(['retard', 'bientot', 'ok'] as const).map((e) => (
-              <Badge key={e} texte={`${global[e]} ${LIBELLES_ETAT[e].toLowerCase()}`} couleur={COULEURS_ETAT[e]} />
+              <Badge key={e} texte={`${global[e]} ${t(LIBELLES_ETAT[e]).toLowerCase()}`} couleur={COULEURS_ETAT[e]} />
             ))}
           </View>
           {groupes
@@ -129,7 +131,7 @@ export default function Echeancier() {
                 <Text style={[styles.carteSousTitre, { color: couleurs.texte, flex: 1 }]}>{g.service}</Text>
                 <Text style={[styles.carteSousTitre, { color: g.bilan.retard ? COULEURS_ETAT.retard : g.bilan.bientot ? COULEURS_ETAT.bientot : COULEURS_ETAT.ok, fontWeight: '600' }]}>
                   {libelleTaux(g.bilan)}
-                  {g.bilan.retard ? ` · ${g.bilan.retard} en retard` : ''}
+                  {g.bilan.retard ? ' · ' + t('{n} en retard', { n: g.bilan.retard }) : ''}
                 </Text>
               </View>
             ))}
@@ -137,20 +139,24 @@ export default function Echeancier() {
       )}
       <Carte>
         <Text style={styles.carteTitre}>
-          {contrats.length} contrat(s) · {formatMontant(budget)} / an
+          {t('{n} contrat(s) · {montant} / an', { n: contrats.length, montant: formatMontant(budget) })}
         </Text>
         <Text style={[styles.carteSousTitre, sous90 > 0 && { color: couleurs.attention }]}>
-          {sous90} date(s) limite(s) de résiliation dans les 90 jours
+          {t('{n} date(s) limite(s) de résiliation dans les 90 jours', { n: sous90 })}
         </Text>
       </Carte>
       {groupes.length === 0 && (
-        <Vide icone="business-outline" texte={'Aucun contrat ni contrôle Pro.\nScannez un contrat ou un rapport de contrôle depuis l’accueil.'} />
+        <Vide icone="business-outline" texte={t('Aucun contrat ni contrôle Pro.\nScannez un contrat ou un rapport de contrôle depuis l’accueil.')} />
       )}
       {groupes.map((g) => (
         <View key={g.service} style={{ gap: 8 }}>
           <Titre>
-            {g.service} · {g.liste.length} contrat(s) · {formatMontant(g.liste.reduce((t, c) => t + coutAnnuel(c), 0))} / an
-            {g.controles.length > 0 ? ` · ${g.controles.length} contrôle(s)` : ''}
+            {t('{service} · {n} contrat(s) · {montant} / an', {
+              service: g.service,
+              n: g.liste.length,
+              montant: formatMontant(g.liste.reduce((s, c) => s + coutAnnuel(c), 0)),
+            })}
+            {g.controles.length > 0 ? ' · ' + t('{n} contrôle(s)', { n: g.controles.length }) : ''}
           </Titre>
           {g.liste.map((c) => {
             const statut = statutContrat(c);
@@ -159,15 +165,15 @@ export default function Echeancier() {
               <Carte key={c.id} accent={COULEURS_STATUT[statut]} onPress={() => router.push(`/contrat/${c.id}`)}>
                 <View style={styles.ligne}>
                   <Text style={[styles.carteTitre, { flex: 1 }]}>{c.nom}</Text>
-                  <Badge texte={LIBELLES_STATUT[statut]} couleur={COULEURS_STATUT[statut]} />
+                  <Badge texte={t(LIBELLES_STATUT[statut])} couleur={COULEURS_STATUT[statut]} />
                 </View>
                 <Text style={styles.carteSousTitre}>
-                  {[c.partenaire, c.montant != null ? formatMontant(coutAnnuel(c)) + ' / an' : ''].filter(Boolean).join(' · ')}
+                  {[c.partenaire, c.montant != null ? t('{montant} / an', { montant: formatMontant(coutAnnuel(c)) }) : ''].filter(Boolean).join(' · ')}
                 </Text>
                 <Text style={[styles.carteSousTitre, { color: couleurs.texte }]}>
-                  {l ? `Résilier avant le ${formatDate(l)} (${libelleEcheance(l)})` : 'Sans date limite'}
+                  {l ? t('Résilier avant le {date} ({delai})', { date: formatDate(l), delai: libelleEcheance(l) }) : t('Sans date limite')}
                 </Text>
-                <Text style={styles.carteSousTitre}>Suivi par {c.responsable ?? 'personne'}</Text>
+                <Text style={styles.carteSousTitre}>{t('Suivi par {nom}', { nom: c.responsable ?? t('personne') })}</Text>
               </Carte>
             );
           })}
@@ -178,21 +184,22 @@ export default function Echeancier() {
               <Carte key={a.id} accent={COULEURS_ETAT[etat]} onPress={() => router.push(`/alerte/${a.id}`)}>
                 <View style={styles.ligne}>
                   <Text style={[styles.carteTitre, { flex: 1 }]}>{a.titre}</Text>
-                  <Badge texte={etat === 'retard' ? `En retard (${-joursAvant(a.date)} j)` : LIBELLES_ETAT[etat]} couleur={COULEURS_ETAT[etat]} />
+                  <Badge texte={etat === 'retard' ? t('En retard ({n} j)', { n: -joursAvant(a.date) }) : t(LIBELLES_ETAT[etat])} couleur={COULEURS_ETAT[etat]} />
                 </View>
                 <Text style={styles.carteSousTitre}>
-                  {[infoCategorie(a.categorie).libelle, a.organisme, libellePeriodicite(a.periodiciteMois)].filter(Boolean).join(' · ')}
+                  {[t(infoCategorie(a.categorie).libelle), a.organisme, libellePeriodicite(a.periodiciteMois)].filter(Boolean).join(' · ')}
                 </Text>
                 <Text style={[styles.carteSousTitre, { color: couleurs.texte }]}>
-                  Prochain contrôle avant le {formatDate(a.date)} ({libelleEcheance(a.date)})
+                  {t('Prochain contrôle avant le {date} ({delai})', { date: formatDate(a.date), delai: libelleEcheance(a.date) })}
                 </Text>
                 {(dernier || a.dernierControle) && (
                   <Text style={styles.carteSousTitre}>
-                    Dernier fait le {formatDate(dernier?.fait ?? a.dernierControle!)}
-                    {dernier?.par ? ` par ${dernier.par}` : ''}
+                    {dernier?.par
+                      ? t('Dernier fait le {date} par {nom}', { date: formatDate(dernier.fait ?? a.dernierControle!), nom: dernier.par })
+                      : t('Dernier fait le {date}', { date: formatDate(dernier?.fait ?? a.dernierControle!) })}
                   </Text>
                 )}
-                <Text style={styles.carteSousTitre}>Suivi par {a.responsable ?? 'personne'}</Text>
+                <Text style={styles.carteSousTitre}>{t('Suivi par {nom}', { nom: a.responsable ?? t('personne') })}</Text>
               </Carte>
             );
           })}
@@ -200,8 +207,8 @@ export default function Echeancier() {
       ))}
       {contrats.length + controles.length > 0 && (
         <>
-          <Bouton label="Registre en PDF (impression, envoi)" onPress={exporterPdf} />
-          <Bouton label="Exporter le registre (CSV, tableur)" variante="secondaire" onPress={exporter} />
+          <Bouton label={t('Registre en PDF (impression, envoi)')} onPress={exporterPdf} />
+          <Bouton label={t('Exporter le registre (CSV, tableur)')} variante="secondaire" onPress={exporter} />
         </>
       )}
     </ScrollView>

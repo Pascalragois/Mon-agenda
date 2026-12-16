@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
+import { t } from '@/lib/i18n';
 import {
   categorie,
   categoriesDuDomaine,
@@ -57,7 +58,7 @@ export function ChoixCategorie({ valeur, onChange, natures }: Props) {
     if (!libelle.trim()) return;
     if (creation === 'domaine') {
       const d = nouveauDomaine(libelle, couleur, icone, espaceActif);
-      const c = nouvelleCategorie(d.code, 'Général');
+      const c = nouvelleCategorie(d.code, t('Général'));
       await enregistrerNomenclature([...domainesPerso, d], [...categoriesPerso, c]);
       onChange(c.code);
     } else {
@@ -70,7 +71,7 @@ export function ChoixCategorie({ valeur, onChange, natures }: Props) {
 
   return (
     <View style={styles.champ}>
-      <Text style={styles.label}>Catégorie · {valeur}</Text>
+      <Text style={styles.label}>{t('Catégorie · {code}', { code: valeur })}</Text>
       <View style={styles.choix}>
         {domaines.map((d) => {
           const actif = d.code === domaineActif;
@@ -84,35 +85,35 @@ export function ChoixCategorie({ valeur, onChange, natures }: Props) {
               style={[styles.pastille, styles.ligne, { gap: 4 }, actif && { backgroundColor: d.couleur }]}
             >
               <Ionicons name={d.icone as Icone} size={14} color={actif ? '#fff' : d.couleur} />
-              <Text style={[styles.pastilleTexte, actif && { color: '#fff' }]}>{d.libelle}</Text>
+              <Text style={[styles.pastilleTexte, actif && { color: '#fff' }]}>{t(d.libelle)}</Text>
             </Pressable>
           );
         })}
-        <PastilleAjout libelle="Nouveau domaine" onPress={() => setCreation('domaine')} />
+        <PastilleAjout libelle={t('Nouveau domaine')} onPress={() => setCreation('domaine')} />
       </View>
       <View style={[styles.choix, { marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: couleurs.bordure }]}>
         {categoriesDuDomaine(domaineActif).map((c) => {
           const actif = c.code === valeur;
           return (
             <Pressable key={c.code} onPress={() => onChange(c.code)} style={[styles.pastille, actif && styles.pastilleActive]}>
-              <Text style={[styles.pastilleTexte, actif && { color: '#fff' }]}>{c.libelle}</Text>
+              <Text style={[styles.pastilleTexte, actif && { color: '#fff' }]}>{t(c.libelle)}</Text>
             </Pressable>
           );
         })}
-        <PastilleAjout libelle="Nouvelle catégorie" onPress={() => setCreation('categorie')} />
+        <PastilleAjout libelle={t('Nouvelle catégorie')} onPress={() => setCreation('categorie')} />
       </View>
 
       {creation && (
         <View style={{ marginTop: 12, padding: 12, borderRadius: 10, backgroundColor: couleurs.fond, gap: 10 }}>
           <Text style={styles.label}>
-            {creation === 'domaine' ? 'Nouveau domaine' : `Nouvelle catégorie dans « ${domaineDe(valeur).libelle} »`}
+            {creation === 'domaine' ? t('Nouveau domaine') : t('Nouvelle catégorie dans « {domaine} »', { domaine: t(domaineDe(valeur).libelle) })}
           </Text>
           <TextInput
             autoFocus
             value={libelle}
             onChangeText={setLibelle}
             onSubmitEditing={creer}
-            placeholder={creation === 'domaine' ? 'Ex. Sport, Association, Enfants…' : 'Ex. Exposé, Club de foot…'}
+            placeholder={creation === 'domaine' ? t('Ex. Sport, Association, Enfants…') : t('Ex. Exposé, Club de foot…')}
             placeholderTextColor={couleurs.texteDoux}
             style={[styles.input, { backgroundColor: couleurs.carte, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8 }]}
           />
@@ -122,7 +123,7 @@ export function ChoixCategorie({ valeur, onChange, natures }: Props) {
                 {COULEURS_PERSO.map((c) => (
                   <Pressable
                     key={c}
-                    accessibilityLabel={`Couleur ${c}`}
+                    accessibilityLabel={t('Couleur {couleur}', { couleur: c })}
                     onPress={() => setCouleur(c)}
                     style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: c, borderWidth: couleur === c ? 3 : 0, borderColor: couleurs.texte }}
                   />
@@ -132,7 +133,7 @@ export function ChoixCategorie({ valeur, onChange, natures }: Props) {
                 {ICONES_PERSO.map((i) => (
                   <Pressable
                     key={i}
-                    accessibilityLabel={`Icône ${i}`}
+                    accessibilityLabel={t('Icône {icone}', { icone: i })}
                     onPress={() => setIcone(i)}
                     style={[styles.pastille, icone === i && { backgroundColor: couleur }]}
                   >
@@ -144,10 +145,10 @@ export function ChoixCategorie({ valeur, onChange, natures }: Props) {
           )}
           <View style={[styles.ligne, { justifyContent: 'flex-end', gap: 16 }]}>
             <Pressable onPress={fermer}>
-              <Text style={{ color: couleurs.texteDoux, fontWeight: '600' }}>Annuler</Text>
+              <Text style={{ color: couleurs.texteDoux, fontWeight: '600' }}>{t('Annuler')}</Text>
             </Pressable>
             <Pressable onPress={creer} disabled={!libelle.trim()}>
-              <Text style={{ color: libelle.trim() ? couleurs.primaire : couleurs.texteDoux, fontWeight: '700' }}>Créer</Text>
+              <Text style={{ color: libelle.trim() ? couleurs.primaire : couleurs.texteDoux, fontWeight: '700' }}>{t('Créer')}</Text>
             </Pressable>
           </View>
         </View>
@@ -162,7 +163,7 @@ export function PastilleCategorie({ code }: { code?: string }) {
   return (
     <View style={[styles.ligne, { gap: 4 }]}>
       <Ionicons name={d.icone as Icone} size={13} color={d.couleur} />
-      <Text style={{ fontSize: 12, color: d.couleur, fontWeight: '600' }}>{c.libelle}</Text>
+      <Text style={{ fontSize: 12, color: d.couleur, fontWeight: '600' }}>{t(c.libelle)}</Text>
     </View>
   );
 }

@@ -1,7 +1,9 @@
+import { locale, t } from './i18n';
+
 const JOUR = 24 * 60 * 60 * 1000;
 
 export function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString('fr-FR', {
+  return new Date(iso).toLocaleDateString(locale(), {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
@@ -10,11 +12,11 @@ export function formatDate(iso: string) {
 }
 
 export function formatHeure(iso: string) {
-  return new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  return new Date(iso).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 }
 
 export function formatDateHeure(iso: string) {
-  return `${formatDate(iso)} à ${formatHeure(iso)}`;
+  return t('{date} à {heure}', { date: formatDate(iso), heure: formatHeure(iso) });
 }
 
 /** Nombre de jours (arrondi) entre aujourd'hui et la date donnée. Négatif si passée. */
@@ -25,11 +27,11 @@ export function joursAvant(iso: string) {
 
 export function libelleEcheance(iso: string) {
   const j = joursAvant(iso);
-  if (j === 0) return "aujourd'hui";
-  if (j === 1) return 'demain';
-  if (j === -1) return 'hier';
-  if (j > 0) return `dans ${j} jours`;
-  return `il y a ${-j} jours`;
+  if (j === 0) return t("aujourd'hui");
+  if (j === 1) return t('demain');
+  if (j === -1) return t('hier');
+  if (j > 0) return t('dans {n} jours', { n: j });
+  return t('il y a {n} jours', { n: -j });
 }
 
 export function memeJour(a: Date, b: Date) {

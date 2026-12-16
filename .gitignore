@@ -44,3 +44,5 @@ yarn-error.*
 .env
 .env.local
 *.log
+scripts/i18n-cles.json
+scripts/i18n-parts/

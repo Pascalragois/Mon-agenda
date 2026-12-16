@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image, Pressable, Text, View } from 'react-native';
 
 import { ouvrirDocument } from '@/lib/documents';
+import { t } from '@/lib/i18n';
 import type { DocumentJoint } from '@/lib/types';
 import { couleurs } from './theme';
 import { styles } from './ui';
@@ -16,7 +17,7 @@ export function Documents({
   if (documents.length === 0) return null;
   return (
     <View style={styles.champ}>
-      <Text style={styles.label}>Documents ({documents.length})</Text>
+      <Text style={styles.label}>{t('Documents ({n})', { n: documents.length })}</Text>
       <View style={{ gap: 10 }}>
         {documents.map((doc) => (
           <View key={doc.id} style={[styles.ligne, { alignItems: 'flex-start' }]}>
@@ -37,12 +38,12 @@ export function Documents({
                     {doc.texte}
                   </Text>
                 ) : (
-                  <Text style={styles.carteSousTitre}>Appuyer pour ouvrir</Text>
+                  <Text style={styles.carteSousTitre}>{t('Appuyer pour ouvrir')}</Text>
                 )}
               </View>
             </Pressable>
             {onRetirer && (
-              <Pressable hitSlop={10} onPress={() => onRetirer(doc)} accessibilityLabel="Retirer le document">
+              <Pressable hitSlop={10} onPress={() => onRetirer(doc)} accessibilityLabel={t('Retirer le document')}>
                 <Ionicons name="close-circle-outline" size={22} color={couleurs.texteDoux} />
               </Pressable>
             )}

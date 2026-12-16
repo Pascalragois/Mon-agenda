@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { t } from '@/lib/i18n';
 import { couleurs, espace } from './theme';
 
 export function Carte({
@@ -69,7 +70,7 @@ export function BoutonScanner({ onPress }: { onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Scanner un document"
+      accessibilityLabel={t('Scanner un document')}
       onPress={onPress}
       style={({ pressed }) => [styles.fab, styles.fabSecondaire, pressed && { opacity: 0.8 }]}
     >
@@ -88,7 +89,7 @@ export function FiltreDomaines({
   onChange: (v: string | null) => void;
 }) {
   if (domaines.length < 2) return null;
-  const options = [{ code: null as string | null, libelle: 'Tout', couleur: couleurs.primaire }, ...domaines];
+  const options = [{ code: null as string | null, libelle: t('Tout'), couleur: couleurs.primaire }, ...domaines];
   return (
     <View style={styles.choix}>
       {options.map((d) => {

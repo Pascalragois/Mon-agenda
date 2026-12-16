@@ -1,4 +1,4 @@
-import { formatMontant } from './contrats';
+import { t, tx } from './i18n';
 import type { Contrat, Profil } from './types';
 
 /**
@@ -8,46 +8,58 @@ import type { Contrat, Profil } from './types';
  */
 export type Motif = 'echeance' | 'hamon' | 'telecom' | 'energie' | 'emprunteur' | 'bail' | 'libre' | 'pro';
 
+/** Libellé et conseil traduits au moment de la lecture (la lettre elle-même reste en français). */
+const motif = (valeur: Motif, libelle: string, conseil: string) => ({
+  valeur,
+  get libelle() {
+    return t(libelle);
+  },
+  get conseil() {
+    return t(conseil);
+  },
+});
+
 export const MOTIFS: { valeur: Motif; libelle: string; conseil: string }[] = [
-  {
-    valeur: 'echeance',
-    libelle: 'À l’échéance',
-    conseil: 'Le contrat s’arrête à sa date d’échéance. Envoyez la lettre avant la date limite, préavis compris.',
-  },
-  {
-    valeur: 'hamon',
-    libelle: 'Assurance de plus d’un an (loi Hamon)',
-    conseil:
-      'Après un an de contrat, une assurance auto, habitation ou santé se résilie à tout moment, avec effet un mois après réception. Si vous changez d’assureur en auto ou habitation, le nouvel assureur peut s’en charger pour vous.',
-  },
-  {
-    valeur: 'telecom',
-    libelle: 'Box, mobile, ligne fixe',
-    conseil:
-      'Si vous partez chez un autre opérateur en gardant votre numéro (code RIO), le nouvel opérateur résilie pour vous : ce courrier est inutile. Après 12 mois d’engagement, les frais sont plafonnés au quart des mois restants.',
-  },
-  {
-    valeur: 'energie',
-    libelle: 'Électricité ou gaz',
-    conseil: 'Résiliable à tout moment et sans frais. Si vous changez de fournisseur, le nouveau s’occupe de la résiliation.',
-  },
-  {
-    valeur: 'emprunteur',
-    libelle: 'Assurance emprunteur (loi Lemoine)',
-    conseil:
-      'Résiliable à tout moment, à condition d’avoir un nouveau contrat aux garanties équivalentes. Envoyez la demande à votre banque et à votre assureur.',
-  },
-  {
-    valeur: 'bail',
-    libelle: 'Congé du logement (locataire)',
-    conseil: 'Préavis de 3 mois, ou 1 mois en zone tendue ou logement meublé. Le préavis court à partir de la réception par le propriétaire.',
-  },
-  { valeur: 'libre', libelle: 'Résiliation simple', conseil: 'Pour un contrat sans engagement ou résiliable à tout moment.' },
-  {
-    valeur: 'pro',
-    libelle: 'Contrat professionnel',
-    conseil: 'Entre professionnels, les conditions générales du contrat s’appliquent : respectez le préavis et la forme prévus.',
-  },
+  motif(
+    'echeance',
+    tx('À l’échéance'),
+    tx('Le contrat s’arrête à sa date d’échéance. Envoyez la lettre avant la date limite, préavis compris.'),
+  ),
+  motif(
+    'hamon',
+    tx('Assurance de plus d’un an (loi Hamon)'),
+    tx('Après un an de contrat, une assurance auto, habitation ou santé se résilie à tout moment, avec effet un mois après réception. Si vous changez d’assureur en auto ou habitation, le nouvel assureur peut s’en charger pour vous.'),
+  ),
+  motif(
+    'telecom',
+    tx('Box, mobile, ligne fixe'),
+    tx('Si vous partez chez un autre opérateur en gardant votre numéro (code RIO), le nouvel opérateur résilie pour vous : ce courrier est inutile. Après 12 mois d’engagement, les frais sont plafonnés au quart des mois restants.'),
+  ),
+  motif(
+    'energie',
+    tx('Électricité ou gaz'),
+    tx('Résiliable à tout moment et sans frais. Si vous changez de fournisseur, le nouveau s’occupe de la résiliation.'),
+  ),
+  motif(
+    'emprunteur',
+    tx('Assurance emprunteur (loi Lemoine)'),
+    tx('Résiliable à tout moment, à condition d’avoir un nouveau contrat aux garanties équivalentes. Envoyez la demande à votre banque et à votre assureur.'),
+  ),
+  motif(
+    'bail',
+    tx('Congé du logement (locataire)'),
+    tx('Préavis de 3 mois, ou 1 mois en zone tendue ou logement meublé. Le préavis court à partir de la réception par le propriétaire.'),
+  ),
+  motif(
+    'libre',
+    tx('Résiliation simple'),
+    tx('Pour un contrat sans engagement ou résiliable à tout moment.'),
+  ),
+  motif(
+    'pro',
+    tx('Contrat professionnel'),
+    tx('Entre professionnels, les conditions générales du contrat s’appliquent : respectez le préavis et la forme prévus.'),
+  ),
 ];
 
 const UN_AN = 365 * 86_400_000;
@@ -77,7 +89,9 @@ export const coordonneesDuProfil = (p: Profil): Coordonnees => ({
   entreprise: p.entreprise,
 });
 
+// Le corps de la lettre reste en français (adressée à une entreprise française) : date et montant au format français
 const dateLongue = (d: Date | string) => new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+const montantFr = (n: number) => n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
 
 function paragraphe(m: Motif, c: Contrat, nous: boolean): string {
   /** Choisit la forme « je » ou « nous » (lettre d'entreprise). */
@@ -135,7 +149,7 @@ export function texteLettre(c: Contrat, m: Motif, moi: Coordonnees, aujourdhui =
   const destinataire = [c.partenaire || 'Service clients', 'Service résiliation'].join('\n');
   const lieu = moi.ville ? `À ${moi.ville}, le ${dateLongue(aujourdhui)}` : `Le ${dateLongue(aujourdhui)}`;
   const objet = `Objet : résiliation du contrat « ${c.nom} »${c.reference ? ` n° ${c.reference}` : ''}`;
-  const montant = c.montant != null ? `\nMontant actuel : ${formatMontant(c.montant)}` : '';
+  const montant = c.montant != null ? `\nMontant actuel : ${montantFr(c.montant)}` : '';
   const confirmation =
     m === 'bail'
       ? ''

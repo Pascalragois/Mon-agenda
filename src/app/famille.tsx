@@ -6,6 +6,7 @@ import { confirmer } from '@/components/confirmer';
 import { couleurs } from '@/components/theme';
 import { Bouton, Carte, Champ, Formulaire, styles, Titre } from '@/components/ui';
 import { formatDateHeure } from '@/lib/dates';
+import { t } from '@/lib/i18n';
 import { creerEquipe, rejoindreEquipe } from '@/lib/equipe';
 import { useStore } from '@/lib/store';
 
@@ -18,7 +19,7 @@ const COULEUR = '#9333EA';
  */
 export default function Famille() {
   const { famille, profil, tout, installerFamille, quitterFamille, synchroniserEquipe } = useStore();
-  const [nom, setNom] = useState(profil.nom ? `Famille ${profil.nom}` : '');
+  const [nom, setNom] = useState(profil.nom ? t('Famille {nom}', { nom: profil.nom }) : '');
   const [pseudo, setPseudo] = useState(profil.prenom || profil.pseudo);
   const [code, setCode] = useState('');
   const [message, setMessage] = useState<string | null>(null);
@@ -30,7 +31,7 @@ export default function Famille() {
     try {
       await action();
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : 'Action impossible.');
+      setMessage(e instanceof Error ? e.message : t('Action impossible.'));
     } finally {
       setEnCours(false);
     }
@@ -40,27 +41,26 @@ export default function Famille() {
     return (
       <Formulaire>
         <Text style={[styles.carteSousTitre, { fontSize: 15 }]}>
-          Partagez avec votre conjoint, vos enfants ou vos parents les rendez-vous, devoirs, papiers à renouveler et factures du foyer.
-          Chacun voit les fiches partagées, peut les modifier, et le rappel arrive à la personne concernée.
+          {t('Partagez avec votre conjoint, vos enfants ou vos parents les rendez-vous, devoirs, papiers à renouveler et factures du foyer. Chacun voit les fiches partagées, peut les modifier, et le rappel arrive à la personne concernée.')}
         </Text>
         <Carte>
-          <Text style={styles.carteSousTitre}>🔒 Rien n&apos;est partagé automatiquement : vous choisissez fiche par fiche (« Partager avec la famille »).</Text>
-          <Text style={styles.carteSousTitre}>💼 Votre espace Pro n&apos;est jamais visible par la famille.</Text>
+          <Text style={styles.carteSousTitre}>🔒 {t("Rien n'est partagé automatiquement : vous choisissez fiche par fiche (« Partager avec la famille »).")}</Text>
+          <Text style={styles.carteSousTitre}>💼 {t("Votre espace Pro n'est jamais visible par la famille.")}</Text>
         </Carte>
-        <Champ label="Votre prénom (visible par la famille) *" value={pseudo} onChangeText={setPseudo} placeholder="Ex. Marie" />
+        <Champ label={t('Votre prénom (visible par la famille) *')} value={pseudo} onChangeText={setPseudo} placeholder={t('Ex. Marie')} />
 
-        <Titre>Créer l&apos;espace Famille</Titre>
-        <Champ label="Nom de la famille" value={nom} onChangeText={setNom} placeholder="Ex. Famille Durand" />
+        <Titre>{t('Créer l\'espace Famille')}</Titre>
+        <Champ label={t('Nom de la famille')} value={nom} onChangeText={setNom} placeholder={t('Ex. Famille Durand')} />
         <Bouton
-          label="Créer ma famille"
+          label={t('Créer ma famille')}
           desactive={enCours || nom.trim().length < 2 || !pseudo.trim()}
           onPress={() => agir(async () => installerFamille(await creerEquipe(nom.trim(), pseudo.trim()), false))}
         />
 
-        <Titre>Rejoindre ma famille</Titre>
-        <Champ label="Code reçu d'un proche" value={code} onChangeText={setCode} autoCapitalize="characters" placeholder="ABCD-2345" />
+        <Titre>{t('Rejoindre ma famille')}</Titre>
+        <Champ label={t('Code reçu d\'un proche')} value={code} onChangeText={setCode} autoCapitalize="characters" placeholder="ABCD-2345" />
         <Bouton
-          label="Rejoindre"
+          label={t('Rejoindre')}
           variante="secondaire"
           desactive={enCours || code.replace(/[^A-Za-z0-9]/g, '').length < 8 || !pseudo.trim()}
           onPress={() => agir(async () => installerFamille(await rejoindreEquipe(code.replace(/[^A-Za-z0-9]/g, ''), pseudo.trim()), false))}
@@ -84,45 +84,47 @@ export default function Famille() {
         {famille.membres.map((m) => (
           <Text key={m} style={styles.carteSousTitre}>
             {m}
-            {m === famille.pseudo ? ' (moi)' : ''} · {partagees.filter((x) => x.responsable === m).length} fiche(s) pour {m === famille.pseudo ? 'moi' : m}
+            {m === famille.pseudo ? ' ' + t('(moi)') : ''} ·{' '}
+            {m === famille.pseudo
+              ? t('{n} fiche(s) pour moi', { n: partagees.filter((x) => x.responsable === m).length })
+              : t('{n} fiche(s) pour {nom}', { n: partagees.filter((x) => x.responsable === m).length, nom: m })}
           </Text>
         ))}
         <Text style={styles.carteSousTitre}>
-          {partagees.length} fiche(s) partagée(s), dont {pourMoi} pour moi
+          {t('{n} fiche(s) partagée(s), dont {moi} pour moi', { n: partagees.length, moi: pourMoi })}
         </Text>
       </Carte>
       <Text style={[styles.carteSousTitre, { paddingHorizontal: 4 }]}>
-        Pour partager une fiche : ouvrez-la, activez « Partager avec la famille » et choisissez pour qui. Sans choix, toute la famille
-        reçoit le rappel.
+        {t('Pour partager une fiche : ouvrez-la, activez « Partager avec la famille » et choisissez pour qui. Sans choix, toute la famille reçoit le rappel.')}
       </Text>
 
-      <Titre>Inviter un proche</Titre>
+      <Titre>{t('Inviter un proche')}</Titre>
       <Carte>
-        <Text style={styles.carteSousTitre}>Code de la famille</Text>
-        <Text selectable accessibilityLabel="Code de la famille" style={{ fontSize: 28, fontWeight: '800', letterSpacing: 2, color: couleurs.texte }}>
+        <Text style={styles.carteSousTitre}>{t('Code de la famille')}</Text>
+        <Text selectable accessibilityLabel={t('Code de la famille')} style={{ fontSize: 28, fontWeight: '800', letterSpacing: 2, color: couleurs.texte }}>
           {formatCode(famille.code)}
         </Text>
         <Bouton
-          label="Envoyer le code"
+          label={t('Envoyer le code')}
           onPress={() =>
             Share.share({
-              message: `Rejoins « ${famille.nom} » sur Mon Agenda : Profil › Famille › Rejoindre, code ${formatCode(famille.code)}`,
+              message: t('Rejoins « {nom} » sur Mon Agenda : Profil › Famille › Rejoindre, code {code}', { nom: famille.nom, code: formatCode(famille.code) }),
             }).catch(() => undefined)
           }
         />
-        <Text style={[styles.carteSousTitre, { fontSize: 13 }]}>Ne transmettez ce code qu&apos;à vos proches : il donne accès aux fiches partagées.</Text>
+        <Text style={[styles.carteSousTitre, { fontSize: 13 }]}>{t("Ne transmettez ce code qu'à vos proches : il donne accès aux fiches partagées.")}</Text>
       </Carte>
 
       <Text style={[styles.carteSousTitre, { paddingHorizontal: 4 }]}>
-        {famille.synchroniseLe ? `Synchronisé le ${formatDateHeure(famille.synchroniseLe)}` : 'Pas encore synchronisé'}
+        {famille.synchroniseLe ? t('Synchronisé le {date}', { date: formatDateHeure(famille.synchroniseLe) }) : t('Pas encore synchronisé')}
       </Text>
-      <Bouton label="Synchroniser maintenant" variante="secondaire" desactive={enCours} onPress={() => agir(synchroniserEquipe)} />
+      <Bouton label={t('Synchroniser maintenant')} variante="secondaire" desactive={enCours} onPress={() => agir(synchroniserEquipe)} />
       <Bouton
-        label="Quitter la famille"
+        label={t('Quitter la famille')}
         variante="danger"
         desactive={enCours}
         onPress={async () => {
-          if (await confirmer('Quitter la famille ?', 'Les fiches de vos proches seront retirées de ce téléphone. Les vôtres restent, sans être partagées.', 'Quitter')) {
+          if (await confirmer(t('Quitter la famille ?'), t('Les fiches de vos proches seront retirées de ce téléphone. Les vôtres restent, sans être partagées.'), t('Quitter'))) {
             await agir(quitterFamille);
           }
         }}

@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, Text, View } from 'react-native';
 
+import { t } from '@/lib/i18n';
 import { ESPACES, type Espace } from '@/lib/nomenclature';
 import { useStore } from '@/lib/store';
 
@@ -22,7 +23,7 @@ export function SelecteurEspace() {
             key={e}
             accessibilityRole="tab"
             accessibilityState={{ selected: actif }}
-            accessibilityLabel={`Espace ${libelle}`}
+            accessibilityLabel={t('Espace {nom}', { nom: t(libelle) })}
             onPress={() => changerEspace(e)}
             style={{
               flexDirection: 'row',
@@ -35,7 +36,7 @@ export function SelecteurEspace() {
             }}
           >
             <Ionicons name={icone as keyof typeof Ionicons.glyphMap} size={14} color={actif ? '#fff' : '#475569'} />
-            <Text style={{ fontSize: 14, fontWeight: '700', color: actif ? '#fff' : '#475569' }}>{libelle}</Text>
+            <Text style={{ fontSize: 14, fontWeight: '700', color: actif ? '#fff' : '#475569' }}>{t(libelle)}</Text>
           </Pressable>
         );
       })}
@@ -49,7 +50,7 @@ export function BandeauEspace({ espace }: { espace: Espace }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, backgroundColor: couleur + '1A' }}>
       <Ionicons name={icone as keyof typeof Ionicons.glyphMap} size={14} color={couleur} />
-      <Text style={{ color: couleur, fontWeight: '700', fontSize: 13 }}>Espace {libelle}</Text>
+      <Text style={{ color: couleur, fontWeight: '700', fontSize: 13 }}>{t('Espace {nom}', { nom: t(libelle) })}</Text>
     </View>
   );
 }

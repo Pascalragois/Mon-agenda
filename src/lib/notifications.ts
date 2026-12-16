@@ -6,6 +6,7 @@ import { Platform } from 'react-native';
 import { dateLimiteResiliation, dateRappelContrat } from './contrats';
 import { estControle } from './controles';
 import { formatDate, formatHeure } from './dates';
+import { t } from './i18n';
 import { JOURS_SUIVI_RESILIATION } from './resiliation';
 import { JOURS_RESUMES, notificationResume, resumeJour, type ReglageResume } from './resume';
 import type { Alerte, Contrat, RendezVous } from './types';
@@ -25,7 +26,7 @@ export async function initialiserNotifications() {
   });
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync(CANAL, {
-      name: 'Rappels',
+      name: t('Rappels'),
       importance: AndroidImportance.HIGH,
     });
   }
@@ -83,8 +84,9 @@ const apres = (iso: string, jours: number) => {
 export function planifierRendezVous(rdv: RendezVous) {
   if (rdv.rappelMinutes == null) return Promise.resolve(null);
   const quand = new Date(new Date(rdv.date).getTime() - rdv.rappelMinutes * 60 * 1000);
-  const lieu = rdv.lieu ? ` — ${rdv.lieu}` : '';
-  return planifier(`${rdv.espace === 'pro' ? '💼 ' : ''}📅 ${rdv.titre}`, `Rendez-vous à ${formatHeure(rdv.date)}${lieu}`, quand);
+  const heure = formatHeure(rdv.date);
+  const corps = rdv.lieu ? t('Rendez-vous à {heure} — {lieu}', { heure, lieu: rdv.lieu }) : t('Rendez-vous à {heure}', { heure });
+  return planifier(`${rdv.espace === 'pro' ? '💼 ' : ''}📅 ${rdv.titre}`, corps, quand);
 }
 
 /**
@@ -93,22 +95,31 @@ export function planifierRendezVous(rdv: RendezVous) {
  */
 export function planifierAlerte(a: Alerte, mode: 'normal' | 'escalade' = 'normal') {
   if (a.terminee) return Promise.resolve(null);
-  const qui = [a.service, a.responsable && `suivi par ${a.responsable}`].filter(Boolean).join(', ');
+  const qui = [a.service, a.responsable && t('suivi par {nom}', { nom: a.responsable })].filter(Boolean).join(', ');
   if (mode === 'escalade') {
     if (!estControle(a.categorie)) return Promise.resolve(null);
-    return planifier(`⚠️ Contrôle en retard : ${a.titre}`, `Pas fait depuis ${JOURS_ESCALADE} jours${qui ? ` (${qui})` : ''}. Échéance : ${formatDate(a.date)}.`, apres(a.date, JOURS_ESCALADE));
+    const date = formatDate(a.date);
+    return planifier(
+      t('⚠️ Contrôle en retard : {titre}', { titre: a.titre }),
+      qui
+        ? t('Pas fait depuis {n} jours ({qui}). Échéance : {date}.', { n: JOURS_ESCALADE, qui, date })
+        : t('Pas fait depuis {n} jours. Échéance : {date}.', { n: JOURS_ESCALADE, date }),
+      apres(a.date, JOURS_ESCALADE),
+    );
   }
   const avant = a.rappelMinutes ?? 0;
   const quand = new Date(new Date(a.date).getTime() - avant * 60 * 1000);
-  const corps = avant > 0 ? `Échéance : ${formatDate(a.date)} à ${formatHeure(a.date)}` : a.notes.split('\n')[0] || 'Alerte';
+  const corps = avant > 0 ? t('Échéance : {date} à {heure}', { date: formatDate(a.date), heure: formatHeure(a.date) }) : a.notes.split('\n')[0] || t('Alerte');
   const rappel = planifier(`${a.espace === 'pro' ? '💼 ' : ''}🔔 ${a.titre}`, corps, quand);
   if (!estControle(a.categorie)) return rappel;
   return plusieurs([
     rappel,
     ...RELANCES_CONTROLE.map((j) =>
       planifier(
-        `⚠️ ${j === 1 ? 'Contrôle en retard' : `Toujours en retard (${j} jours)`} : ${a.titre}`,
-        `L'échéance était le ${formatDate(a.date)}. Une fois fait, touchez « Contrôle effectué ».`,
+        j === 1
+          ? t('⚠️ Contrôle en retard : {titre}', { titre: a.titre })
+          : t('⚠️ Toujours en retard ({n} jours) : {titre}', { n: j, titre: a.titre }),
+        t("L'échéance était le {date}. Une fois fait, touchez « Contrôle effectué ».", { date: formatDate(a.date) }),
         apres(a.date, j),
       ),
     ),
@@ -121,14 +132,20 @@ export function planifierContrat(c: Contrat) {
   if (c.resiliationEnvoyeeLe) {
     const suivi = new Date(new Date(c.resiliationEnvoyeeLe).getTime() + JOURS_SUIVI_RESILIATION * 86_400_000);
     suivi.setHours(9, 0, 0, 0);
-    return planifier(`📄 Résiliation « ${c.nom} »`, `Avez-vous reçu la confirmation de ${c.partenaire || 'votre fournisseur'} ?`, suivi);
+    return planifier(
+      t('📄 Résiliation « {nom} »', { nom: c.nom }),
+      c.partenaire
+        ? t('Avez-vous reçu la confirmation de {fournisseur} ?', { fournisseur: c.partenaire })
+        : t('Avez-vous reçu la confirmation de votre fournisseur ?'),
+      suivi,
+    );
   }
   const limite = dateLimiteResiliation(c);
   const quand = dateRappelContrat(c);
   if (!limite || !quand) return Promise.resolve(null);
   return planifier(
-    `${c.espace === 'pro' ? '💼 ' : ''}📄 Contrat « ${c.nom} »`,
-    `Date limite de résiliation le ${formatDate(limite.toISOString())}`,
+    `${c.espace === 'pro' ? '💼 ' : ''}${t('📄 Contrat « {nom} »', { nom: c.nom })}`,
+    t('Date limite de résiliation le {date}', { date: formatDate(limite.toISOString()) }),
     quand,
   );
 }

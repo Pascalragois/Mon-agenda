@@ -5,6 +5,7 @@ import { Platform, Pressable, Text, TextInput, View } from 'react-native';
 
 import { elementsAgenda } from '@/lib/agenda';
 import { formatDate, formatHeure } from '@/lib/dates';
+import { locale, t } from '@/lib/i18n';
 import { useStore } from '@/lib/store';
 import { Calendrier } from './Calendrier';
 import { couleurs } from './theme';
@@ -27,8 +28,8 @@ function versTexte(d: Date, avecHeure: boolean) {
 }
 
 /** Accepte 16/12/2026, 16/12/2026 09:00, 16-12-2026 9h30 (et l'ancien format 2026-12-16 09:00). */
-function depuisTexte(t: string, heureParDefaut: { h: number; m: number }): Date | null {
-  const s = t.trim();
+function depuisTexte(saisie: string, heureParDefaut: { h: number; m: number }): Date | null {
+  const s = saisie.trim();
   const fr = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})(?:\s+(?:à\s+)?(\d{1,2})\s*[:h]\s*(\d{2})?)?$/i);
   const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?$/);
   const [j, mo, a, h, mi] = fr ? [fr[1], fr[2], fr[3], fr[4], fr[5]] : iso ? [iso[3], iso[2], iso[1], iso[4], iso[5]] : [];
@@ -36,6 +37,8 @@ function depuisTexte(t: string, heureParDefaut: { h: number; m: number }): Date 
   const d = new Date(+a!, +mo! - 1, +j, h ? +h : heureParDefaut.h, h ? (mi ? +mi : 0) : heureParDefaut.m);
   return isNaN(d.getTime()) || d.getDate() !== +j || +(h ?? 0) > 23 ? null : d;
 }
+
+const dateLongue = (d: Date) => d.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
 const HEURES = ['08:00', '09:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00'];
 
@@ -58,7 +61,7 @@ export function ChampDate({ label, valeur, onChange, avecHeure = true }: Props) 
           value={valeur}
           mode="date"
           display="compact"
-          locale="fr-FR"
+          locale={locale()}
           onValueChange={(_, d) => fusionner(d, 'date')}
         />
         {avecHeure && (
@@ -66,7 +69,7 @@ export function ChampDate({ label, valeur, onChange, avecHeure = true }: Props) 
             value={valeur}
             mode="time"
             display="compact"
-            locale="fr-FR"
+            locale={locale()}
             onValueChange={(_, d) => fusionner(d, 'time')}
           />
         )}
@@ -127,30 +130,33 @@ function ChampDateWeb({ label, valeur, onChange, avecHeure = true }: Props) {
         <TextInput
           accessibilityLabel={label}
           value={texte}
-          placeholder={avecHeure ? 'JJ/MM/AAAA HH:MM' : 'JJ/MM/AAAA'}
+          placeholder={avecHeure ? t('JJ/MM/AAAA HH:MM') : t('JJ/MM/AAAA')}
           placeholderTextColor={couleurs.texteDoux}
-          onChangeText={(t) => {
-            setTexte(t);
-            const d = depuisTexte(t, { h: valeur.getHours(), m: valeur.getMinutes() });
+          onChangeText={(saisie) => {
+            setTexte(saisie);
+            const d = depuisTexte(saisie, { h: valeur.getHours(), m: valeur.getMinutes() });
             if (d) onChange(d);
           }}
           style={[styles.input, { flex: 1 }, !valide && { color: couleurs.danger }]}
         />
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={ouvert ? 'Fermer le calendrier' : 'Ouvrir le calendrier'}
+          accessibilityLabel={ouvert ? t('Fermer le calendrier') : t('Ouvrir le calendrier')}
           onPress={() => setOuvert((o) => !o)}
           style={[styles.pastille, styles.ligne, ouvert && styles.pastilleActive, { gap: 6 }]}
         >
           <Ionicons name="calendar-outline" size={18} color={ouvert ? '#fff' : couleurs.primaire} />
-          <Text style={[styles.pastilleTexte, ouvert && { color: '#fff', fontWeight: '600' }]}>Calendrier</Text>
+          <Text style={[styles.pastilleTexte, ouvert && { color: '#fff', fontWeight: '600' }]}>{t('Calendrier')}</Text>
         </Pressable>
       </View>
       <Text style={[styles.carteSousTitre, { marginTop: 4 }]}>
         {valide
-          ? valeur.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) +
-            (avecHeure ? ` à ${formatHeure(valeur.toISOString())}` : '')
-          : `Date non reconnue : écrivez-la sous la forme ${avecHeure ? '16/12/2026 09:00' : '16/12/2026'}, ou choisissez-la dans le calendrier.`}
+          ? avecHeure
+            ? t('{date} à {heure}', { date: dateLongue(valeur), heure: formatHeure(valeur.toISOString()) })
+            : dateLongue(valeur)
+          : t('Date non reconnue : écrivez-la sous la forme {exemple}, ou choisissez-la dans le calendrier.', {
+              exemple: avecHeure ? '16/12/2026 09:00' : '16/12/2026',
+            })}
       </Text>
       {ouvert && (
         <>

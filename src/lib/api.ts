@@ -4,6 +4,7 @@ import { lireTexte } from './lecteur';
 import { dateLimiteResiliation } from './contrats';
 import { dansEspace, domaine, toutesLesCategories, type Espace } from './nomenclature';
 import { controleVehicule } from './controles';
+import { t } from './i18n';
 import type { Alerte, Contrat, Extraction, Profil } from './types';
 
 /**
@@ -20,10 +21,11 @@ async function appel<T>(chemin: string, init?: RequestInit): Promise<T> {
       headers: { 'content-type': 'application/json', ...init?.headers },
     });
   } catch {
-    throw new Error('Pas de connexion au serveur.');
+    throw new Error(t('Pas de connexion au serveur.'));
   }
   const corps = await reponse.json().catch(() => ({}));
-  if (!reponse.ok) throw new Error(corps.erreur ?? `Erreur ${reponse.status}`);
+  // Message du serveur (en français) : traduit s'il est connu
+  if (!reponse.ok) throw new Error(corps.erreur ? t(corps.erreur) : t('Erreur {statut}', { statut: reponse.status }));
   return corps as T;
 }
 
@@ -75,14 +77,17 @@ export type Offre = {
   demo: boolean;
 };
 
+/** Les offres de démonstration du serveur sont en français : traduites ici si le texte est connu. */
+const traduireOffre = (o: Offre): Offre => ({ ...o, partenaire: t(o.partenaire), titre: t(o.titre), argument: t(o.argument) });
+
 export async function chargerOffres(categorie: string) {
   const { offres } = await appel<{ offres: Offre[] }>(`/api/offres?categorie=${encodeURIComponent(categorie)}`);
-  return offres;
+  return offres.map(traduireOffre);
 }
 
 export async function chargerOffresDomaine(domaine: string) {
   const { offres } = await appel<{ offres: Offre[] }>(`/api/offres?domaine=${encodeURIComponent(domaine)}`);
-  return offres;
+  return offres.map(traduireOffre);
 }
 
 /** Coordonnées transmises : professionnelles pour une fiche Pro si renseignées. */
@@ -99,7 +104,7 @@ function contactPour(espace: Espace | undefined, profil: Profil) {
 }
 
 export async function envoyerLead(contrat: Contrat, profil: Profil) {
-  if (!consentementAJour(profil)) throw new Error('Consentement manquant ou à renouveler.');
+  if (!consentementAJour(profil)) throw new Error(t('Consentement manquant ou à renouveler.'));
   await appel('/api/leads', {
     method: 'POST',
     body: JSON.stringify({
@@ -123,7 +128,7 @@ export async function envoyerLead(contrat: Contrat, profil: Profil) {
 
 /** Contrôle obligatoire : les organismes concurrents peuvent proposer un devis avant la prochaine date. */
 export async function envoyerLeadControle(a: Alerte, profil: Profil) {
-  if (!consentementAJour(profil)) throw new Error('Consentement manquant ou à renouveler.');
+  if (!consentementAJour(profil)) throw new Error(t('Consentement manquant ou à renouveler.'));
   await appel('/api/leads', {
     method: 'POST',
     body: JSON.stringify({

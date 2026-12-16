@@ -3,6 +3,7 @@
  * Sert au lecteur automatique (src/lib/lecteur.ts) et complète l'analyse par Claude côté serveur.
  * Les règles sont des valeurs par défaut du droit français : toujours signalées « à vérifier ».
  */
+import { t, tx } from './i18n';
 
 export type Fournisseur = {
   nom: string;
@@ -10,21 +11,21 @@ export type Fournisseur = {
   motif: RegExp;
   /** Catégorie la plus probable ; affinée par les mots du document (box, mobile, auto…). */
   categorie: string;
-  /** Où résilier. */
+  /** Où résilier (texte marqué tx(), traduit par reconnaitreFournisseur). */
   resiliation?: string;
 };
 
 export const FOURNISSEURS: Fournisseur[] = [
   // Télécom
-  { nom: 'Free', motif: /\bfree(?:box| mobile)?\b|\bfree\.fr\b|\bfree sas\b|\biliad\b/i, categorie: 'TEL-BOX', resiliation: 'Espace abonné Free (rubrique « Mon abonnement » ou « Résilier »)' },
-  { nom: 'Orange', motif: /\borange\b(?! mécanique)|\blivebox\b/i, categorie: 'TEL-BOX', resiliation: 'Espace client Orange ou 3900' },
-  { nom: 'Sosh', motif: /\bsosh\b/i, categorie: 'TEL-MOB', resiliation: 'Espace client Sosh' },
-  { nom: 'SFR', motif: /\bsfr\b|\bred by sfr\b/i, categorie: 'TEL-BOX', resiliation: 'Espace client SFR' },
-  { nom: 'Bouygues Telecom', motif: /\bbouygues\b|\bbbox\b|\bb&you\b/i, categorie: 'TEL-BOX', resiliation: 'Espace client Bouygues Telecom' },
+  { nom: 'Free', motif: /\bfree(?:box| mobile)?\b|\bfree\.fr\b|\bfree sas\b|\biliad\b/i, categorie: 'TEL-BOX', resiliation: tx('Espace abonné Free (rubrique « Mon abonnement » ou « Résilier »)') },
+  { nom: 'Orange', motif: /\borange\b(?! mécanique)|\blivebox\b/i, categorie: 'TEL-BOX', resiliation: tx('Espace client Orange ou 3900') },
+  { nom: 'Sosh', motif: /\bsosh\b/i, categorie: 'TEL-MOB', resiliation: tx('Espace client Sosh') },
+  { nom: 'SFR', motif: /\bsfr\b|\bred by sfr\b/i, categorie: 'TEL-BOX', resiliation: tx('Espace client SFR') },
+  { nom: 'Bouygues Telecom', motif: /\bbouygues\b|\bbbox\b|\bb&you\b/i, categorie: 'TEL-BOX', resiliation: tx('Espace client Bouygues Telecom') },
   // Énergie
-  { nom: 'EDF', motif: /\bedf\b|\belectricit[ée] de france\b/i, categorie: 'ENE-ELE', resiliation: 'Espace client EDF (sans frais, à tout moment)' },
-  { nom: 'Engie', motif: /\bengie\b/i, categorie: 'ENE-GAZ', resiliation: 'Espace client Engie (sans frais, à tout moment)' },
-  { nom: 'TotalEnergies', motif: /\btotal ?energies\b|\btotal direct energie\b/i, categorie: 'ENE-ELE', resiliation: 'Espace client TotalEnergies' },
+  { nom: 'EDF', motif: /\bedf\b|\belectricit[ée] de france\b/i, categorie: 'ENE-ELE', resiliation: tx('Espace client EDF (sans frais, à tout moment)') },
+  { nom: 'Engie', motif: /\bengie\b/i, categorie: 'ENE-GAZ', resiliation: tx('Espace client Engie (sans frais, à tout moment)') },
+  { nom: 'TotalEnergies', motif: /\btotal ?energies\b|\btotal direct energie\b/i, categorie: 'ENE-ELE', resiliation: tx('Espace client TotalEnergies') },
   { nom: 'Ekwateur', motif: /\bekwateur\b/i, categorie: 'ENE-ELE' },
   // Assurances
   { nom: 'AXA', motif: /\baxa\b/i, categorie: 'ASS-AUT' },
@@ -86,7 +87,7 @@ export type RegleResiliation = {
   explication: string;
 };
 
-const TROIS_CLICS = 'Si le contrat a été souscrit en ligne, un bouton « résilier en 3 clics » doit être proposé.';
+const troisClics = () => t('Si le contrat a été souscrit en ligne, un bouton « résilier en 3 clics » doit être proposé.');
 
 /** Règles par défaut par domaine (droit français, à confirmer sur le contrat). */
 export function regleResiliation(categorie: string): RegleResiliation | null {
@@ -96,45 +97,47 @@ export function regleResiliation(categorie: string): RegleResiliation | null {
       preavisJours: 10,
       aToutMoment: false,
       explication:
-        "Télécom : résiliation possible à tout moment, effective sous 10 jours. Pendant l'engagement, des frais peuvent s'appliquer (au plus 1/4 des mensualités restantes après 12 mois). " +
-        TROIS_CLICS,
+        t("Télécom : résiliation possible à tout moment, effective sous 10 jours. Pendant l'engagement, des frais peuvent s'appliquer (au plus 1/4 des mensualités restantes après 12 mois).") + ' ' +
+        troisClics(),
     };
   if (categorie === 'ASS-AUTO' || categorie === 'ASS-HAB')
     return {
       preavisJours: 60,
       aToutMoment: false,
       explication:
-        "Assurance : la première année, résiliation à l'échéance annuelle avec un préavis (souvent 2 mois). Après un an, résiliation à tout moment, effective 1 mois après (loi Hamon). L'assureur doit vous rappeler l'échéance (loi Chatel). " +
-        TROIS_CLICS,
+        t("Assurance : la première année, résiliation à l'échéance annuelle avec un préavis (souvent 2 mois). Après un an, résiliation à tout moment, effective 1 mois après (loi Hamon). L'assureur doit vous rappeler l'échéance (loi Chatel).") + ' ' +
+        troisClics(),
     };
   if (categorie === 'ASS-SAN')
     return {
       preavisJours: 60,
       aToutMoment: false,
       explication:
-        "Mutuelle : après un an, résiliation à tout moment, effective 1 mois après. La première année, à l'échéance avec préavis (souvent 2 mois). " + TROIS_CLICS,
+        t("Mutuelle : après un an, résiliation à tout moment, effective 1 mois après. La première année, à l'échéance avec préavis (souvent 2 mois).") + ' ' + troisClics(),
     };
   if (categorie === 'ASS-EMP')
-    return { preavisJours: 0, aToutMoment: true, explication: 'Assurance emprunteur : résiliable à tout moment (loi Lemoine), sous réserve de garanties équivalentes.' };
+    return { preavisJours: 0, aToutMoment: true, explication: t('Assurance emprunteur : résiliable à tout moment (loi Lemoine), sous réserve de garanties équivalentes.') };
   if (d === 'ASS')
-    return { preavisJours: 60, aToutMoment: false, explication: "Assurance : en général à l'échéance annuelle avec un préavis de 2 mois. " + TROIS_CLICS };
+    return { preavisJours: 60, aToutMoment: false, explication: t("Assurance : en général à l'échéance annuelle avec un préavis de 2 mois.") + ' ' + troisClics() };
   if (d === 'ENE')
-    return { preavisJours: 0, aToutMoment: true, explication: "Énergie : un particulier peut changer de fournisseur à tout moment, sans frais ni préavis." };
+    return { preavisJours: 0, aToutMoment: true, explication: t("Énergie : un particulier peut changer de fournisseur à tout moment, sans frais ni préavis.") };
   if (categorie === 'ABO-SPO')
-    return { preavisJours: 30, aToutMoment: false, explication: "Salle de sport : vérifier la durée d'engagement et le préavis (souvent 1 mois). " + TROIS_CLICS };
+    return { preavisJours: 30, aToutMoment: false, explication: t("Salle de sport : vérifier la durée d'engagement et le préavis (souvent 1 mois).") + ' ' + troisClics() };
   if (d === 'ABO')
-    return { preavisJours: 0, aToutMoment: true, explication: 'Abonnement sans engagement : résiliable à tout moment depuis le compte en ligne. ' + TROIS_CLICS };
+    return { preavisJours: 0, aToutMoment: true, explication: t('Abonnement sans engagement : résiliable à tout moment depuis le compte en ligne.') + ' ' + troisClics() };
   if (d === 'FOU' || categorie === 'VEH-LOA')
     return {
       preavisJours: 90,
       aToutMoment: false,
-      explication: "Location / leasing : contrat entre professionnels, la date et le préavis (souvent 3 à 6 mois, par lettre recommandée) sont ceux du contrat.",
+      explication: t("Location / leasing : contrat entre professionnels, la date et le préavis (souvent 3 à 6 mois, par lettre recommandée) sont ceux du contrat."),
     };
   return null;
 }
 
 export function reconnaitreFournisseur(texte: string): Fournisseur | null {
-  return FOURNISSEURS.find((f) => f.motif.test(texte)) ?? null;
+  const f = FOURNISSEURS.find((x) => x.motif.test(texte));
+  if (!f) return null;
+  return f.resiliation ? { ...f, resiliation: t(f.resiliation) } : f;
 }
 
 export function preciserCategorie(texte: string, parDefaut: string | null): string | null {

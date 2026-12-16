@@ -6,6 +6,7 @@ import { reconnaitreFournisseur } from '@/lib/fournisseurs';
 import { completerExtraction } from '@/lib/lecteur';
 import { codesDeLEspace, nomenclatureTexte, type Espace } from '@/lib/nomenclature';
 import type { Extraction } from '@/lib/types';
+import { tx } from '@/lib/i18n';
 
 const dateOuNull = z
   .string()
@@ -125,10 +126,10 @@ export async function extraire(
   });
 
   if (reponse.stop_reason === 'refusal') {
-    throw new ExtractionImpossible("Le document n'a pas pu être analysé.");
+    throw new ExtractionImpossible(tx("Le document n'a pas pu être analysé."));
   }
   if (reponse.stop_reason === 'max_tokens' || !reponse.parsed_output) {
-    throw new ExtractionImpossible("L'analyse n'a pas abouti. Réessayez avec une photo plus nette.");
+    throw new ExtractionImpossible(tx("L'analyse n'a pas abouti. Réessayez avec une photo plus nette."));
   }
   const sortie = reponse.parsed_output;
   const fournisseur = reconnaitreFournisseur(sortie.contrat?.partenaire ?? sortie.titre)?.nom ?? null;

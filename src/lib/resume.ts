@@ -1,5 +1,6 @@
 import { elementsAgenda, type ElementAgenda } from './agenda';
 import { formatHeure } from './dates';
+import { t } from './i18n';
 import type { Alerte, Contrat, RendezVous } from './types';
 
 export type ReglageResume = { actif: boolean; /** minutes après minuit */ heure: number };
@@ -10,7 +11,7 @@ export const HEURES_RESUME = [6 * 60 + 30, 7 * 60, 7 * 60 + 30, 8 * 60, 9 * 60];
 /** Nombre de jours de résumés planifiés à l'avance (replanifiés à chaque changement). */
 export const JOURS_RESUMES = 7;
 
-export const libelleHeure = (minutes: number) => `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`;
+export const libelleHeure = (minutes: number) => t('{h} h {mm}', { h: Math.floor(minutes / 60), mm: String(minutes % 60).padStart(2, '0') });
 
 export type ResumeJour = {
   jour: Date;
@@ -43,20 +44,25 @@ export function resumeJour(rendezVous: RendezVous[], alertes: Alerte[], contrats
 
 export const resumeVide = (r: ResumeJour) => r.aujourdhui.length === 0 && r.enRetard.length === 0;
 
-const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`;
-
 /** « 2 rendez-vous, 1 alerte et 1 contrat aujourd'hui · 1 alerte en retard » */
 export function phraseResume(r: ResumeJour): string {
-  const n = (t: ElementAgenda['type']) => r.aujourdhui.filter((e) => e.type === t).length;
+  const n = (type: ElementAgenda['type']) => r.aujourdhui.filter((e) => e.type === type).length;
+  const nr = n('rdv');
+  const na = n('alerte');
+  const nc = n('contrat');
   const morceaux = [
-    n('rdv') && `${n('rdv')} rendez-vous`,
-    n('alerte') && pluriel(n('alerte'), 'alerte'),
-    n('contrat') && `${pluriel(n('contrat'), 'contrat')} à traiter`,
+    nr && t('{n} rendez-vous', { n: nr }),
+    na && (na > 1 ? t('{n} alertes', { n: na }) : t('{n} alerte', { n: na })),
+    nc && (nc > 1 ? t('{n} contrats à traiter', { n: nc }) : t('{n} contrat à traiter', { n: nc })),
   ].filter(Boolean) as string[];
   const jour = morceaux.length
-    ? `${morceaux.length > 1 ? `${morceaux.slice(0, -1).join(', ')} et ${morceaux[morceaux.length - 1]}` : morceaux[0]} aujourd'hui`
-    : "Rien de prévu aujourd'hui";
-  return r.enRetard.length ? `${jour} · ${pluriel(r.enRetard.length, 'alerte')} en retard` : jour;
+    ? morceaux.length > 1
+      ? t("{debut} et {fin} aujourd'hui", { debut: morceaux.slice(0, -1).join(', '), fin: morceaux[morceaux.length - 1] })
+      : t("{element} aujourd'hui", { element: morceaux[0] })
+    : t("Rien de prévu aujourd'hui");
+  const k = r.enRetard.length;
+  if (!k) return jour;
+  return k > 1 ? t('{jour} · {n} alertes en retard', { jour, n: k }) : t('{jour} · {n} alerte en retard', { jour, n: k });
 }
 
 export const ligneElement = (e: ElementAgenda) => (e.journeeEntiere ? e.titre : `${formatHeure(e.date)} ${e.titre}`);
@@ -65,7 +71,9 @@ export const ligneElement = (e: ElementAgenda) => (e.journeeEntiere ? e.titre : 
 export function notificationResume(r: ResumeJour): { titre: string; corps: string } | null {
   if (resumeVide(r)) return null;
   const lignes = r.aujourdhui.slice(0, 3).map(ligneElement);
-  if (r.aujourdhui.length > 3) lignes.push(`+ ${r.aujourdhui.length - 3} autre${r.aujourdhui.length > 4 ? 's' : ''}`);
-  if (r.enRetard.length) lignes.push(`⚠️ ${pluriel(r.enRetard.length, 'alerte')} en retard`);
+  const autres = r.aujourdhui.length - 3;
+  if (autres > 0) lignes.push(autres > 1 ? t('+ {n} autres', { n: autres }) : t('+ {n} autre', { n: autres }));
+  const k = r.enRetard.length;
+  if (k) lignes.push(k > 1 ? t('⚠️ {n} alertes en retard', { n: k }) : t('⚠️ {n} alerte en retard', { n: k }));
   return { titre: `☀️ ${phraseResume({ ...r, enRetard: [] })}`, corps: lignes.join('\n') };
 }

@@ -1,4 +1,5 @@
 import { dateLimiteResiliation, dateRappelContrat } from './contrats';
+import { t } from './i18n';
 import type { Alerte, Contrat, RendezVous } from './types';
 
 export type ElementAgenda = {
@@ -62,7 +63,7 @@ export function elementsAgenda(rendezVous: RendezVous[], alertes: Alerte[], cont
               {
                 cle: `cr-${c.id}`,
                 type: 'contrat' as const,
-                titre: `Rappel : résilier « ${c.nom} »`,
+                titre: t('Rappel : résilier « {nom} »', { nom: c.nom }),
                 date: rappel.toISOString(),
                 journeeEntiere: false,
                 categorie: c.categorie,
@@ -79,7 +80,7 @@ export function elementsAgenda(rendezVous: RendezVous[], alertes: Alerte[], cont
         {
           cle: `c-${c.id}`,
           type: 'contrat' as const,
-          titre: `Résilier avant : ${c.nom}`,
+          titre: t('Résilier avant : {nom}', { nom: c.nom }),
           date: limite.toISOString(),
           journeeEntiere: true,
           categorie: c.categorie,

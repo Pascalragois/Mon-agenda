@@ -8,6 +8,7 @@ import { couleurs } from '@/components/theme';
 import { Bouton, Carte, Formulaire, styles, Titre } from '@/components/ui';
 import { libellesDomaines } from '@/lib/consentement';
 import { formatDate } from '@/lib/dates';
+import { t } from '@/lib/i18n';
 import { partagerFichierTexte } from '@/lib/fichier';
 import { changerDomainesOffres } from '@/lib/offres';
 import { useStore } from '@/lib/store';
@@ -39,33 +40,37 @@ export default function VosDonnees() {
     partagerFichierTexte(exportLisible({ ...store, ...tout }), `mon-agenda-mes-donnees-${new Date().toISOString().slice(0, 10)}.json`, {
       mime: 'application/json',
       uti: 'public.json',
-      titre: 'Mes données',
-    }).catch(() => setMessage('Export impossible.'));
+      titre: t('Mes données'),
+    }).catch(() => setMessage(t('Export impossible.')));
 
   const retirerOffres = async () => {
-    if (!(await confirmer('Retirer toutes vos offres ?', 'Vos contrats et contrôles seront supprimés chez nos partenaires.', 'Retirer'))) return;
+    if (!(await confirmer(t('Retirer toutes vos offres ?'), t('Vos contrats et contrôles seront supprimés chez nos partenaires.'), t('Retirer')))) return;
     try {
       await changerDomainesOffres({ profil, contrats: tout.contrats, alertes: tout.alertes, enregistrerProfil, enregistrerContrat, enregistrerAlerte }, []);
-      setMessage('Accord retiré : vos données ont été supprimées chez nos partenaires.');
+      setMessage(t('Accord retiré : vos données ont été supprimées chez nos partenaires.'));
     } catch {
-      setMessage('Serveur injoignable : réessayez plus tard.');
+      setMessage(t('Serveur injoignable : réessayez plus tard.'));
     }
   };
 
   const effacer = async () => {
-    if (!(await confirmer('Tout effacer ?', 'Vos rendez-vous, alertes, contrats et documents seront effacés de ce téléphone, ainsi que vos données en ligne (sauvegarde, offres, équipe, famille). C’est définitif.', 'Tout effacer'))) return;
+    if (!(await confirmer(
+        t('Tout effacer ?'),
+        t('Vos rendez-vous, alertes, contrats et documents seront effacés de ce téléphone, ainsi que vos données en ligne (sauvegarde, offres, équipe, famille). C’est définitif.'),
+        t('Tout effacer'),
+      ))) return;
     setEnCours(true);
     setMessage(null);
     try {
       let problemes = await toutEffacer();
       if (problemes.length) {
         const quandMeme = await confirmer(
-          'Pas de connexion',
-          `Impossible d’effacer en ligne : ${problemes.join(', ')}. Effacer quand même ce téléphone ? Ces données resteraient sur le serveur.`,
-          'Effacer ce téléphone',
+          t('Pas de connexion'),
+          t('Impossible d’effacer en ligne : {liste}. Effacer quand même ce téléphone ? Ces données resteraient sur le serveur.', { liste: problemes.join(', ') }),
+          t('Effacer ce téléphone'),
         );
         if (!quandMeme) {
-          setMessage('Rien n’a été effacé. Réessayez avec une connexion.');
+          setMessage(t('Rien n’a été effacé. Réessayez avec une connexion.'));
           return;
         }
         problemes = await toutEffacer(true);
@@ -78,55 +83,66 @@ export default function VosDonnees() {
 
   return (
     <Formulaire>
-      <Titre>Sur ce téléphone</Titre>
+      <Titre>{t('Sur ce téléphone')}</Titre>
       <Carte>
-        <Text accessibilityLabel="Inventaire" style={[styles.carteTitre, { fontSize: 15 }]}>
-          {inv.rendezVous} rendez-vous · {inv.alertes} alerte(s) · {inv.contrats} contrat(s) · {inv.documents} photo(s) ou PDF
+        <Text accessibilityLabel={t('Inventaire')} style={[styles.carteTitre, { fontSize: 15 }]}>
+          {t('{rdv} rendez-vous · {alertes} alerte(s) · {contrats} contrat(s) · {documents} photo(s) ou PDF', {
+            rdv: inv.rendezVous,
+            alertes: inv.alertes,
+            contrats: inv.contrats,
+            documents: inv.documents,
+          })}
         </Text>
         <Text style={styles.carteSousTitre}>
-          Tout est enregistré sur ce téléphone. Les rappels sont programmés par le téléphone lui-même, sans passer par un serveur.
-          Seul ce qui est listé ci-dessous en sort, et seulement si vous l’avez activé.
+          {t('Tout est enregistré sur ce téléphone. Les rappels sont programmés par le téléphone lui-même, sans passer par un serveur. Seul ce qui est listé ci-dessous en sort, et seulement si vous l’avez activé.')}
         </Text>
       </Carte>
 
-      <Titre>Ce qui sort du téléphone</Titre>
-      <Ligne icone="scan-outline" titre="Lecture des documents" etat="À chaque lecture">
-        Une photo, un PDF ou un long texte que vous faites lire est envoyé à notre serveur et, si la lecture intelligente est
-        activée, au service Claude (Anthropic) pour en extraire les dates. Mon Agenda ne le conserve pas. Les phrases courtes
-        (« Dentiste mardi 15h ») sont lues sur le téléphone.
+      <Titre>{t('Ce qui sort du téléphone')}</Titre>
+      <Ligne icone="scan-outline" titre={t('Lecture des documents')} etat={t('À chaque lecture')}>
+        {t('Une photo, un PDF ou un long texte que vous faites lire est envoyé à notre serveur et, si la lecture intelligente est activée, au service Claude (Anthropic) pour en extraire les dates. Mon Agenda ne le conserve pas. Les phrases courtes (« Dentiste mardi 15h ») sont lues sur le téléphone.')}
       </Ligne>
-      <Ligne icone="cloud-upload-outline" titre="Sauvegarde" etat={sauvegarde ? 'Activée' : 'Désactivée'} couleur={sauvegarde ? ACTIF : undefined}>
+      <Ligne icone="cloud-upload-outline" titre={t('Sauvegarde')} etat={sauvegarde ? t('Activée') : t('Désactivée')} couleur={sauvegarde ? ACTIF : undefined}>
         {sauvegarde
-          ? `Chiffrée sur le téléphone avec votre clé : illisible pour nous.${sauvegarde.derniereLe ? ` Dernière le ${formatDate(sauvegarde.derniereLe)}.` : ''}`
-          : 'Rien n’est envoyé.'}
+          ? t('Chiffrée sur le téléphone avec votre clé : illisible pour nous.') +
+            (sauvegarde.derniereLe ? ' ' + t('Dernière le {date}.', { date: formatDate(sauvegarde.derniereLe) }) : '')
+          : t('Rien n’est envoyé.')}
       </Ligne>
       {(equipe || inv.partageesEquipe > 0) && (
-        <Ligne icone="people-outline" titre="Équipe Pro" etat={`${inv.partageesEquipe} fiche(s)`} couleur={equipe ? ACTIF : undefined}>
+        <Ligne icone="people-outline" titre={t('Équipe Pro')} etat={t('{n} fiche(s)', { n: inv.partageesEquipe })} couleur={equipe ? ACTIF : undefined}>
           {equipe
-            ? `Les fiches partagées avec « ${equipe.nom} » (${equipe.membres.join(', ')}) passent par notre serveur pour être transmises. Elles n’y sont pas chiffrées de bout en bout. Les photos et PDF restent sur votre téléphone.`
-            : 'Aucune équipe.'}
+            ? t('Les fiches partagées avec « {nom} » ({membres}) passent par notre serveur pour être transmises. Elles n’y sont pas chiffrées de bout en bout. Les photos et PDF restent sur votre téléphone.', {
+                nom: equipe.nom,
+                membres: equipe.membres.join(', '),
+              })
+            : t('Aucune équipe.')}
         </Ligne>
       )}
-      <Ligne icone="home-outline" titre="Famille" etat={famille ? `${inv.partageesFamille} fiche(s)` : 'Aucune'} couleur={famille ? ACTIF : undefined}>
+      <Ligne icone="home-outline" titre={t('Famille')} etat={famille ? t('{n} fiche(s)', { n: inv.partageesFamille }) : t('Aucune')} couleur={famille ? ACTIF : undefined}>
         {famille
-          ? `Les fiches que vous partagez avec « ${famille.nom} » (${famille.membres.join(', ')}) passent par notre serveur, comme pour l’équipe. Les autres restent privées.`
-          : 'Rien n’est partagé.'}
+          ? t('Les fiches que vous partagez avec « {nom} » ({membres}) passent par notre serveur, comme pour l’équipe. Les autres restent privées.', {
+              nom: famille.nom,
+              membres: famille.membres.join(', '),
+            })
+          : t('Rien n’est partagé.')}
       </Ligne>
-      <Ligne icone="pricetags-outline" titre="Offres commerciales" etat={inv.domainesOffres.length ? `${inv.offres} fiche(s)` : 'Refusées'} couleur={inv.domainesOffres.length ? ACTIF : undefined}>
+      <Ligne icone="pricetags-outline" titre={t('Offres commerciales')} etat={inv.domainesOffres.length ? t('{n} fiche(s)', { n: inv.offres }) : t('Refusées')} couleur={inv.domainesOffres.length ? ACTIF : undefined}>
         {inv.domainesOffres.length
-          ? `Vous avez accepté des offres pour : ${libellesDomaines(inv.domainesOffres)}. Les contrats et contrôles concernés (fournisseur, prix, échéance) et vos coordonnées sont transmis à nos partenaires.`
-          : 'Aucune donnée n’est transmise à des partenaires.'}
+          ? t('Vous avez accepté des offres pour : {domaines}. Les contrats et contrôles concernés (fournisseur, prix, échéance) et vos coordonnées sont transmis à nos partenaires.', {
+              domaines: libellesDomaines(inv.domainesOffres),
+            })
+          : t('Aucune donnée n’est transmise à des partenaires.')}
       </Ligne>
-      <Ligne icone="person-outline" titre="Invitations" etat={`${inv.participations} événement(s)`} couleur={inv.participations ? ACTIF : undefined}>
+      <Ligne icone="person-outline" titre={t('Invitations')} etat={t('{n} événement(s)', { n: inv.participations })} couleur={inv.participations ? ACTIF : undefined}>
         {inv.participations
-          ? `Votre pseudo « ${profil.pseudo || '—'} » est visible des autres invités de ces événements qui partagent aussi leur participation.`
-          : 'Votre participation n’est partagée pour aucun événement.'}
+          ? t('Votre pseudo « {pseudo} » est visible des autres invités de ces événements qui partagent aussi leur participation.', { pseudo: profil.pseudo || '—' })
+          : t('Votre participation n’est partagée pour aucun événement.')}
       </Ligne>
 
-      <Titre>Vos droits</Titre>
-      <Bouton label="Télécharger mes données (fichier lisible)" variante="secondaire" onPress={telecharger} />
-      {inv.domainesOffres.length > 0 && <Bouton label="Retirer toutes mes offres" variante="secondaire" onPress={retirerOffres} />}
-      <Bouton label="Tout effacer" variante="danger" desactive={enCours} onPress={effacer} />
+      <Titre>{t('Vos droits')}</Titre>
+      <Bouton label={t('Télécharger mes données (fichier lisible)')} variante="secondaire" onPress={telecharger} />
+      {inv.domainesOffres.length > 0 && <Bouton label={t('Retirer toutes mes offres')} variante="secondaire" onPress={retirerOffres} />}
+      <Bouton label={t('Tout effacer')} variante="danger" desactive={enCours} onPress={effacer} />
       {message && <Text style={{ color: couleurs.texteDoux, paddingHorizontal: 4 }}>{message}</Text>}
     </Formulaire>
   );

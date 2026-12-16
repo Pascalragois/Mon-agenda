@@ -8,6 +8,7 @@ import { couleurs } from '@/components/theme';
 import { Bouton, Carte, Champ, Choix, Formulaire, styles, Titre } from '@/components/ui';
 import { dateLimiteResiliation } from '@/lib/contrats';
 import { formatDate } from '@/lib/dates';
+import { langue, t } from '@/lib/i18n';
 import { html, imprimer, pageA4, partagerPdf } from '@/lib/impression';
 import { coordonneesDuProfil, JOURS_SUIVI_RESILIATION, lienEmail, MOTIFS, motifSuggere, texteLettre, type Motif } from '@/lib/resiliation';
 import { retour } from '@/lib/navigation';
@@ -32,7 +33,7 @@ export default function Resiliation() {
   if (!contrat) {
     return (
       <Formulaire>
-        <Text style={styles.carteSousTitre}>Contrat introuvable.</Text>
+        <Text style={styles.carteSousTitre}>{t('Contrat introuvable.')}</Text>
       </Formulaire>
     );
   }
@@ -59,11 +60,11 @@ export default function Resiliation() {
       await fn();
       if (ok) setMessage(ok);
     } catch (e) {
-      setMessage((e as Error).message || 'Action impossible.');
+      setMessage((e as Error).message || t('Action impossible.'));
     }
   };
 
-  const page = pageA4(`Résiliation ${contrat.nom}`, `<div class="lettre">${html(texte)}</div>`);
+  const page = pageA4(t('Résiliation {nom}', { nom: contrat.nom }), `<div class="lettre">${html(texte)}</div>`);
 
   const envoyee = async () => {
     await memoriser();
@@ -72,13 +73,13 @@ export default function Resiliation() {
   };
 
   const annulerEnvoi = async () => {
-    if (!(await confirmer('Annuler l’envoi ?', 'Le contrat redevient actif et le rappel de date limite est rétabli.', 'Annuler l’envoi'))) return;
+    if (!(await confirmer(t('Annuler l’envoi ?'), t('Le contrat redevient actif et le rappel de date limite est rétabli.'), t('Annuler l’envoi')))) return;
     await enregistrerContrat({ ...contrat, resiliationEnvoyeeLe: null });
   };
 
   return (
     <Formulaire>
-      <Stack.Screen options={{ title: 'Lettre de résiliation' }} />
+      <Stack.Screen options={{ title: t('Lettre de résiliation') }} />
       <Carte accent={contrat.resiliationEnvoyeeLe ? couleurs.succes : couleurs.attention}>
         <Text style={styles.carteTitre}>
           {contrat.nom}
@@ -86,68 +87,70 @@ export default function Resiliation() {
         </Text>
         <Text style={styles.carteSousTitre}>
           {contrat.resiliationEnvoyeeLe
-            ? `Lettre envoyée le ${formatDate(contrat.resiliationEnvoyeeLe)}. Je vous rappellerai de vérifier la confirmation ${JOURS_SUIVI_RESILIATION} jours après.`
+            ? t('Lettre envoyée le {date}. Je vous rappellerai de vérifier la confirmation {jours} jours après.', { date: formatDate(contrat.resiliationEnvoyeeLe), jours: JOURS_SUIVI_RESILIATION })
             : limite
-              ? `À envoyer avant le ${formatDate(limite.toISOString())}.`
-              : 'Pas de date limite enregistrée pour ce contrat.'}
+              ? t('À envoyer avant le {date}.', { date: formatDate(limite.toISOString()) })
+              : t('Pas de date limite enregistrée pour ce contrat.')}
         </Text>
       </Carte>
 
-      <Choix<Motif> label="Type de résiliation" valeur={motif} onChange={(m) => (setMotif(m), setTexteModifie(null))} options={MOTIFS.map((m) => ({ valeur: m.valeur, libelle: m.libelle }))} />
+      <Choix<Motif> label={t('Type de résiliation')} valeur={motif} onChange={(m) => (setMotif(m), setTexteModifie(null))} options={MOTIFS.map((m) => ({ valeur: m.valeur, libelle: t(m.libelle) }))} />
       <Carte accent={couleurs.primaire}>
-        <Text style={styles.carteSousTitre}>{conseil}</Text>
+        <Text style={styles.carteSousTitre}>{t(conseil)}</Text>
       </Carte>
 
-      <Titre>Vos coordonnées</Titre>
-      <Champ label="Prénom" value={prenom} onChangeText={setPrenom} autoComplete="given-name" />
-      <Champ label="Nom" value={nom} onChangeText={setNom} autoComplete="family-name" />
-      <Champ label="Adresse" value={adresse} onChangeText={setAdresse} autoComplete="street-address" placeholder="N° et rue" />
+      <Titre>{t('Vos coordonnées')}</Titre>
+      <Champ label={t('Prénom')} value={prenom} onChangeText={setPrenom} autoComplete="given-name" />
+      <Champ label={t('Nom')} value={nom} onChangeText={setNom} autoComplete="family-name" />
+      <Champ label={t('Adresse')} value={adresse} onChangeText={setAdresse} autoComplete="street-address" placeholder={t('N° et rue')} />
       <View style={[styles.ligne, { gap: 8 }]}>
         <View style={{ width: 130 }}>
-          <Champ label="Code postal" value={codePostal} onChangeText={setCodePostal} keyboardType="number-pad" maxLength={5} autoComplete="postal-code" />
+          <Champ label={t('Code postal')} value={codePostal} onChangeText={setCodePostal} keyboardType="number-pad" maxLength={5} autoComplete="postal-code" />
         </View>
         <View style={{ flex: 1 }}>
-          <Champ label="Ville" value={ville} onChangeText={setVille} />
+          <Champ label={t('Ville')} value={ville} onChangeText={setVille} />
         </View>
       </View>
-      <Champ label="N° de contrat, de client ou de ligne" value={reference} onChangeText={setReference} placeholder="Sur vos factures ou votre espace client" />
+      <Champ label={t('N° de contrat, de client ou de ligne')} value={reference} onChangeText={setReference} placeholder={t('Sur vos factures ou votre espace client')} />
 
-      <Titre>La lettre</Titre>
+      <Titre>{t('La lettre')}</Titre>
+      {langue() !== 'fr' && (
+        <Text style={[styles.carteSousTitre, { paddingHorizontal: 4 }]}>{t("La lettre est rédigée en français car elle s'adresse à une entreprise française.")}</Text>
+      )}
       {incomplet && (
         <Text style={[styles.carteSousTitre, { color: couleurs.attention, paddingHorizontal: 4 }]}>
-          Complétez vos nom et adresse : ils sont obligatoires sur une lettre de résiliation.
+          {t('Complétez vos nom et adresse : ils sont obligatoires sur une lettre de résiliation.')}
         </Text>
       )}
       <View style={styles.champ}>
         <TextInput
-          accessibilityLabel="Texte de la lettre"
+          accessibilityLabel={t('Texte de la lettre')}
           multiline
           value={texte}
           onChangeText={setTexteModifie}
           style={[styles.input, { minHeight: 380, textAlignVertical: 'top', lineHeight: 21 }]}
         />
       </View>
-      {texteModifie !== null && <Bouton label="Revenir au texte proposé" variante="secondaire" onPress={() => setTexteModifie(null)} />}
+      {texteModifie !== null && <Bouton label={t('Revenir au texte proposé')} variante="secondaire" onPress={() => setTexteModifie(null)} />}
 
-      <Bouton label="Envoyer par e-mail" onPress={() => agir(() => Linking.openURL(lienEmail(avecRef, texte)))} />
-      <Bouton label="Imprimer" variante="secondaire" onPress={() => agir(() => imprimer(page))} />
-      <Bouton label="Enregistrer en PDF / partager" variante="secondaire" onPress={() => agir(() => partagerPdf(page, `Résiliation ${contrat.nom}`))} />
+      <Bouton label={t('Envoyer par e-mail')} onPress={() => agir(() => Linking.openURL(lienEmail(avecRef, texte)))} />
+      <Bouton label={t('Imprimer')} variante="secondaire" onPress={() => agir(() => imprimer(page))} />
+      <Bouton label={t('Enregistrer en PDF / partager')} variante="secondaire" onPress={() => agir(() => partagerPdf(page, t('Résiliation {nom}', { nom: contrat.nom })))} />
       <Bouton
-        label="Copier le texte"
+        label={t('Copier le texte')}
         variante="secondaire"
-        onPress={() => agir(() => Clipboard.setStringAsync(texte), 'Texte copié : collez-le dans un formulaire en ligne ou un recommandé électronique.')}
+        onPress={() => agir(() => Clipboard.setStringAsync(texte), t('Texte copié : collez-le dans un formulaire en ligne ou un recommandé électronique.'))}
       />
       <Text style={[styles.carteSousTitre, { paddingHorizontal: 4 }]}>
-        Pour une preuve d&apos;envoi, utilisez une lettre recommandée avec accusé de réception (au bureau de poste ou en ligne sur laposte.fr).
-        Beaucoup de contrats se résilient aussi directement depuis l&apos;espace client, en quelques clics.
+        {t("Pour une preuve d'envoi, utilisez une lettre recommandée avec accusé de réception (au bureau de poste ou en ligne sur laposte.fr). Beaucoup de contrats se résilient aussi directement depuis l'espace client, en quelques clics.")}
       </Text>
       {message && <Text style={{ color: couleurs.texteDoux, paddingHorizontal: 4 }}>{message}</Text>}
 
-      <Titre>Après l&apos;envoi</Titre>
+      <Titre>{t("Après l'envoi")}</Titre>
       {contrat.resiliationEnvoyeeLe ? (
-        <Bouton label="Annuler : je n'ai finalement pas résilié" variante="secondaire" onPress={annulerEnvoi} />
+        <Bouton label={t("Annuler : je n'ai finalement pas résilié")} variante="secondaire" onPress={annulerEnvoi} />
       ) : (
-        <Bouton label="J'ai envoyé ma résiliation" onPress={envoyee} />
+        <Bouton label={t("J'ai envoyé ma résiliation")} onPress={envoyee} />
       )}
     </Formulaire>
   );

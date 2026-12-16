@@ -7,6 +7,7 @@ import { confirmer } from '@/components/confirmer';
 import { couleurs } from '@/components/theme';
 import { Bouton, Carte, Champ, Formulaire, Interrupteur, styles, Titre } from '@/components/ui';
 import { formatDateHeure } from '@/lib/dates';
+import { t } from '@/lib/i18n';
 import { creerEquipe, rejoindreEquipe } from '@/lib/equipe';
 import { useStore } from '@/lib/store';
 
@@ -31,7 +32,7 @@ export default function Equipe() {
     try {
       await action();
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : 'Action impossible.');
+      setMessage(e instanceof Error ? e.message : t('Action impossible.'));
     } finally {
       setEnCours(false);
     }
@@ -41,26 +42,25 @@ export default function Equipe() {
     return (
       <Formulaire>
         <Text style={[styles.carteSousTitre, { fontSize: 15 }]}>
-          Partagez les rendez-vous clients, échéances et contrats de l&apos;espace Pro avec vos collègues : chacun les voit, peut les
-          modifier et reçoit les rappels. L&apos;espace Perso n&apos;est jamais partagé.
+          {t("Partagez les rendez-vous clients, échéances et contrats de l'espace Pro avec vos collègues : chacun les voit, peut les modifier et reçoit les rappels. L'espace Perso n'est jamais partagé.")}
         </Text>
-        <Champ label="Votre nom (visible par vos collègues) *" value={pseudo} onChangeText={setPseudo} placeholder="Ex. Pascal R." />
+        <Champ label={t('Votre nom (visible par vos collègues) *')} value={pseudo} onChangeText={setPseudo} placeholder={t('Ex. Pascal R.')} />
         {nbPro > 0 && (
-          <Interrupteur label={`Partager aussi mes ${nbPro} fiche(s) Pro existante(s)`} valeur={partagerExistants} onChange={setPartagerExistants} />
+          <Interrupteur label={t('Partager aussi mes {n} fiche(s) Pro existante(s)', { n: nbPro })} valeur={partagerExistants} onChange={setPartagerExistants} />
         )}
 
-        <Titre>Créer une équipe</Titre>
-        <Champ label="Nom de l'équipe" value={nomEquipe} onChangeText={setNomEquipe} placeholder="Ex. Agence Valence" />
+        <Titre>{t('Créer une équipe')}</Titre>
+        <Champ label={t('Nom de l\'équipe')} value={nomEquipe} onChangeText={setNomEquipe} placeholder={t('Ex. Agence Valence')} />
         <Bouton
-          label="Créer l'équipe"
+          label={t('Créer l\'équipe')}
           desactive={enCours || nomEquipe.trim().length < 2 || !pseudo.trim()}
           onPress={() => agir(async () => installerEquipe(await creerEquipe(nomEquipe.trim(), pseudo.trim()), partagerExistants))}
         />
 
-        <Titre>Rejoindre une équipe</Titre>
-        <Champ label="Code d'invitation reçu" value={code} onChangeText={setCode} autoCapitalize="characters" placeholder="ABCD-2345" />
+        <Titre>{t('Rejoindre une équipe')}</Titre>
+        <Champ label={t('Code d\'invitation reçu')} value={code} onChangeText={setCode} autoCapitalize="characters" placeholder="ABCD-2345" />
         <Bouton
-          label="Rejoindre"
+          label={t('Rejoindre')}
           variante="secondaire"
           desactive={enCours || code.replace(/[^A-Za-z0-9]/g, '').length < 8 || !pseudo.trim()}
           onPress={() => agir(async () => installerEquipe(await rejoindreEquipe(code.replace(/[^A-Za-z0-9]/g, ''), pseudo.trim()), partagerExistants))}
@@ -82,16 +82,16 @@ export default function Equipe() {
         {equipe.membres.map((m) => (
           <Text key={m} style={styles.carteSousTitre}>
             {m}
-            {m === equipe.pseudo ? ' (moi)' : ''} : {(equipe.affectations[m] ?? []).join(', ') || 'aucun service'}
+            {m === equipe.pseudo ? ' ' + t('(moi)') : ''} : {(equipe.affectations[m] ?? []).join(', ') || t('aucun service')}
           </Text>
         ))}
-        <Text style={styles.carteSousTitre}>{partagees} fiche(s) partagée(s)</Text>
+        <Text style={styles.carteSousTitre}>{t('{n} fiche(s) partagée(s)', { n: partagees })}</Text>
       </Carte>
-      <Bouton label="Échéances par service" onPress={() => router.push('/echeancier')} />
+      <Bouton label={t('Échéances par service')} onPress={() => router.push('/echeancier')} />
 
-      <Titre>Mes services</Titre>
+      <Titre>{t('Mes services')}</Titre>
       <Text style={[styles.carteSousTitre, { paddingHorizontal: 4 }]}>
-        Vous recevez les rappels des fiches de ces services, en plus de celles que vous suivez.
+        {t('Vous recevez les rappels des fiches de ces services, en plus de celles que vous suivez.')}
       </Text>
       <View style={styles.choix}>
         {equipe.services.map((x) => {
@@ -101,7 +101,7 @@ export default function Equipe() {
               key={x}
               accessibilityRole="checkbox"
               accessibilityState={{ checked: actif }}
-              accessibilityLabel={`Je suis le service ${x}`}
+              accessibilityLabel={t('Je suis le service {service}', { service: x })}
               onPress={() =>
                 agir(() => changerServices({ mesServices: actif ? equipe.mesServices.filter((y) => y !== x) : [...equipe.mesServices, x] }))
               }
@@ -114,22 +114,22 @@ export default function Equipe() {
       </View>
 
       <Interrupteur
-        label="Direction / responsable conformité : me prévenir des contrôles en retard de tous les services (après 7 jours)"
+        label={t('Direction / responsable conformité : me prévenir des contrôles en retard de tous les services (après 7 jours)')}
         valeur={!!equipe.recevoirRetards}
         onChange={(v) => agir(() => changerRecevoirRetards(v))}
       />
 
-      <Titre>Services de l&apos;entreprise</Titre>
+      <Titre>{t('Services de l\'entreprise')}</Titre>
       <Carte>
         {equipe.services.map((x) => (
           <View key={x} style={[styles.ligne, { justifyContent: 'space-between', paddingVertical: 4 }]}>
             <Text style={styles.carteTitre}>{x}</Text>
             {equipe.services.length > 1 && (
               <Pressable
-                accessibilityLabel={`Retirer le service ${x}`}
+                accessibilityLabel={t('Retirer le service {service}', { service: x })}
                 hitSlop={10}
                 onPress={async () => {
-                  if (await confirmer(`Retirer le service « ${x} » ?`, 'Les fiches déjà rattachées gardent ce nom de service.')) {
+                  if (await confirmer(t('Retirer le service « {service} » ?', { service: x }), t('Les fiches déjà rattachées gardent ce nom de service.'))) {
                     await agir(() => changerServices({ services: equipe.services.filter((y) => y !== x) }));
                   }
                 }}
@@ -139,9 +139,9 @@ export default function Equipe() {
             )}
           </View>
         ))}
-        <Champ label="Nouveau service" value={nouveauService} onChangeText={setNouveauService} placeholder="Ex. Flotte automobile" />
+        <Champ label={t('Nouveau service')} value={nouveauService} onChangeText={setNouveauService} placeholder={t('Ex. Flotte automobile')} />
         <Bouton
-          label="Ajouter le service"
+          label={t('Ajouter le service')}
           variante="secondaire"
           desactive={!nouveauService.trim() || equipe.services.includes(nouveauService.trim())}
           onPress={() =>
@@ -153,33 +153,33 @@ export default function Equipe() {
         />
       </Carte>
 
-      <Titre>Inviter un collègue</Titre>
+      <Titre>{t('Inviter un collègue')}</Titre>
       <Carte>
-        <Text style={styles.carteSousTitre}>Code d&apos;invitation</Text>
-        <Text selectable accessibilityLabel="Code d'invitation" style={{ fontSize: 28, fontWeight: '800', letterSpacing: 2, color: couleurs.texte }}>
+        <Text style={styles.carteSousTitre}>{t("Code d'invitation")}</Text>
+        <Text selectable accessibilityLabel={t("Code d'invitation")} style={{ fontSize: 28, fontWeight: '800', letterSpacing: 2, color: couleurs.texte }}>
           {formatCode(equipe.code)}
         </Text>
         <Bouton
-          label="Envoyer le code"
+          label={t('Envoyer le code')}
           onPress={() =>
             Share.share({
-              message: `Rejoins l'équipe « ${equipe.nom} » sur Mon Agenda : Profil › Mon équipe › Rejoindre, code ${formatCode(equipe.code)}`,
+              message: t("Rejoins l'équipe « {nom} » sur Mon Agenda : Profil › Mon équipe › Rejoindre, code {code}", { nom: equipe.nom, code: formatCode(equipe.code) }),
             }).catch(() => undefined)
           }
         />
-        <Text style={[styles.carteSousTitre, { fontSize: 13 }]}>Ne transmettez ce code qu&apos;à vos collègues : il donne accès aux fiches partagées.</Text>
+        <Text style={[styles.carteSousTitre, { fontSize: 13 }]}>{t("Ne transmettez ce code qu'à vos collègues : il donne accès aux fiches partagées.")}</Text>
       </Carte>
 
       <Text style={[styles.carteSousTitre, { paddingHorizontal: 4 }]}>
-        {equipe.synchroniseLe ? `Synchronisé le ${formatDateHeure(equipe.synchroniseLe)}` : 'Pas encore synchronisé'}
+        {equipe.synchroniseLe ? t('Synchronisé le {date}', { date: formatDateHeure(equipe.synchroniseLe) }) : t('Pas encore synchronisé')}
       </Text>
-      <Bouton label="Synchroniser maintenant" variante="secondaire" desactive={enCours} onPress={() => agir(synchroniserEquipe)} />
+      <Bouton label={t('Synchroniser maintenant')} variante="secondaire" desactive={enCours} onPress={() => agir(synchroniserEquipe)} />
       <Bouton
-        label="Quitter l'équipe"
+        label={t('Quitter l\'équipe')}
         variante="danger"
         desactive={enCours}
         onPress={async () => {
-          if (await confirmer("Quitter l'équipe ?", 'Les fiches de vos collègues seront retirées de ce téléphone. Les vôtres restent, sans être partagées.')) {
+          if (await confirmer(t("Quitter l'équipe ?"), t('Les fiches de vos collègues seront retirées de ce téléphone. Les vôtres restent, sans être partagées.'))) {
             await agir(quitterEquipe);
           }
         }}

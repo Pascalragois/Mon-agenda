@@ -26,6 +26,7 @@ import { ajouterAuCalendrier, lienEtNotes } from '@/lib/calendrier';
 import { formatDate } from '@/lib/dates';
 import { conserverFichier, ouvrirDocument, supprimerFichier } from '@/lib/documents';
 import { empreinteEvenement } from '@/lib/evenements';
+import { t } from '@/lib/i18n';
 import { categorie as infoCategorie, domaine } from '@/lib/nomenclature';
 import { ExportAgenda } from '@/components/ExportAgenda';
 import { evenementAlerte } from '@/lib/ics';
@@ -77,7 +78,7 @@ export default function FormulaireAlerte() {
   // Offres d'organismes concurrents pour un contrôle (accord par domaine, comme les contrats)
   const offrePossible = controle && infoCategorie(categorie).comparable;
   const domaineAccepte = offresAcceptees(profil, categorie);
-  const libelleDomaine = domaine(categorie).libelle;
+  const libelleDomaine = t(domaine(categorie).libelle);
   const afficherOffres = offrePossible && domaineAccepte && recevoirOffres;
   useEffect(() => {
     if (!afficherOffres) return;
@@ -131,7 +132,7 @@ export default function FormulaireAlerte() {
   const synchroniserParticipation = async (alerte: Alerte, partage: boolean) => {
     const empreinte = await empreinteEvenement(alerte);
     if (!empreinte) {
-      if (partage) setMessage('Indiquez les organisateurs (ex. les mariés) pour retrouver les autres invités.');
+      if (partage) setMessage(t('Indiquez les organisateurs (ex. les mariés) pour retrouver les autres invités.'));
       return;
     }
     try {
@@ -143,7 +144,7 @@ export default function FormulaireAlerte() {
       });
       setAutresInvites(partage ? autres : null);
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : 'Serveur indisponible.');
+      setMessage(e instanceof Error ? e.message : t('Serveur indisponible.'));
     }
   };
 
@@ -184,8 +185,8 @@ export default function FormulaireAlerte() {
     const suivant = await effectuerControle(existant.id, dateFait, pv ?? undefined);
     setAnnonce(
       suivant
-        ? `Contrôle enregistré. Prochain « ${suivant.titre} » avant le ${formatDate(suivant.date)} : vous serez prévenu.`
-        : 'Contrôle enregistré.',
+        ? t('Contrôle enregistré. Prochain « {titre} » avant le {date} : vous serez prévenu.', { titre: suivant.titre, date: formatDate(suivant.date) })
+        : t('Contrôle enregistré.'),
     );
     retour();
   };
@@ -194,9 +195,9 @@ export default function FormulaireAlerte() {
   const joindrePv = async (source: 'photo' | 'fichier') => {
     if (source === 'photo') {
       const { granted } = await ImagePicker.requestCameraPermissionsAsync();
-      if (!granted) return setMessage("Autorisez l'appareil photo dans les réglages du téléphone.");
+      if (!granted) return setMessage(t("Autorisez l'appareil photo dans les réglages du téléphone."));
       const r = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.5 });
-      if (!r.canceled) setPv(conserverFichier(r.assets[0].uri, `PV ${formatDate(dateFait?.toISOString() ?? new Date().toISOString())}`, 'image'));
+      if (!r.canceled) setPv(conserverFichier(r.assets[0].uri, t('PV {date}', { date: formatDate(dateFait?.toISOString() ?? new Date().toISOString()) }), 'image'));
       return;
     }
     const r = await DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'image/*'], copyToCacheDirectory: true });
@@ -213,7 +214,7 @@ export default function FormulaireAlerte() {
 
   const supprimer = async () => {
     if (!existant) return;
-    if (await confirmer('Supprimer cette alerte ?', existant.titre)) {
+    if (await confirmer(t('Supprimer cette alerte ?'), existant.titre)) {
       if (existant.partagerParticipation) await synchroniserParticipation(existant, false);
       if (existant.recevoirOffres) await retirerLeads(profil.appareilId, existant.id).catch(() => undefined);
       existant.documents?.forEach(supprimerFichier);
@@ -235,62 +236,74 @@ export default function FormulaireAlerte() {
       rappelMinutesAvant: rappel,
       espace,
     });
-    setMessage(ok ? 'Ajouté au calendrier du téléphone.' : "Impossible d'accéder au calendrier.");
+    setMessage(ok ? t('Ajouté au calendrier du téléphone.') : t("Impossible d'accéder au calendrier."));
   };
 
   const pseudoManquant = !(profil.pseudo || profil.prenom);
 
   return (
     <Formulaire>
-      <Stack.Screen options={{ title: existant ? "Modifier l'alerte" : estEvenement ? 'Nouvel événement' : 'Nouvelle alerte' }} />
+      <Stack.Screen options={{ title: existant ? t("Modifier l'alerte") : estEvenement ? t('Nouvel événement') : t('Nouvelle alerte') }} />
       <BandeauEspace espace={espace} />
       {brouillon && !existant && brouillon.extraction.moteur === 'aucun' && (
         <Carte accent={couleurs.attention}>
-          <Text style={styles.carteTitre}>Document joint, à compléter</Text>
+          <Text style={styles.carteTitre}>{t('Document joint, à compléter')}</Text>
           <Text style={styles.carteSousTitre}>{brouillon.extraction.points_a_verifier[0]}</Text>
           <Text style={[styles.carteSousTitre, { color: couleurs.texte }]}>
-            Indiquez le titre, la catégorie et la date : le rappel et le document seront dans votre agenda.
+            {t('Indiquez le titre, la catégorie et la date : le rappel et le document seront dans votre agenda.')}
           </Text>
         </Carte>
       )}
       {brouillon && !existant && brouillon.extraction.moteur !== 'aucun' && (
         <Carte accent={couleurs.primaire}>
           <Text style={styles.carteSousTitre}>
-            Pré-rempli à partir du document ({infoCategorie(categorie).libelle}). Vérifiez avant d&apos;enregistrer.
+            {t("Pré-rempli à partir du document ({categorie}). Vérifiez avant d'enregistrer.", { categorie: t(infoCategorie(categorie).libelle) })}
           </Text>
         </Carte>
       )}
-      <Champ label="Titre *" value={titre} onChangeText={setTitre} placeholder="Ex. Mariage de Julie et Marc" autoFocus={!existant && (!brouillon || !depart.titre)} />
+      <Champ label={t('Titre *')} value={titre} onChangeText={setTitre} placeholder={t('Ex. Mariage de Julie et Marc')} autoFocus={!existant && (!brouillon || !depart.titre)} />
       <ChoixCategorie valeur={categorie} onChange={changerCategorie} />
       {controle && (
         <>
           <Champ
-            label="Véhicule / équipement"
+            label={t('Véhicule / équipement')}
             value={equipement}
             onChangeText={setEquipement}
-            placeholder="Ex. AB-123-CD, chariot élévateur Linde, extincteurs entrepôt"
+            placeholder={t('Ex. AB-123-CD, chariot élévateur Linde, extincteurs entrepôt')}
           />
-          <Champ label="Organisme / centre de contrôle" value={organisme} onChangeText={setOrganisme} placeholder="Ex. Apave, Bureau Veritas, Dekra" />
+          <Champ label={t('Organisme / centre de contrôle')} value={organisme} onChangeText={setOrganisme} placeholder={t('Ex. Apave, Bureau Veritas, Dekra')} />
           <Champ
-            label="Téléphone de l'organisme"
+            label={t("Téléphone de l'organisme")}
             value={telOrganisme}
             onChangeText={setTelOrganisme}
-            placeholder="Ex. 01 23 45 67 89"
+            placeholder={t('Ex. 01 23 45 67 89')}
             keyboardType="phone-pad"
           />
           {numero && (
-            <Bouton label={`Appeler ${organisme.trim() || "l'organisme"}`} variante="secondaire" onPress={() => void Linking.openURL(`tel:${numero}`)} />
+            <Bouton label={organisme.trim() ? t('Appeler {nom}', { nom: organisme.trim() }) : t("Appeler l'organisme")} variante="secondaire" onPress={() => void Linking.openURL(`tel:${numero}`)} />
           )}
-          {!!titre.trim() && <Bouton label="Demander des devis par e-mail" variante="secondaire" onPress={devis} />}
+          {!!titre.trim() && <Bouton label={t('Demander des devis par e-mail')} variante="secondaire" onPress={devis} />}
           {!!titre.trim() && (
             <Text style={[styles.carteSousTitre, { paddingHorizontal: 4 }]}>
-              L&apos;e-mail est pré-rempli : envoyez-le à 2 ou 3 organismes pour comparer les prix.
+              {t("L'e-mail est pré-rempli : envoyez-le à 2 ou 3 organismes pour comparer les prix.")}
             </Text>
           )}
         </>
       )}
       <ChampDate
-        label={controle ? 'Prochain contrôle avant le' : papier?.categorie.startsWith('ADM') ? "Date d'expiration" : papier?.categorie === 'ACH-GAR' ? 'Fin de garantie' : papier?.categorie === 'ACH-RET' ? 'Retour possible jusqu’au' : estEvenement ? "Date de l'événement" : 'Échéance (à faire / à rendre pour le)'}
+        label={
+          controle
+            ? t('Prochain contrôle avant le')
+            : papier?.categorie.startsWith('ADM')
+              ? t("Date d'expiration")
+              : papier?.categorie === 'ACH-GAR'
+                ? t('Fin de garantie')
+                : papier?.categorie === 'ACH-RET'
+                  ? t('Retour possible jusqu’au')
+                  : estEvenement
+                    ? t("Date de l'événement")
+                    : t('Échéance (à faire / à rendre pour le)')
+        }
         valeur={date}
         onChange={setDate}
       />
@@ -302,35 +315,34 @@ export default function FormulaireAlerte() {
       />
       {papier && (
         <Carte accent={couleurs.primaire}>
-          <Text style={styles.carteSousTitre}>{papier.conseil}</Text>
+          <Text style={styles.carteSousTitre}>{t(papier.conseil)}</Text>
         </Carte>
       )}
       {controle && (
         <>
           <Choix<number>
-            label="Répéter"
+            label={t('Répéter')}
             valeur={periodicite ?? 0}
             onChange={(v) => setPeriodicite(v || null)}
-            options={[...PERIODICITES_CONTROLE.map((m) => ({ valeur: m, libelle: libellePeriodicite(m) })), { valeur: 0, libelle: 'Jamais' }]}
+            options={[...PERIODICITES_CONTROLE.map((m) => ({ valeur: m, libelle: libellePeriodicite(m) })), { valeur: 0, libelle: t('Jamais') }]}
           />
           <Carte accent="#B91C1C">
-            {regle && <Text style={styles.carteSousTitre}>{regle.regle}</Text>}
+            {regle && <Text style={styles.carteSousTitre}>{t(regle.regle)}</Text>}
             {depart.historique?.length ? (
-              <View accessibilityLabel="Historique des contrôles" style={{ gap: 2 }}>
-                <Text style={[styles.carteSousTitre, { color: couleurs.texte, fontWeight: '600' }]}>Historique</Text>
+              <View accessibilityLabel={t('Historique des contrôles')} style={{ gap: 2 }}>
+                <Text style={[styles.carteSousTitre, { color: couleurs.texte, fontWeight: '600' }]}>{t('Historique')}</Text>
                 {[...depart.historique].reverse().slice(0, 6).map((h) => {
                   const ecart = h.prevu ? -joursRestants(h.prevu, new Date(h.fait)) : 0;
                   return (
                     <View key={h.fait} style={[styles.ligne, { flexWrap: 'wrap', gap: 6 }]}>
                       <Text style={styles.carteSousTitre}>
-                        ✓ {formatDate(h.fait)}
-                        {h.par ? ` par ${h.par}` : ''}
+                        ✓ {h.par ? t('{date} par {nom}', { date: formatDate(h.fait), nom: h.par }) : formatDate(h.fait)}
                         {h.organisme ? ` · ${h.organisme}` : ''}
-                        {ecart > 0 ? ` · ${ecart} j de retard` : ''}
+                        {ecart > 0 ? ` · ${t('{n} j de retard', { n: ecart })}` : ''}
                       </Text>
                       {h.pv && (
-                        <Pressable accessibilityRole="link" accessibilityLabel={`Ouvrir le PV du ${formatDate(h.fait)}`} onPress={() => void ouvrirDocument(h.pv!)}>
-                          <Text style={[styles.carteSousTitre, { color: couleurs.primaire, fontWeight: '600' }]}>📎 PV</Text>
+                        <Pressable accessibilityRole="link" accessibilityLabel={t('Ouvrir le PV du {date}', { date: formatDate(h.fait) })} onPress={() => void ouvrirDocument(h.pv!)}>
+                          <Text style={[styles.carteSousTitre, { color: couleurs.primaire, fontWeight: '600' }]}>{t('📎 PV')}</Text>
                         </Pressable>
                       )}
                     </View>
@@ -338,12 +350,12 @@ export default function FormulaireAlerte() {
                 })}
               </View>
             ) : (
-              depart.dernierControle && <Text style={styles.carteSousTitre}>Dernier contrôle le {formatDate(depart.dernierControle)}.</Text>
+              depart.dernierControle && <Text style={styles.carteSousTitre}>{t('Dernier contrôle le {date}.', { date: formatDate(depart.dernierControle) })}</Text>
             )}
             <Text style={[styles.carteSousTitre, { color: couleurs.texte }]}>
               {periodicite
-                ? `Quand le contrôle est fait, le suivant est planifié automatiquement (${libellePeriodicite(periodicite).toLowerCase()}).`
-                : 'Pas de répétition : choisissez une périodicité pour que le suivant soit planifié.'}
+                ? t('Quand le contrôle est fait, le suivant est planifié automatiquement ({periodicite}).', { periodicite: libellePeriodicite(periodicite).toLowerCase() })
+                : t('Pas de répétition : choisissez une périodicité pour que le suivant soit planifié.')}
             </Text>
           </Carte>
         </>
@@ -351,24 +363,26 @@ export default function FormulaireAlerte() {
 
       {estEvenement && (
         <>
-          <Champ label="Lieu" value={lieu} onChangeText={setLieu} placeholder="Mairie, salle, adresse…" />
+          <Champ label={t('Lieu')} value={lieu} onChangeText={setLieu} placeholder={t('Mairie, salle, adresse…')} />
           <Champ
-            label="Organisateurs (séparés par des virgules)"
+            label={t('Organisateurs (séparés par des virgules)')}
             value={organisateurs}
             onChangeText={setOrganisateurs}
-            placeholder="Ex. Julie Martin, Marc Durand"
+            placeholder={t('Ex. Julie Martin, Marc Durand')}
           />
           {depart.dateLimiteReponse && (
             <Carte accent={couleurs.attention}>
-              <Text style={styles.carteSousTitre}>Réponse attendue avant le {formatDate(depart.dateLimiteReponse)}</Text>
+              <Text style={styles.carteSousTitre}>{t('Réponse attendue avant le {date}', { date: formatDate(depart.dateLimiteReponse) })}</Text>
             </Carte>
           )}
-          <Interrupteur label="Voir qui d'autre y va" valeur={partager} onChange={setPartager} />
+          <Interrupteur label={t("Voir qui d'autre y va")} valeur={partager} onChange={setPartager} />
           {partager && (
             <Text style={[styles.carteSousTitre, { paddingHorizontal: 4 }]}>
               {pseudoManquant
-                ? 'Renseignez un pseudo dans votre profil pour apparaître aux autres invités.'
-                : `Les autres invités qui ont activé cette option verront « ${profil.pseudo || profil.prenom} » et vous verrez les leurs. Ni le lieu ni les noms des organisateurs ne sont envoyés.`}
+                ? t('Renseignez un pseudo dans votre profil pour apparaître aux autres invités.')
+                : t('Les autres invités qui ont activé cette option verront « {pseudo} » et vous verrez les leurs. Ni le lieu ni les noms des organisateurs ne sont envoyés.', {
+                    pseudo: profil.pseudo || profil.prenom,
+                  })}
             </Text>
           )}
           {autresInvites && (
@@ -377,8 +391,8 @@ export default function FormulaireAlerte() {
                 <Ionicons name="people-outline" size={20} color="#DB2777" />
                 <Text style={styles.carteTitre}>
                   {autresInvites.length === 0
-                    ? "Aucun autre invité sur l'app pour l'instant"
-                    : `${autresInvites.length} autre(s) invité(s) sur l'app`}
+                    ? t("Aucun autre invité sur l'app pour l'instant")
+                    : t("{n} autre(s) invité(s) sur l'app", { n: autresInvites.length })}
                 </Text>
               </View>
               {autresInvites.map((a, i) => (
@@ -393,14 +407,16 @@ export default function FormulaireAlerte() {
 
       {offrePossible && (
         <>
-          <Titre>Devis d&apos;autres organismes</Titre>
+          <Titre>{t("Devis d'autres organismes")}</Titre>
           {domaineAccepte ? (
             <>
-              <Interrupteur label="Recevoir des devis pour ce contrôle" valeur={recevoirOffres} onChange={setRecevoirOffres} />
+              <Interrupteur label={t('Recevoir des devis pour ce contrôle')} valeur={recevoirOffres} onChange={setRecevoirOffres} />
               {recevoirOffres && (
                 <Text style={[styles.carteSousTitre, { paddingHorizontal: 4 }]}>
-                  Des organismes partenaires pourront vous proposer un devis avant le {formatDate(date.toISOString())}. L&apos;immatriculation
-                  n&apos;est jamais transmise. Désactivez l&apos;option à tout moment pour ne plus être contacté.
+                  {t(
+                    "Des organismes partenaires pourront vous proposer un devis avant le {date}. L'immatriculation n'est jamais transmise. Désactivez l'option à tout moment pour ne plus être contacté.",
+                    { date: formatDate(date.toISOString()) },
+                  )}
                 </Text>
               )}
               {afficherOffres &&
@@ -409,7 +425,7 @@ export default function FormulaireAlerte() {
                     <Text style={styles.carteTitre}>{o.titre}</Text>
                     <Text style={styles.carteSousTitre}>
                       {o.partenaire}
-                      {o.demo ? ' · démo' : ''}
+                      {o.demo ? ` · ${t('démo')}` : ''}
                     </Text>
                     <Text style={styles.carteSousTitre}>{o.argument}</Text>
                   </Carte>
@@ -417,13 +433,13 @@ export default function FormulaireAlerte() {
             </>
           ) : (
             <Carte>
-              <Text style={styles.carteTitre}>Recevoir des offres « {libelleDomaine} » ?</Text>
+              <Text style={styles.carteTitre}>{t('Recevoir des offres « {domaine} » ?', { domaine: libelleDomaine })}</Text>
               <Text style={[styles.carteSousTitre, { color: couleurs.texte, marginTop: 4 }]}>
                 {texteConsentement([...domainesAcceptes(profil), domaine(categorie).code])}
               </Text>
               {profilComplet(profil) ? (
                 <Bouton
-                  label={`J'accepte pour ${libelleDomaine}`}
+                  label={t("J'accepte pour {domaine}", { domaine: libelleDomaine })}
                   onPress={async () => {
                     try {
                       await changerDomainesOffres(
@@ -433,12 +449,12 @@ export default function FormulaireAlerte() {
                       setRecevoirOffres(true);
                       setMessage(null);
                     } catch {
-                      setMessage('Serveur injoignable : réessayez plus tard.');
+                      setMessage(t('Serveur injoignable : réessayez plus tard.'));
                     }
                   }}
                 />
               ) : (
-                <Bouton label="Compléter mon profil (prénom, e-mail, code postal)" variante="secondaire" onPress={() => router.push('/profil')} />
+                <Bouton label={t('Compléter mon profil (prénom, e-mail, code postal)')} variante="secondaire" onPress={() => router.push('/profil')} />
               )}
             </Carte>
           )}
@@ -446,16 +462,16 @@ export default function FormulaireAlerte() {
       )}
 
       <Choix<Priorite>
-        label="Priorité"
+        label={t('Priorité')}
         valeur={priorite}
         onChange={setPriorite}
         options={[
-          { valeur: 'basse', libelle: 'Basse' },
-          { valeur: 'normale', libelle: 'Normale' },
-          { valeur: 'haute', libelle: 'Haute' },
+          { valeur: 'basse', libelle: t('Basse') },
+          { valeur: 'normale', libelle: t('Normale') },
+          { valeur: 'haute', libelle: t('Haute') },
         ]}
       />
-      <Champ label="Notes" value={notes} onChangeText={setNotes} multiline />
+      <Champ label={t('Notes')} value={notes} onChangeText={setNotes} multiline />
       <PartageEquipe
         espace={espace}
         valeur={partage}
@@ -470,35 +486,35 @@ export default function FormulaireAlerte() {
       {existant && controle && periodicite && !existant.terminee ? (
         dateFait ? (
           <Carte accent={couleurs.succes}>
-            <ChampDate label="Date du contrôle effectué" valeur={dateFait} onChange={setDateFait} />
+            <ChampDate label={t('Date du contrôle effectué')} valeur={dateFait} onChange={setDateFait} />
             {pv ? (
               <View style={styles.ligne}>
                 <Text style={[styles.carteSousTitre, { flex: 1 }]} numberOfLines={1}>
-                  📎 PV joint : {pv.nom}
+                  {t('📎 PV joint : {nom}', { nom: pv.nom })}
                 </Text>
-                <Pressable hitSlop={10} accessibilityLabel="Retirer le PV" onPress={() => setPv(null)}>
+                <Pressable hitSlop={10} accessibilityLabel={t('Retirer le PV')} onPress={() => setPv(null)}>
                   <Ionicons name="close-circle-outline" size={22} color={couleurs.texteDoux} />
                 </Pressable>
               </View>
             ) : (
               <>
-                {Platform.OS !== 'web' && <Bouton label="Photographier le PV" variante="secondaire" onPress={() => joindrePv('photo')} />}
-                <Bouton label="Joindre le PV (PDF ou photo)" variante="secondaire" onPress={() => joindrePv('fichier')} />
+                {Platform.OS !== 'web' && <Bouton label={t('Photographier le PV')} variante="secondaire" onPress={() => joindrePv('photo')} />}
+                <Bouton label={t('Joindre le PV (PDF ou photo)')} variante="secondaire" onPress={() => joindrePv('fichier')} />
               </>
             )}
-            <Bouton label="Valider et planifier le suivant" onPress={validerControle} />
+            <Bouton label={t('Valider et planifier le suivant')} onPress={validerControle} />
           </Carte>
         ) : (
-          <Bouton label="Contrôle effectué" variante="secondaire" onPress={() => setDateFait(new Date())} />
+          <Bouton label={t('Contrôle effectué')} variante="secondaire" onPress={() => setDateFait(new Date())} />
         )
       ) : (
-        existant && <Interrupteur label="Terminée" valeur={terminee} onChange={setTerminee} />
+        existant && <Interrupteur label={t('Terminée')} valeur={terminee} onChange={setTerminee} />
       )}
       {message && <Text style={{ color: couleurs.texteDoux, paddingHorizontal: 4 }}>{message}</Text>}
-      <Bouton label="Enregistrer" onPress={enregistrer} desactive={!titre.trim()} />
-      {Platform.OS !== 'web' && <Bouton label="Ajouter à l'agenda du téléphone (avec le document)" variante="secondaire" onPress={versCalendrier} />}
+      <Bouton label={t('Enregistrer')} onPress={enregistrer} desactive={!titre.trim()} />
+      {Platform.OS !== 'web' && <Bouton label={t("Ajouter à l'agenda du téléphone (avec le document)")} variante="secondaire" onPress={versCalendrier} />}
       {!!titre.trim() && !terminee && <ExportAgenda evenement={evenementAlerte(construire())} />}
-      {existant && <Bouton label="Supprimer" variante="danger" onPress={supprimer} />}
+      {existant && <Bouton label={t('Supprimer')} variante="danger" onPress={supprimer} />}
     </Formulaire>
   );
 }

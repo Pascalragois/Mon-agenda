@@ -3,6 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { couleurs } from '@/components/theme';
 import { styles } from '@/components/ui';
+import { t } from '@/lib/i18n';
 import { domainesAvecOffres, type Espace } from '@/lib/nomenclature';
 
 /** Domaines de la nomenclature pour lesquels l'utilisateur accepte des offres (Assurances, Télécom…). */
@@ -24,7 +25,7 @@ export function ChoixDomainesOffres({
             key={d.code}
             accessibilityRole="checkbox"
             accessibilityState={{ checked: actif }}
-            accessibilityLabel={`Offres ${d.libelle}`}
+            accessibilityLabel={t('Offres {domaine}', { domaine: t(d.libelle) })}
             onPress={() => onChange(actif ? valeur.filter((x) => x !== d.code) : [...valeur, d.code])}
             style={[
               styles.pastille,
@@ -33,7 +34,7 @@ export function ChoixDomainesOffres({
             ]}
           >
             <Ionicons name={(actif ? 'checkmark' : d.icone) as keyof typeof Ionicons.glyphMap} size={16} color={actif ? '#fff' : d.couleur} />
-            <Text style={[styles.pastilleTexte, actif && { color: '#fff', fontWeight: '600' }]}>{d.libelle}</Text>
+            <Text style={[styles.pastilleTexte, actif && { color: '#fff', fontWeight: '600' }]}>{t(d.libelle)}</Text>
           </Pressable>
         );
       })}

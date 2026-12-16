@@ -38,6 +38,7 @@ import {
 import { oublierParticipations, retirerLeads } from './api';
 import { genererCle } from './chiffrement';
 import { supprimerFichier } from './documents';
+import { definirLangue, t } from './i18n';
 import { definirPersonnalisees, espacesDuCompte, type Categorie, type Domaine, type Espace } from './nomenclature';
 import type { Alerte, Brouillon, Contrat, DocumentJoint, Donnees, EquipeLocale, Profil, RendezVous, TypeFiche } from './types';
 
@@ -469,7 +470,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       clearTimeout(minuterie);
       abonnement.remove();
     };
-  }, [pret, donnees.rendezVous, donnees.alertes, donnees.contrats, resumeActif, resumeHeure]);
+  }, [pret, donnees.rendezVous, donnees.alertes, donnees.contrats, resumeActif, resumeHeure, donnees.profil.langue]);
 
   // Sauvegarde : au démarrage s'il reste des changements, et dès que l'app passe en arrière-plan
   useEffect(() => {
@@ -540,7 +541,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const exporterSauvegarde = useCallback(async () => {
     const etat = etatSauvegarde.current;
-    if (!etat) throw new Error('Activez d’abord la sauvegarde.');
+    if (!etat) throw new Error(t('Activez d’abord la sauvegarde.'));
     const { contenu } = await construireContenu(ref.current);
     await exporterFichier(deriverCle(etat.cle), contenu);
   }, []);
@@ -633,7 +634,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const enregistrerProfil = useCallback(
     async (profil: Profil) => {
-      await sauver({ ...ref.current, profil, espaceActif: espaceAutorise(ref.current.espaceActif, profil) });
+      const d = ref.current;
+      let suivant: Donnees = { ...d, profil, espaceActif: espaceAutorise(d.espaceActif, profil) };
+      // Nouvelle langue : les rappels déjà planifiés sont réécrits dans cette langue
+      if (profil.langue !== d.profil.langue) {
+        definirLangue(profil.langue);
+        const tous = [...d.rendezVous, ...d.alertes, ...d.contrats];
+        for (const x of tous) await annuler(x.notificationId);
+        suivant = {
+          ...suivant,
+          rendezVous: await planifierTout('rdv', d.rendezVous, d),
+          alertes: await planifierTout('alerte', d.alertes, d),
+          contrats: await planifierTout('contrat', d.contrats, d),
+        };
+      }
+      await sauver(suivant);
     },
     [sauver],
   );
@@ -749,12 +764,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           if (statut !== 401 && statut !== 404) problemes.push(libelle);
         }
       };
-      await essayer('offres des partenaires', () => retirerLeads(d.profil.appareilId));
-      await essayer('participations aux événements', () => oublierParticipations(d.profil.appareilId));
-      if (d.equipe) await essayer('équipe Pro', () => quitterEquipeServeur(d.equipe!.jeton));
-      if (d.famille) await essayer('famille', () => quitterEquipeServeur(d.famille!.jeton));
+      await essayer(t('offres des partenaires'), () => retirerLeads(d.profil.appareilId));
+      await essayer(t('participations aux événements'), () => oublierParticipations(d.profil.appareilId));
+      if (d.equipe) await essayer(t('équipe Pro'), () => quitterEquipeServeur(d.equipe!.jeton));
+      if (d.famille) await essayer(t('famille'), () => quitterEquipeServeur(d.famille!.jeton));
       const sauvegardeActive = etatSauvegarde.current;
-      if (sauvegardeActive) await essayer('sauvegarde en ligne', () => effacerEnLigne(deriverCle(sauvegardeActive.cle)));
+      if (sauvegardeActive) await essayer(t('sauvegarde en ligne'), () => effacerEnLigne(deriverCle(sauvegardeActive.cle)));
       if (problemes.length && !forcer) return problemes;
 
       for (const f of [...d.rendezVous, ...d.alertes, ...d.contrats]) {

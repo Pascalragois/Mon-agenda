@@ -1,4 +1,5 @@
 import { ajouterJours, joursAvant } from './dates';
+import { formatEuros, t } from './i18n';
 import type { Contrat } from './types';
 
 /** Date de la notification : celle choisie par l'utilisateur, sinon 7 jours avant la date limite, à 9 h. */
@@ -29,12 +30,23 @@ export function statutContrat(c: Contrat, seuilJours = 60): StatutContrat {
   return 'actif';
 }
 
+/** Libellés traduits au moment de la lecture (dans la langue choisie). */
 export const LIBELLES_STATUT: Record<StatutContrat, string> = {
-  actif: 'Actif',
-  a_surveiller: 'Échéance proche',
-  expire: 'Expiré',
-  sans_fin: 'Sans échéance',
-  resilie: 'Résiliation envoyée',
+  get actif() {
+    return t('Actif');
+  },
+  get a_surveiller() {
+    return t('Échéance proche');
+  },
+  get expire() {
+    return t('Expiré');
+  },
+  get sans_fin() {
+    return t('Sans échéance');
+  },
+  get resilie() {
+    return t('Résiliation envoyée');
+  },
 };
 
 export const COULEURS_STATUT: Record<StatutContrat, string> = {
@@ -61,5 +73,5 @@ export function coutAnnuel(c: Contrat) {
 }
 
 export function formatMontant(n: number) {
-  return n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
+  return formatEuros(n);
 }

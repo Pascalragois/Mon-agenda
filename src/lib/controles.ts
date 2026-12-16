@@ -6,6 +6,7 @@
  * Chaque catégorie CTL-* a une périodicité par défaut (droit français, à vérifier selon l'équipement).
  * Quand un contrôle est effectué, le suivant est planifié automatiquement à la date du contrôle + la périodicité.
  */
+import { t, tx } from './i18n';
 import type { Alerte, DocumentJoint, PassageControle } from './types';
 
 export type RegleControle = {
@@ -22,80 +23,80 @@ export type RegleControle = {
 export const CONTROLES: RegleControle[] = [
   {
     categorie: 'CTL-TAC',
-    court: 'Chronotachygraphe',
+    court: tx('Chronotachygraphe'),
     periodiciteMois: 24,
-    regle: 'Contrôle périodique du chronotachygraphe tous les 2 ans.',
+    regle: tx('Contrôle périodique du chronotachygraphe tous les 2 ans.'),
     motif: /chronotachygraphe|tachygraphe/,
   },
   {
     categorie: 'CTL-POL',
-    court: 'Contrôle pollution',
+    court: tx('Contrôle pollution'),
     periodiciteMois: 12,
-    regle: 'Utilitaire léger : contrôle complémentaire pollution 1 an après chaque contrôle technique.',
+    regle: tx('Utilitaire léger : contrôle complémentaire pollution 1 an après chaque contrôle technique.'),
     motif: /controle (?:complementaire|anti-?pollution|pollution)|visite complementaire/,
   },
   {
     categorie: 'CTL-CTP',
-    court: 'Contrôle technique',
+    court: tx('Contrôle technique'),
     periodiciteMois: 12,
-    regle: 'Poids lourds, camions, tracteurs routiers et remorques de plus de 3,5 t : contrôle technique tous les ans.',
+    regle: tx('Poids lourds, camions, tracteurs routiers et remorques de plus de 3,5 t : contrôle technique tous les ans.'),
     motif: /(?:controle technique|visite technique|dreal).{0,300}(?:poids lourds?|camion|tracteur routier|semi-remorque|remorque|porteur|autocar|ptac\s*(?:>|superieur)\s*3[,.]5)|(?:poids lourds?|camion|semi-remorque|tracteur routier).{0,300}(?:controle technique|visite technique)/,
   },
   {
     categorie: 'CTL-CTV',
-    court: 'Contrôle technique',
+    court: tx('Contrôle technique'),
     periodiciteMois: 24,
-    regle: 'Voitures et utilitaires de moins de 3,5 t : contrôle technique tous les 2 ans (le premier 4 ans après la mise en circulation).',
+    regle: tx('Voitures et utilitaires de moins de 3,5 t : contrôle technique tous les 2 ans (le premier 4 ans après la mise en circulation).'),
     motif: /controle technique|proces-verbal de controle|centre de controle|autosur|dekra automotive|securitest|autovision|norisko|contre-visite/,
   },
   {
     categorie: 'CTL-LEV',
-    court: 'VGP',
+    court: tx('VGP'),
     periodiciteMois: 6,
     regle:
-      'Appareils de levage mobiles (chariots élévateurs, nacelles, grues, palans, hayons) : vérification générale périodique tous les 6 mois ; 12 mois pour les appareils fixes manuels et certains accessoires (arrêté du 1er mars 2004).',
+      tx('Appareils de levage mobiles (chariots élévateurs, nacelles, grues, palans, hayons) : vérification générale périodique tous les 6 mois ; 12 mois pour les appareils fixes manuels et certains accessoires (arrêté du 1er mars 2004).'),
     motif: /\bvgp\b|verification generale periodique|appareils? de levage|levage|nacelle|chariot(?:s)? (?:elevateur|automoteur)|grue|palan|pont roulant|hayon elevateur|gerbeur|transpalette/,
   },
   {
     categorie: 'CTL-EXT',
-    court: 'Vérification extincteurs',
+    court: tx('Vérification extincteurs'),
     periodiciteMois: 12,
-    regle: 'Extincteurs et robinets d’incendie armés : vérification annuelle par un organisme qualifié (Code du travail R4227-39, règle APSAD R4).',
+    regle: tx('Extincteurs et robinets d’incendie armés : vérification annuelle par un organisme qualifié (Code du travail R4227-39, règle APSAD R4).'),
     motif: /extincteur|\bria\b|robinets? d.incendie arme/,
   },
   {
     categorie: 'CTL-INC',
-    court: 'Vérification sécurité incendie',
+    court: tx('Vérification sécurité incendie'),
     periodiciteMois: 12,
-    regle: 'Alarme incendie, désenfumage, système de sécurité incendie (SSI), éclairage de sécurité : vérification annuelle.',
+    regle: tx('Alarme incendie, désenfumage, système de sécurité incendie (SSI), éclairage de sécurité : vérification annuelle.'),
     motif: /alarme incendie|desenfumage|\bssi\b|systeme de securite incendie|eclairage de securite|detection incendie|baes/,
   },
   {
     categorie: 'CTL-ELE',
-    court: 'Vérification électrique',
+    court: tx('Vérification électrique'),
     periodiciteMois: 12,
-    regle: 'Installations électriques des lieux de travail : vérification périodique annuelle (arrêté du 26 décembre 2011).',
+    regle: tx('Installations électriques des lieux de travail : vérification périodique annuelle (arrêté du 26 décembre 2011).'),
     motif: /installations? electriques?|verification electrique|rapport electrique|q18/,
   },
   {
     categorie: 'CTL-POR',
-    court: 'Entretien porte automatique',
+    court: tx('Entretien porte automatique'),
     periodiciteMois: 6,
-    regle: 'Portes et portails automatiques des lieux de travail : entretien et vérification au moins tous les 6 mois.',
+    regle: tx('Portes et portails automatiques des lieux de travail : entretien et vérification au moins tous les 6 mois.'),
     motif: /porte (?:automatique|sectionnelle|de garage motorisee)|portail (?:automatique|motorise)|rideau metallique/,
   },
   {
     categorie: 'CTL-CHA',
-    court: 'Entretien chaudière',
+    court: tx('Entretien chaudière'),
     periodiciteMois: 12,
-    regle: 'Chaudière (gaz, fioul, bois) : entretien annuel obligatoire ; ramonage 1 à 2 fois par an selon le règlement local.',
+    regle: tx('Chaudière (gaz, fioul, bois) : entretien annuel obligatoire ; ramonage 1 à 2 fois par an selon le règlement local.'),
     motif: /chaudiere|ramonage|pompe a chaleur|climatisation|attestation d.entretien/,
   },
   {
     categorie: 'CTL-AUT',
-    court: 'Contrôle',
+    court: tx('Contrôle'),
     periodiciteMois: 12,
-    regle: 'Contrôle périodique : vérifiez la périodicité exacte dans le rapport.',
+    regle: tx('Contrôle périodique : vérifiez la périodicité exacte dans le rapport.'),
     motif: /rapport de verification|verification periodique|controle periodique|visite periodique|prochaine verification|prochain controle/,
   },
 ];
@@ -123,13 +124,18 @@ export const controleVehicule = (categorie?: string | null) => /^CTL-(CTV|CTP|PO
 
 export const estControle = (categorie?: string | null) => !!categorie?.startsWith('CTL-');
 
+/** Règle avec le nom court et l'explication dans la langue choisie. */
+function traduireControle(r: RegleControle | undefined): RegleControle | null {
+  return r ? { ...r, court: t(r.court), regle: t(r.regle) } : null;
+}
+
 export function regleControle(categorie?: string | null): RegleControle | null {
-  return CONTROLES.find((c) => c.categorie === categorie) ?? null;
+  return traduireControle(CONTROLES.find((c) => c.categorie === categorie));
 }
 
 /** Catégorie de contrôle reconnue dans un texte (sans accents, en minuscules), ou null. */
-export function reconnaitreControle(t: string): RegleControle | null {
-  return CONTROLES.find((c) => c.motif.test(t)) ?? null;
+export function reconnaitreControle(texte: string): RegleControle | null {
+  return traduireControle(CONTROLES.find((c) => c.motif.test(texte)));
 }
 
 export function reconnaitreOrganisme(texte: string): string | null {
@@ -137,9 +143,9 @@ export function reconnaitreOrganisme(texte: string): string | null {
 }
 
 export function libellePeriodicite(mois?: number | null) {
-  if (!mois) return 'Pas de répétition';
-  if (mois % 12 === 0) return mois === 12 ? 'Tous les ans' : `Tous les ${mois / 12} ans`;
-  return `Tous les ${mois} mois`;
+  if (!mois) return t('Pas de répétition');
+  if (mois % 12 === 0) return mois === 12 ? t('Tous les ans') : t('Tous les {n} ans', { n: mois / 12 });
+  return t('Tous les {n} mois', { n: mois });
 }
 
 export const PERIODICITES_CONTROLE = [3, 6, 12, 24, 36, 48];
@@ -208,22 +214,24 @@ export function demandeDevis(
 ): { sujet: string; corps: string; lien: string } {
   const r = regleControle(a.categorie);
   const objet = r?.court ?? a.titre;
-  const sujet = `Demande de devis : ${objet}${a.equipement ? ` – ${a.equipement}` : ''}`;
+  const sujet = a.equipement
+    ? t('Demande de devis : {objet} – {equipement}', { objet, equipement: a.equipement })
+    : t('Demande de devis : {objet}', { objet });
   const signataire = [p.prenom, p.nom].filter(Boolean).join(' ');
   const lieu = [p.codePostal, p.ville].filter(Boolean).join(' ');
   const tel = p.telephonePro || p.telephone;
   const lignes = [
-    'Madame, Monsieur,',
+    t('Madame, Monsieur,'),
     '',
-    `Je souhaite recevoir un devis pour : ${a.titre}.`,
-    a.equipement ? `Équipement / véhicule : ${a.equipement}` : null,
-    `À réaliser avant le ${dateTexte(a.date)}.`,
-    a.periodiciteMois ? `Périodicité : ${libellePeriodicite(a.periodiciteMois).toLowerCase()}.` : null,
-    lieu ? `Lieu : ${lieu}` : null,
+    t('Je souhaite recevoir un devis pour : {titre}.', { titre: a.titre }),
+    a.equipement ? t('Équipement / véhicule : {equipement}', { equipement: a.equipement }) : null,
+    t('À réaliser avant le {date}.', { date: dateTexte(a.date) }),
+    a.periodiciteMois ? t('Périodicité : {periodicite}.', { periodicite: libellePeriodicite(a.periodiciteMois).toLowerCase() }) : null,
+    lieu ? t('Lieu : {lieu}', { lieu }) : null,
     '',
-    "Merci de m'indiquer le prix, vos disponibilités et le délai de remise du rapport.",
+    t("Merci de m'indiquer le prix, vos disponibilités et le délai de remise du rapport."),
     '',
-    'Cordialement,',
+    t('Cordialement,'),
     signataire || null,
     p.entreprise || null,
     tel || null,

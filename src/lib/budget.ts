@@ -1,4 +1,5 @@
 import { coutAnnuel, dateLimiteResiliation, statutContrat } from './contrats';
+import { t } from './i18n';
 import { domaine } from './nomenclature';
 import type { Domaine } from './nomenclature';
 import type { Contrat } from './types';
@@ -71,7 +72,7 @@ export function resumeBudget(contrats: Contrat[], aujourdhui = new Date()): Resu
 
 /** « dans 12 jours », « demain », « aujourd'hui ». */
 export function delaiEnJours(jours: number) {
-  if (jours <= 0) return "aujourd'hui";
-  if (jours === 1) return 'demain';
-  return `dans ${jours} jours`;
+  if (jours <= 0) return t("aujourd'hui");
+  if (jours === 1) return t('demain');
+  return t('dans {n} jours', { n: jours });
 }

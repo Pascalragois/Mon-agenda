@@ -1,4 +1,5 @@
 import { dateLimiteResiliation } from './contrats';
+import { locale, t } from './i18n';
 import type { Alerte, Contrat, RendezVous } from './types';
 
 /**
@@ -52,7 +53,7 @@ function alarme(minutes: number) {
   const h = Math.floor((minutes % 1440) / 60);
   const m = minutes % 60;
   const duree = `-P${j ? `${j}D` : ''}${h || m ? `T${h ? `${h}H` : ''}${m ? `${m}M` : ''}` : ''}`;
-  return ['BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Rappel', `TRIGGER:${duree === '-P' ? '-PT0M' : duree}`, 'END:VALARM'];
+  return ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${texte(t('Rappel'))}`, `TRIGGER:${duree === '-P' ? '-PT0M' : duree}`, 'END:VALARM'];
 }
 
 export function calendrierIcs(evenements: EvenementIcs[], nom = 'Mon Agenda', maintenant = new Date()) {
@@ -83,7 +84,7 @@ export function evenementRendezVous(r: RendezVous): EvenementIcs {
     fin: new Date(new Date(r.date).getTime() + (r.dureeMinutes || 60) * 60_000),
     journee: false,
     lieu: r.lieu || undefined,
-    description: [r.contact && `Contact : ${r.contact}`, r.notes].filter(Boolean).join('\n') || undefined,
+    description: [r.contact && t('Contact : {contact}', { contact: r.contact }), r.notes].filter(Boolean).join('\n') || undefined,
     rappelMinutes: r.rappelMinutes ?? null,
   };
 }
@@ -96,7 +97,7 @@ export function evenementAlerte(a: Alerte): EvenementIcs {
     fin: new Date(new Date(a.date).getTime() + 30 * 60_000),
     journee: false,
     lieu: a.lieu || undefined,
-    description: [a.equipement && `Équipement : ${a.equipement}`, a.organisme && `Organisme : ${a.organisme}`, a.notes].filter(Boolean).join('\n') || undefined,
+    description: [a.equipement && t('Équipement : {equipement}', { equipement: a.equipement }), a.organisme && t('Organisme : {organisme}', { organisme: a.organisme }), a.notes].filter(Boolean).join('\n') || undefined,
     rappelMinutes: a.rappelMinutes ?? 0,
   };
 }
@@ -107,10 +108,10 @@ export function evenementContrat(c: Contrat): EvenementIcs | null {
   if (!limite || c.resiliationEnvoyeeLe) return null;
   return {
     uid: `contrat-${c.id}@mon-agenda`,
-    titre: `Résilier avant : ${c.nom}`,
+    titre: t('Résilier avant : {nom}', { nom: c.nom }),
     debut: limite,
     journee: true,
-    description: [c.partenaire && `Fournisseur : ${c.partenaire}`, c.reference && `Référence : ${c.reference}`, c.dateFin && `Échéance du contrat : ${new Date(c.dateFin).toLocaleDateString('fr-FR')}`]
+    description: [c.partenaire && t('Fournisseur : {fournisseur}', { fournisseur: c.partenaire }), c.reference && t('Référence : {reference}', { reference: c.reference }), c.dateFin && t('Échéance du contrat : {date}', { date: new Date(c.dateFin).toLocaleDateString(locale()) })]
       .filter(Boolean)
       .join('\n') || undefined,
     rappelMinutes: 7 * 1440,

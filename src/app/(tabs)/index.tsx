@@ -10,6 +10,7 @@ import { Carte, styles } from '@/components/ui';
 import { elementsAgenda, type ElementAgenda } from '@/lib/agenda';
 import { domainesAcceptes, libellesDomaines } from '@/lib/consentement';
 import { formatDate, formatDateHeure } from '@/lib/dates';
+import { locale, t } from '@/lib/i18n';
 import { domaine, ESPACES } from '@/lib/nomenclature';
 import { phraseResume, resumeJour, resumeVide } from '@/lib/resume';
 import { useStore } from '@/lib/store';
@@ -22,8 +23,8 @@ function LigneAgenda({ e }: { e: ElementAgenda }) {
           {e.titre}
         </Text>
         {e.nbDocuments > 0 && <Ionicons name="attach" size={18} color={couleurs.primaire} />}
-        {e.partage && <Ionicons name="people-outline" size={16} color="#0F766E" accessibilityLabel="Partagé" />}
-        {!!e.pour && <Text style={[styles.carteSousTitre, { fontSize: 12 }]}>pour {e.pour}</Text>}
+        {e.partage && <Ionicons name="people-outline" size={16} color="#0F766E" accessibilityLabel={t('Partagé')} />}
+        {!!e.pour && <Text style={[styles.carteSousTitre, { fontSize: 12 }]}>{t('pour {nom}', { nom: e.pour })}</Text>}
       </View>
       <View style={[styles.ligne, { justifyContent: 'space-between' }]}>
         <PastilleCategorie code={e.categorie} />
@@ -49,8 +50,8 @@ export default function Accueil() {
 
   useEffect(() => {
     if (!annonce) return;
-    const t = setTimeout(() => setAnnonce(null), 6000);
-    return () => clearTimeout(t);
+    const minuterie = setTimeout(() => setAnnonce(null), 6000);
+    return () => clearTimeout(minuterie);
   }, [annonce, setAnnonce]);
 
   return (
@@ -70,10 +71,10 @@ export default function Accueil() {
       )}
 
       {avecResume && (
-        <View style={{ gap: 8, marginTop: 8 }} accessibilityLabel="Résumé du jour">
+        <View style={{ gap: 8, marginTop: 8 }} accessibilityLabel={t('Résumé du jour')}>
           <View style={{ paddingHorizontal: 4 }}>
             <Text style={styles.titreSection}>
-              {profil.prenom ? `Bonjour ${profil.prenom}` : 'Bonjour'} · {maintenant.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
+              {profil.prenom ? t('Bonjour {prenom}', { prenom: profil.prenom }) : t('Bonjour')} · {maintenant.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })}
             </Text>
             <Text style={[styles.carteSousTitre, { marginTop: 2 }]}>{phraseResume({ ...jour, enRetard: [] })}</Text>
           </View>
@@ -86,7 +87,7 @@ export default function Accueil() {
                 <View style={styles.ligne}>
                   <Ionicons name="alert-circle" size={20} color={couleurs.danger} />
                   <Text style={[styles.carteTitre, { flex: 1, color: couleurs.danger }]}>
-                    {enRetard} alerte{enRetard > 1 ? 's' : ''} en retard
+                    {enRetard > 1 ? t('{n} alertes en retard', { n: enRetard }) : t('{n} alerte en retard', { n: enRetard })}
                   </Text>
                   <Ionicons name="chevron-forward" size={18} color={couleurs.texteDoux} />
                 </View>
@@ -99,9 +100,9 @@ export default function Accueil() {
       {aVenir.length > 0 && (
         <View style={{ gap: 8, marginTop: 8 }}>
           <View style={[styles.ligne, { justifyContent: 'space-between', paddingHorizontal: 4 }]}>
-            <Text style={styles.titreSection}>À venir</Text>
+            <Text style={styles.titreSection}>{t('À venir')}</Text>
             <Pressable onPress={() => router.push('/agenda')} hitSlop={10}>
-              <Text style={{ color: ESPACES[espaceActif].couleur, fontWeight: '600' }}>Tout voir</Text>
+              <Text style={{ color: ESPACES[espaceActif].couleur, fontWeight: '600' }}>{t('Tout voir')}</Text>
             </Pressable>
           </View>
           {aVenir.map((x) => (
@@ -113,7 +114,7 @@ export default function Accueil() {
       {offres.length > 0 && (
         <Pressable onPress={() => router.push('/offres')} style={[styles.ligne, { justifyContent: 'center', marginTop: 4 }]}>
           <Ionicons name="pricetags-outline" size={16} color={couleurs.texteDoux} />
-          <Text style={styles.carteSousTitre}>Offres : {libellesDomaines(offres)}</Text>
+          <Text style={styles.carteSousTitre}>{t('Offres : {domaines}', { domaines: libellesDomaines(offres) })}</Text>
         </Pressable>
       )}
     </ScrollView>

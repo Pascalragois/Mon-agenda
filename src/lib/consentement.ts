@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { domaine, domainesAvecOffres } from './nomenclature';
 import type { Consentement, Profil } from './types';
 
@@ -7,19 +8,24 @@ export const VERSION_CONSENTEMENT = '2026-12-v4';
 /** Libellés lisibles des domaines acceptés (« Assurances, Télécom »). */
 export function libellesDomaines(codes: string[]) {
   const tous = domainesAvecOffres(['perso', 'pro']);
-  return codes.map((c) => tous.find((d) => d.code === c)?.libelle ?? c).join(', ');
+  return codes.map((c) => { const l = tous.find((d) => d.code === c)?.libelle; return l ? t(l) : c; }).join(', ');
 }
 
 /** Texte présenté à l'utilisateur : il nomme les domaines acceptés (consentement spécifique). */
 export function texteConsentement(domaines: string[]) {
+  // Le texte est traduit ; la version (VERSION_CONSENTEMENT) reste la même dans toutes les langues.
   return (
-    `J'accepte de recevoir des offres commerciales de partenaires de Mon Agenda pour : ${libellesDomaines(domaines) || '(aucun domaine)'}. ` +
-    "Pour mes contrats et contrôles obligatoires de ces domaines, Mon Agenda peut leur transmettre mes coordonnées (prénom, nom, e-mail, téléphone, code postal ; " +
-    "nom de l'entreprise et coordonnées professionnelles pour l'espace Pro) et leurs caractéristiques " +
-    "(contrat : type, fournisseur actuel, montant, date d'échéance ; contrôle : type, organisme actuel, équipement contrôlé hors immatriculation, " +
-    "date du prochain contrôle), afin qu'ils me proposent une offre de remplacement ou un devis. " +
-    'Ce partage peut être rémunéré. Je peux désactiver un domaine ou un contrat, ou retirer mon accord à tout moment ' +
-    'depuis mon profil : mes données sont alors supprimées et ne sont plus transmises.'
+    t("J'accepte de recevoir des offres commerciales de partenaires de Mon Agenda pour : {domaines}.", {
+      domaines: libellesDomaines(domaines) || t('(aucun domaine)'),
+    }) +
+    ' ' +
+    t(
+      "Pour mes contrats et contrôles obligatoires de ces domaines, Mon Agenda peut leur transmettre mes coordonnées (prénom, nom, e-mail, téléphone, code postal ; nom de l'entreprise et coordonnées professionnelles pour l'espace Pro) et leurs caractéristiques (contrat : type, fournisseur actuel, montant, date d'échéance ; contrôle : type, organisme actuel, équipement contrôlé hors immatriculation, date du prochain contrôle), afin qu'ils me proposent une offre de remplacement ou un devis.",
+    ) +
+    ' ' +
+    t(
+      'Ce partage peut être rémunéré. Je peux désactiver un domaine ou un contrat, ou retirer mon accord à tout moment depuis mon profil : mes données sont alors supprimées et ne sont plus transmises.',
+    )
   );
 }
 

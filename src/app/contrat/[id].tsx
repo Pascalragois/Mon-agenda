@@ -19,6 +19,7 @@ import { domainesAcceptes, offresAcceptees, profilComplet, texteConsentement } f
 import { dateLimiteResiliation, formatMontant } from '@/lib/contrats';
 import { formatDate, libelleEcheance } from '@/lib/dates';
 import { supprimerFichier } from '@/lib/documents';
+import { t } from '@/lib/i18n';
 import { domaine as infoDomaine, categorie as infoCategorie } from '@/lib/nomenclature';
 import { changerDomainesOffres, synchroniserLead } from '@/lib/offres';
 import { ExportAgenda } from '@/components/ExportAgenda';
@@ -67,7 +68,7 @@ export default function FormulaireContrat() {
 
   const comparable = infoCategorie(categorie).comparable;
   const domaineAccepte = offresAcceptees(profil, categorie);
-  const libelleDomaine = infoDomaine(categorie).libelle;
+  const libelleDomaine = t(infoDomaine(categorie).libelle);
 
   const afficherOffres = comparable && domaineAccepte && recevoirOffres;
   useEffect(() => {
@@ -118,7 +119,7 @@ export default function FormulaireContrat() {
 
   const supprimer = async () => {
     if (!existant) return;
-    if (await confirmer('Supprimer ce contrat ?', existant.nom)) {
+    if (await confirmer(t('Supprimer ce contrat ?'), existant.nom)) {
       if (existant.recevoirOffres) await retirerLeads(profil.appareilId, existant.id).catch(() => undefined);
       existant.documents?.forEach(supprimerFichier);
       await supprimerContrat(existant.id);
@@ -131,11 +132,11 @@ export default function FormulaireContrat() {
     await enregistrerContrat(brouillonContrat);
     const { url, notes: n } = lienEtNotes(
       `/contrat/${brouillonContrat.id}`,
-      `Dernier jour pour résilier avant reconduction.\n${reference ? `Réf. ${reference}\n` : ''}${notes}`,
+      `${t('Dernier jour pour résilier avant reconduction.')}\n${reference ? `${t('Réf. {reference}', { reference })}\n` : ''}${notes}`,
       documents,
     );
     const ok = await ajouterAuCalendrier({
-      titre: `Résilier « ${nom.trim()} » (${partenaire.trim() || 'contrat'})`,
+      titre: t('Résilier « {nom} » ({partenaire})', { nom: nom.trim(), partenaire: partenaire.trim() || t('contrat') }),
       debut: limite,
       journeeEntiere: true,
       notes: n,
@@ -143,60 +144,60 @@ export default function FormulaireContrat() {
       rappelMinutesAvant: rappelEffectif ? Math.max(0, Math.round((limite.getTime() - rappelEffectif.getTime()) / 60000)) : undefined,
       espace,
     });
-    setMessage(ok ? 'Date limite ajoutée au calendrier du téléphone (rappel 15 jours avant).' : "Impossible d'accéder au calendrier.");
+    setMessage(ok ? t('Date limite ajoutée au calendrier du téléphone (rappel 15 jours avant).') : t("Impossible d'accéder au calendrier."));
   };
 
   const optionsPreavis = [0, 30, 60, 90].includes(preavis) ? [0, 30, 60, 90] : [0, 30, 60, 90, preavis].sort((a, b) => a - b);
 
   return (
     <Formulaire>
-      <Stack.Screen options={{ title: existant ? 'Modifier le contrat' : 'Nouveau contrat' }} />
+      <Stack.Screen options={{ title: existant ? t('Modifier le contrat') : t('Nouveau contrat') }} />
       <BandeauEspace espace={espace} />
       {brouillon && !existant && (
         <Carte accent={couleurs.primaire}>
-          <Text style={styles.carteSousTitre}>Pré-rempli à partir du document. Vérifiez les dates et montants avant d&apos;enregistrer.</Text>
+          <Text style={styles.carteSousTitre}>{t("Pré-rempli à partir du document. Vérifiez les dates et montants avant d'enregistrer.")}</Text>
         </Carte>
       )}
-      <Champ label="Nom du contrat *" value={nom} onChangeText={setNom} placeholder="Ex. Forfait mobile 100 Go" autoFocus={!existant && !brouillon} />
+      <Champ label={t('Nom du contrat *')} value={nom} onChangeText={setNom} placeholder={t('Ex. Forfait mobile 100 Go')} autoFocus={!existant && !brouillon} />
       <ChoixCategorie valeur={categorie} onChange={setCategorie} natures={['contrat', 'rappel']} />
-      <Champ label="Opérateur / fournisseur" value={partenaire} onChangeText={setPartenaire} placeholder="Ex. Free, MAAF, EDF…" />
-      <Champ label="Référence" value={reference} onChangeText={setReference} placeholder="N° de contrat ou de ligne" />
-      <Champ label="Montant (€)" value={montant} onChangeText={setMontant} keyboardType="decimal-pad" placeholder="0,00" />
+      <Champ label={t('Opérateur / fournisseur')} value={partenaire} onChangeText={setPartenaire} placeholder={t('Ex. Free, MAAF, EDF…')} />
+      <Champ label={t('Référence')} value={reference} onChangeText={setReference} placeholder={t('N° de contrat ou de ligne')} />
+      <Champ label={t('Montant (€)')} value={montant} onChangeText={setMontant} keyboardType="decimal-pad" placeholder="0,00" />
       <Choix<Periodicite>
-        label="Périodicité"
+        label={t('Périodicité')}
         valeur={periodicite}
         onChange={setPeriodicite}
         options={[
-          { valeur: 'mensuel', libelle: 'Mensuel' },
-          { valeur: 'trimestriel', libelle: 'Trimestriel' },
-          { valeur: 'annuel', libelle: 'Annuel' },
-          { valeur: 'unique', libelle: 'Paiement unique' },
+          { valeur: 'mensuel', libelle: t('Mensuel') },
+          { valeur: 'trimestriel', libelle: t('Trimestriel') },
+          { valeur: 'annuel', libelle: t('Annuel') },
+          { valeur: 'unique', libelle: t('Paiement unique') },
         ]}
       />
-      <ChampDate label="Date de début" valeur={dateDebut} onChange={setDateDebut} avecHeure={false} />
-      <Interrupteur label="Date de fin / échéance" valeur={aUneFin} onChange={setAUneFin} />
+      <ChampDate label={t('Date de début')} valeur={dateDebut} onChange={setDateDebut} avecHeure={false} />
+      <Interrupteur label={t('Date de fin / échéance')} valeur={aUneFin} onChange={setAUneFin} />
       {aUneFin && (
         <>
-          <ChampDate label="Date de fin / échéance" valeur={dateFin} onChange={setDateFin} avecHeure={false} />
+          <ChampDate label={t('Date de fin / échéance')} valeur={dateFin} onChange={setDateFin} avecHeure={false} />
           <Choix<number>
-            label="Préavis de résiliation"
+            label={t('Préavis de résiliation')}
             valeur={preavis}
             onChange={setPreavis}
-            options={optionsPreavis.map((j) => ({ valeur: j, libelle: j === 0 ? 'Aucun' : j % 30 === 0 ? `${j / 30} mois` : `${j} jours` }))}
+            options={optionsPreavis.map((j) => ({ valeur: j, libelle: j === 0 ? t('Aucun') : j % 30 === 0 ? t('{n} mois', { n: j / 30 }) : t('{n} jours', { n: j }) }))}
           />
-          <Interrupteur label="Reconduction tacite" valeur={tacite} onChange={setTacite} />
+          <Interrupteur label={t('Reconduction tacite')} valeur={tacite} onChange={setTacite} />
           {limite && (
             <Carte accent={couleurs.attention}>
-              <Text style={styles.carteTitre}>À résilier avant le {formatDate(limite.toISOString())}</Text>
+              <Text style={styles.carteTitre}>{t('À résilier avant le {date}', { date: formatDate(limite.toISOString()) })}</Text>
               <Text style={styles.carteSousTitre}>{libelleEcheance(limite.toISOString())}</Text>
               <ChoixRappel
                 echeance={limite}
                 valeur={rappelEffectif!}
                 onChange={(d) => setRappel(Math.abs(d.getTime() - rappelContratParDefaut(limite).getTime()) < 60_000 ? null : d)}
                 presets={PRESETS_CONTRAT}
-                libelleEcheance="la date limite"
+                libelleEcheance={t('la date limite')}
               />
-              {Platform.OS !== 'web' && <Bouton label="Ajouter au calendrier du téléphone" variante="secondaire" onPress={versCalendrier} />}
+              {Platform.OS !== 'web' && <Bouton label={t('Ajouter au calendrier du téléphone')} variante="secondaire" onPress={versCalendrier} />}
               <ExportAgenda evenement={evenementContrat(brouillonContrat)} />
             </Carte>
           )}
@@ -205,26 +206,29 @@ export default function FormulaireContrat() {
 
       {comparable && (
         <>
-          <Titre>Offres concurrentes</Titre>
+          <Titre>{t('Offres concurrentes')}</Titre>
           {domaineAccepte ? (
             <>
-              <Interrupteur label="Recevoir des offres pour remplacer ce contrat" valeur={recevoirOffres} onChange={setRecevoirOffres} />
+              <Interrupteur label={t('Recevoir des offres pour remplacer ce contrat')} valeur={recevoirOffres} onChange={setRecevoirOffres} />
               {recevoirOffres && (
                 <Text style={[styles.carteSousTitre, { paddingHorizontal: 4 }]}>
-                  Des partenaires pourront vous contacter avant le {limite ? formatDate(limite.toISOString()) : 'terme du contrat'}.
-                  Désactivez l&apos;option à tout moment pour ne plus être contacté.
+                  {limite
+                    ? t("Des partenaires pourront vous contacter avant le {date}. Désactivez l'option à tout moment pour ne plus être contacté.", {
+                        date: formatDate(limite.toISOString()),
+                      })
+                    : t("Des partenaires pourront vous contacter avant le terme du contrat. Désactivez l'option à tout moment pour ne plus être contacté.")}
                 </Text>
               )}
             </>
           ) : (
             <Carte>
-              <Text style={styles.carteTitre}>Recevoir des offres « {libelleDomaine} » ?</Text>
+              <Text style={styles.carteTitre}>{t('Recevoir des offres « {domaine} » ?', { domaine: libelleDomaine })}</Text>
               <Text style={[styles.carteSousTitre, { color: couleurs.texte, marginTop: 4 }]}>
                 {texteConsentement([...domainesAcceptes(profil), infoDomaine(categorie).code])}
               </Text>
               {profilComplet(profil) ? (
                 <Bouton
-                  label={`J'accepte pour ${libelleDomaine}`}
+                  label={t("J'accepte pour {domaine}", { domaine: libelleDomaine })}
                   onPress={async () => {
                     try {
                       await changerDomainesOffres(
@@ -234,12 +238,12 @@ export default function FormulaireContrat() {
                       setRecevoirOffres(true);
                       setMessage(null);
                     } catch {
-                      setMessage('Serveur injoignable : réessayez plus tard.');
+                      setMessage(t('Serveur injoignable : réessayez plus tard.'));
                     }
                   }}
                 />
               ) : (
-                <Bouton label="Compléter mon profil (prénom, e-mail, code postal)" variante="secondaire" onPress={() => router.push('/profil')} />
+                <Bouton label={t('Compléter mon profil (prénom, e-mail, code postal)')} variante="secondaire" onPress={() => router.push('/profil')} />
               )}
             </Carte>
           )}
@@ -247,11 +251,11 @@ export default function FormulaireContrat() {
             <Carte key={o.id} accent={couleurs.succes} onPress={o.lien ? () => Linking.openURL(o.lien!) : undefined}>
               <View style={styles.ligne}>
                 <Text style={[styles.carteTitre, { flex: 1 }]}>{o.titre}</Text>
-                {o.demo && <Badge texte="Démo" couleur={couleurs.texteDoux} />}
+                {o.demo && <Badge texte={t('Démo')} couleur={couleurs.texteDoux} />}
               </View>
               <Text style={styles.carteSousTitre}>
                 {o.partenaire}
-                {o.prixMensuel != null ? ` · ${formatMontant(o.prixMensuel)}/mois` : ''}
+                {o.prixMensuel != null ? ` · ${t('{prix}/mois', { prix: formatMontant(o.prixMensuel) })}` : ''}
               </Text>
               <Text style={styles.carteSousTitre}>{o.argument}</Text>
             </Carte>
@@ -259,7 +263,7 @@ export default function FormulaireContrat() {
         </>
       )}
 
-      <Champ label="Notes" value={notes} onChangeText={setNotes} multiline placeholder="Conditions, contacts, garanties…" />
+      <Champ label={t('Notes')} value={notes} onChangeText={setNotes} multiline placeholder={t('Conditions, contacts, garanties…')} />
       <PartageEquipe
         espace={espace}
         valeur={partage}
@@ -274,15 +278,15 @@ export default function FormulaireContrat() {
       {message && <Text style={{ color: couleurs.texteDoux, paddingHorizontal: 4 }}>{message}</Text>}
       {existant && (
         <>
-          <Titre>Résilier</Titre>
+          <Titre>{t('Résilier')}</Titre>
           {existant.resiliationEnvoyeeLe ? (
             <Carte accent={couleurs.succes}>
-              <Text style={styles.carteTitre}>Résiliation envoyée le {formatDate(existant.resiliationEnvoyeeLe)}</Text>
-              <Text style={styles.carteSousTitre}>Pensez à vérifier que vous avez reçu la confirmation.</Text>
+              <Text style={styles.carteTitre}>{t('Résiliation envoyée le {date}', { date: formatDate(existant.resiliationEnvoyeeLe) })}</Text>
+              <Text style={styles.carteSousTitre}>{t('Pensez à vérifier que vous avez reçu la confirmation.')}</Text>
             </Carte>
           ) : null}
           <Bouton
-            label={existant.resiliationEnvoyeeLe ? 'Revoir la lettre de résiliation' : 'Préparer la lettre de résiliation'}
+            label={existant.resiliationEnvoyeeLe ? t('Revoir la lettre de résiliation') : t('Préparer la lettre de résiliation')}
             variante="secondaire"
             onPress={async () => {
               if (nom.trim() && montantValide) await enregistrerContrat(brouillonContrat);
@@ -291,8 +295,8 @@ export default function FormulaireContrat() {
           />
         </>
       )}
-      <Bouton label="Enregistrer" onPress={enregistrer} desactive={!nom.trim() || !montantValide} />
-      {existant && <Bouton label="Supprimer" variante="danger" onPress={supprimer} />}
+      <Bouton label={t('Enregistrer')} onPress={enregistrer} desactive={!nom.trim() || !montantValide} />
+      {existant && <Bouton label={t('Supprimer')} variante="danger" onPress={supprimer} />}
     </Formulaire>
   );
 }

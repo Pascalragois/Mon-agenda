@@ -4,13 +4,14 @@ import { Linking, Pressable, Text, View } from 'react-native';
 import { couleurs } from '@/components/theme';
 import { styles } from '@/components/ui';
 import { partagerFichierTexte } from '@/lib/fichier';
+import { t } from '@/lib/i18n';
 import { calendrierIcs, lienGoogle, lienOutlook, type EvenementIcs } from '@/lib/ics';
 
 const nomFichier = (titre: string) =>
   `${titre.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'evenement'}.ics`;
 
 export const exporterIcs = (evenements: EvenementIcs[], nom: string) =>
-  partagerFichierTexte(calendrierIcs(evenements), nom, { mime: 'text/calendar', uti: 'com.apple.ical.ics', titre: 'Ajouter au calendrier' });
+  partagerFichierTexte(calendrierIcs(evenements), nom, { mime: 'text/calendar', uti: 'com.apple.ical.ics', titre: t('Ajouter au calendrier') });
 
 function Pastille({ libelle, icone, onPress }: { libelle: string; icone: keyof typeof Ionicons.glyphMap; onPress: () => void }) {
   return (
@@ -27,12 +28,12 @@ export function ExportAgenda({ evenement }: { evenement: EvenementIcs | null }) 
   const ouvrir = (url: string) => void Linking.openURL(url);
   return (
     <View style={{ gap: 6 }}>
-      <Text style={styles.label}>Ajouter à un autre agenda</Text>
+      <Text style={styles.label}>{t('Ajouter à un autre agenda')}</Text>
       <View style={styles.choix}>
-        <Pastille libelle="Google Agenda" icone="logo-google" onPress={() => ouvrir(lienGoogle(evenement))} />
+        <Pastille libelle={t('Google Agenda')} icone="logo-google" onPress={() => ouvrir(lienGoogle(evenement))} />
         <Pastille libelle="Outlook" icone="mail-outline" onPress={() => ouvrir(lienOutlook(evenement))} />
-        <Pastille libelle="Outlook pro (365)" icone="business-outline" onPress={() => ouvrir(lienOutlook(evenement, true))} />
-        <Pastille libelle="Fichier .ics" icone="download-outline" onPress={() => void exporterIcs([evenement], nomFichier(evenement.titre))} />
+        <Pastille libelle={t('Outlook pro (365)')} icone="business-outline" onPress={() => ouvrir(lienOutlook(evenement, true))} />
+        <Pastille libelle={t('Fichier .ics')} icone="download-outline" onPress={() => void exporterIcs([evenement], nomFichier(evenement.titre))} />
       </View>
     </View>
   );

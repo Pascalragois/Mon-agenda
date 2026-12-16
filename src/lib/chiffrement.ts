@@ -3,6 +3,8 @@ import { hkdf } from '@noble/hashes/hkdf.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { getRandomValues } from 'expo-crypto';
 
+import { t } from './i18n';
+
 /**
  * Chiffrement des sauvegardes, entièrement sur l'appareil.
  *
@@ -145,7 +147,7 @@ export type CleDerivee = { id: string; secret: Uint8Array };
 
 export function deriverCle(saisie: string): CleDerivee {
   const aleat = decoderCle(saisie);
-  if (!aleat) throw new Error('Clé de sauvegarde incorrecte : vérifiez les 32 caractères.');
+  if (!aleat) throw new Error(t('Clé de sauvegarde incorrecte : vérifiez les 32 caractères.'));
   const info = (t: string) => versUtf8(t);
   return {
     id: enHexa(hkdf(sha256, aleat, SEL, info('identifiant'), 32)),
@@ -185,12 +187,12 @@ export function chiffrer(cle: CleDerivee, valeur: unknown): string {
 export function dechiffrer<T>(cle: CleDerivee, base64: string): T {
   const tout = depuisBase64(base64);
   const entete = tout.subarray(0, ENTETE.length);
-  if (entete.some((o, i) => o !== ENTETE[i])) throw new Error('Ce fichier n’est pas une sauvegarde Mon Agenda.');
+  if (entete.some((o, i) => o !== ENTETE[i])) throw new Error(t('Ce fichier n’est pas une sauvegarde Mon Agenda.'));
   const nonce = tout.subarray(ENTETE.length, ENTETE.length + 12);
   try {
     const clair = gcm(cle.secret, nonce, ENTETE).decrypt(tout.subarray(ENTETE.length + 12));
     return JSON.parse(depuisUtf8(clair)) as T;
   } catch {
-    throw new Error('Impossible de déchiffrer : cette sauvegarde a été faite avec une autre clé.');
+    throw new Error(t('Impossible de déchiffrer : cette sauvegarde a été faite avec une autre clé.'));
   }
 }

@@ -4,11 +4,13 @@ import { Pressable, Text, View } from 'react-native';
 
 import type { ElementAgenda } from '@/lib/agenda';
 import { formatHeure, memeJour } from '@/lib/dates';
+import { locale, t } from '@/lib/i18n';
 import { couleurs } from './theme';
 import { styles } from './ui';
 
-const JOURS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
-const NOMS_JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+/** Initiales des jours, du lundi au dimanche, dans la langue choisie (L M M J V S D). */
+const initialesJours = () =>
+  Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(locale(), { weekday: 'narrow' })); // 1er janvier 2024 : un lundi
 
 /** Les 6 semaines affichées pour un mois, à partir du lundi. */
 function semaines(annee: number, mois: number): Date[][] {
@@ -21,7 +23,7 @@ function semaines(annee: number, mois: number): Date[][] {
 }
 
 /**
- * Calendrier du mois, en français (semaine du lundi), avec l'agenda de l'utilisateur :
+ * Calendrier du mois, dans la langue choisie (semaine du lundi), avec l'agenda de l'utilisateur :
  * un point sous chaque jour déjà occupé, et la liste de ce qui est prévu le jour choisi.
  */
 export function Calendrier({
@@ -35,7 +37,7 @@ export function Calendrier({
 }) {
   const [mois, setMois] = useState({ annee: valeur.getFullYear(), mois: valeur.getMonth() });
   const aujourdhui = new Date();
-  const titre = new Date(mois.annee, mois.mois, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+  const titre = new Date(mois.annee, mois.mois, 1).toLocaleDateString(locale(), { month: 'long', year: 'numeric' });
   const changerMois = (n: number) => {
     const d = new Date(mois.annee, mois.mois + n, 1);
     setMois({ annee: d.getFullYear(), mois: d.getMonth() });
@@ -52,18 +54,18 @@ export function Calendrier({
   return (
     <View style={{ gap: 6, marginTop: 8, width: '100%', maxWidth: 460 }}>
       <View style={styles.ligne}>
-        <Pressable accessibilityLabel="Mois précédent" onPress={() => changerMois(-1)} hitSlop={10} style={{ padding: 6 }}>
+        <Pressable accessibilityLabel={t('Mois précédent')} onPress={() => changerMois(-1)} hitSlop={10} style={{ padding: 6 }}>
           <Ionicons name="chevron-back" size={20} color={couleurs.primaire} />
         </Pressable>
         <Text style={{ flex: 1, textAlign: 'center', fontSize: 16, fontWeight: '700', color: couleurs.texte }}>
           {titre.charAt(0).toUpperCase() + titre.slice(1)}
         </Text>
-        <Pressable accessibilityLabel="Mois suivant" onPress={() => changerMois(1)} hitSlop={10} style={{ padding: 6 }}>
+        <Pressable accessibilityLabel={t('Mois suivant')} onPress={() => changerMois(1)} hitSlop={10} style={{ padding: 6 }}>
           <Ionicons name="chevron-forward" size={20} color={couleurs.primaire} />
         </Pressable>
       </View>
       <View style={{ flexDirection: 'row' }}>
-        {JOURS.map((j, i) => (
+        {initialesJours().map((j, i) => (
           <Text key={i} style={{ flex: 1, textAlign: 'center', fontSize: 12, fontWeight: '600', color: couleurs.texteDoux }}>
             {j}
           </Text>
@@ -80,7 +82,10 @@ export function Calendrier({
               <Pressable
                 key={jour.toISOString()}
                 accessibilityRole="button"
-                accessibilityLabel={`${NOMS_JOURS[(jour.getDay() + 6) % 7]} ${jour.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}${nb ? `, ${nb} élément(s) prévu(s)` : ''}`}
+                accessibilityLabel={(() => {
+                  const date = jour.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+                  return nb ? t('{date}, {n} élément(s) prévu(s)', { date, n: nb }) : date;
+                })()}
                 accessibilityState={{ selected: choisi }}
                 onPress={() => choisir(jour)}
                 style={{ flex: 1, alignItems: 'center', paddingVertical: 3 }}
@@ -119,12 +124,12 @@ export function Calendrier({
       ))}
       <View style={{ gap: 2, paddingTop: 4, borderTopWidth: 1, borderTopColor: couleurs.bordure }}>
         <Text style={[styles.carteSousTitre, { fontWeight: '600', color: couleurs.texte }]}>
-          Déjà prévu le {valeur.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} :{' '}
-          {ceJour.length === 0 ? 'rien' : ''}
+          {t('Déjà prévu le {date} :', { date: valeur.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' }) })}{' '}
+          {ceJour.length === 0 ? t('rien') : ''}
         </Text>
         {ceJour.map((e) => (
           <Text key={e.cle} style={styles.carteSousTitre} numberOfLines={1}>
-            • {e.journeeEntiere ? 'Journée' : formatHeure(e.date)} — {e.titre}
+            • {e.journeeEntiere ? t('Journée') : formatHeure(e.date)} — {e.titre}
           </Text>
         ))}
       </View>

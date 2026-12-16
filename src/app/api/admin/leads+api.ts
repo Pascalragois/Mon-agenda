@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 
 import { categorie } from '@/lib/nomenclature';
 import { categorieLead, dateLead, listerLeads } from '@/server/leads';
+import { tx } from '@/lib/i18n';
 
 function autorise(request: Request) {
   const attendu = process.env.ADMIN_TOKEN;
@@ -21,7 +22,7 @@ const csv = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
  * En-tête : Authorization: Bearer <ADMIN_TOKEN>
  */
 export async function GET(request: Request) {
-  if (!autorise(request)) return Response.json({ erreur: 'Non autorisé' }, { status: 401 });
+  if (!autorise(request)) return Response.json({ erreur: tx('Non autorisé') }, { status: 401 });
   const url = new URL(request.url);
   const filtreCategorie = url.searchParams.get('categorie');
   const avant = url.searchParams.get('avant');

@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import type { Alerte, Contrat, EquipeLocale, RendezVous, TypeFiche } from './types';
 
 const BASE = process.env.EXPO_PUBLIC_API_URL ?? '';
@@ -10,10 +11,10 @@ async function appel<T>(chemin: string, init: RequestInit & { jeton?: string }):
       headers: { 'content-type': 'application/json', ...(init.jeton ? { authorization: `Bearer ${init.jeton}` } : {}) },
     });
   } catch {
-    throw new Error('Pas de connexion au serveur.');
+    throw new Error(t('Pas de connexion au serveur.'));
   }
   const corps = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(corps.erreur ?? `Erreur ${r.status}`), { statut: r.status });
+  if (!r.ok) throw Object.assign(new Error(corps.erreur ? t(corps.erreur) : t('Erreur {statut}', { statut: r.status })), { statut: r.status });
   return corps as T;
 }
 

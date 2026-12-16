@@ -8,13 +8,14 @@ import { couleurs } from '@/components/theme';
 import { Bouton, Carte, Champ, styles } from '@/components/ui';
 import { nouveauConsentement, texteConsentement } from '@/lib/consentement';
 import { espacesDuCompte } from '@/lib/nomenclature';
+import { LANGUES, langue, t, tx } from '@/lib/i18n';
 import { useStore } from '@/lib/store';
 import type { TypeCompte } from '@/lib/types';
 
 const TYPES: { valeur: TypeCompte; titre: string; detail: string; icone: keyof typeof Ionicons.glyphMap; couleur: string }[] = [
-  { valeur: 'particulier', titre: 'Je suis un particulier', detail: 'Invitations, contrats de la maison, école, santé…', icone: 'home-outline', couleur: '#2563EB' },
-  { valeur: 'entreprise', titre: 'Je suis une entreprise', detail: 'Clients, fournisseurs, leasing, échéances, salons…', icone: 'briefcase-outline', couleur: '#0F766E' },
-  { valeur: 'les_deux', titre: 'Je souhaite gérer les deux', detail: 'Deux espaces séparés, Perso et Pro, dans la même app', icone: 'layers-outline', couleur: '#7C3AED' },
+  { valeur: 'particulier', titre: tx('Je suis un particulier'), detail: tx('Invitations, contrats de la maison, école, santé…'), icone: 'home-outline', couleur: '#2563EB' },
+  { valeur: 'entreprise', titre: tx('Je suis une entreprise'), detail: tx('Clients, fournisseurs, leasing, échéances, salons…'), icone: 'briefcase-outline', couleur: '#0F766E' },
+  { valeur: 'les_deux', titre: tx('Je souhaite gérer les deux'), detail: tx('Deux espaces séparés, Perso et Pro, dans la même app'), icone: 'layers-outline', couleur: '#7C3AED' },
 ];
 
 /** Création du compte : type de compte, puis offres commerciales acceptées (facultatif). */
@@ -55,23 +56,36 @@ export default function Bienvenue() {
   if (!type) {
     return (
       <ScrollView style={styles.ecran} contentContainerStyle={[styles.liste, { paddingTop: 72 }]}>
+        <View style={[styles.ligne, { justifyContent: 'center', gap: 8, marginBottom: 8 }]} accessibilityLabel="Langue / Language / Idioma">
+          {LANGUES.map((l) => (
+            <Pressable
+              key={l.code}
+              accessibilityRole="button"
+              accessibilityState={{ selected: l.code === langue() }}
+              onPress={() => void enregistrerProfil({ ...profil, langue: l.code })}
+              style={[styles.pastille, l.code === langue() && styles.pastilleActive]}
+            >
+              <Text style={[styles.pastilleTexte, l.code === langue() && { color: '#fff' }]}>{l.libelle}</Text>
+            </Pressable>
+          ))}
+        </View>
         <Text style={{ fontSize: 34, fontWeight: '800', color: couleurs.primaire, textAlign: 'center' }}>Mon Agenda</Text>
         <Text style={[styles.carteSousTitre, { textAlign: 'center', fontSize: 16, marginBottom: 16 }]}>
-          Scannez ou collez un document : l&apos;app trouve les dates et vous prévient à temps.
+          {t("Scannez ou collez un document : l'app trouve les dates et vous prévient à temps.")}
         </Text>
-        {TYPES.map((t) => (
+        {TYPES.map((ty) => (
           <Pressable
-            key={t.valeur}
+            key={ty.valeur}
             accessibilityRole="button"
-            onPress={() => setType(t.valeur)}
+            onPress={() => setType(ty.valeur)}
             style={({ pressed }) => [styles.carte, styles.ligne, { gap: 14, paddingVertical: 20, opacity: pressed ? 0.7 : 1 }]}
           >
-            <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: t.couleur + '1A', alignItems: 'center', justifyContent: 'center' }}>
-              <Ionicons name={t.icone} size={26} color={t.couleur} />
+            <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: ty.couleur + '1A', alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name={ty.icone} size={26} color={ty.couleur} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.carteTitre, { fontSize: 17 }]}>{t.titre}</Text>
-              <Text style={styles.carteSousTitre}>{t.detail}</Text>
+              <Text style={[styles.carteTitre, { fontSize: 17 }]}>{t(ty.titre)}</Text>
+              <Text style={styles.carteSousTitre}>{t(ty.detail)}</Text>
             </View>
             <Ionicons name="chevron-forward" size={20} color={couleurs.texteDoux} />
           </Pressable>
@@ -83,7 +97,7 @@ export default function Bienvenue() {
           style={[styles.ligne, { alignSelf: 'center', gap: 6, marginTop: 12, padding: 8 }]}
         >
           <Ionicons name="cloud-download-outline" size={18} color={couleurs.primaire} />
-          <Text style={{ color: couleurs.primaire, fontSize: 15, fontWeight: '600' }}>J&apos;ai déjà utilisé Mon Agenda : récupérer mes données</Text>
+          <Text style={{ color: couleurs.primaire, fontSize: 15, fontWeight: '600' }}>{t("J'ai déjà utilisé Mon Agenda : récupérer mes données")}</Text>
         </Pressable>
       </ScrollView>
     );
@@ -93,31 +107,30 @@ export default function Bienvenue() {
     <ScrollView style={styles.ecran} contentContainerStyle={[styles.liste, { paddingTop: 48 }]} keyboardShouldPersistTaps="handled">
       <Pressable onPress={() => setType(null)} hitSlop={10} style={[styles.ligne, { alignSelf: 'flex-start' }]}>
         <Ionicons name="chevron-back" size={18} color={couleurs.primaire} />
-        <Text style={{ color: couleurs.primaire, fontSize: 15 }}>{TYPES.find((t) => t.valeur === type)!.titre}</Text>
+        <Text style={{ color: couleurs.primaire, fontSize: 15 }}>{t(TYPES.find((ty) => ty.valeur === type)!.titre)}</Text>
       </Pressable>
-      <Text style={{ fontSize: 24, fontWeight: '700', color: couleurs.texte }}>Recevoir des offres ?</Text>
+      <Text style={{ fontSize: 24, fontWeight: '700', color: couleurs.texte }}>{t('Recevoir des offres ?')}</Text>
       <Text style={[styles.carteSousTitre, { fontSize: 15 }]}>
-        Quand un contrat arrive à échéance, des partenaires peuvent vous proposer mieux. Choisissez les domaines qui vous intéressent
-        (facultatif, modifiable à tout moment dans Profil).
+        {t('Quand un contrat arrive à échéance, des partenaires peuvent vous proposer mieux. Choisissez les domaines qui vous intéressent (facultatif, modifiable à tout moment dans Profil).')}
       </Text>
       <ChoixDomainesOffres espaces={espacesDuCompte(type)} valeur={domaines} onChange={setDomaines} />
 
       {domaines.length > 0 && (
         <>
-          <Text style={[styles.carteSousTitre, { marginTop: 8 }]}>Pour être recontacté :</Text>
-          {pro && <Champ label="Entreprise *" value={entreprise} onChangeText={setEntreprise} autoComplete="organization" />}
-          <Champ label="Prénom *" value={prenom} onChangeText={setPrenom} autoComplete="given-name" />
-          <Champ label="Nom" value={nom} onChangeText={setNom} autoComplete="family-name" />
-          <Champ label={pro ? 'E-mail professionnel *' : 'E-mail *'} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
-          <Champ label="Téléphone" value={telephone} onChangeText={setTelephone} keyboardType="phone-pad" autoComplete="tel" />
-          <Champ label="Code postal *" value={codePostal} onChangeText={setCodePostal} keyboardType="number-pad" maxLength={5} />
+          <Text style={[styles.carteSousTitre, { marginTop: 8 }]}>{t('Pour être recontacté :')}</Text>
+          {pro && <Champ label={t('Entreprise *')} value={entreprise} onChangeText={setEntreprise} autoComplete="organization" />}
+          <Champ label={t('Prénom *')} value={prenom} onChangeText={setPrenom} autoComplete="given-name" />
+          <Champ label={t('Nom')} value={nom} onChangeText={setNom} autoComplete="family-name" />
+          <Champ label={pro ? t('E-mail professionnel *') : t('E-mail *')} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
+          <Champ label={t('Téléphone')} value={telephone} onChangeText={setTelephone} keyboardType="phone-pad" autoComplete="tel" />
+          <Champ label={t('Code postal *')} value={codePostal} onChangeText={setCodePostal} keyboardType="number-pad" maxLength={5} />
           <Carte>
             <Text style={[styles.carteSousTitre, { fontSize: 13 }]}>{texteConsentement(domaines)}</Text>
           </Carte>
-          <Bouton label="J'accepte et je commence" onPress={() => terminer(true)} desactive={!coordonneesOk} />
+          <Bouton label={t('J\'accepte et je commence')} onPress={() => terminer(true)} desactive={!coordonneesOk} />
         </>
       )}
-      <Bouton label={domaines.length ? 'Commencer sans offres' : 'Commencer'} variante={domaines.length ? 'secondaire' : 'primaire'} onPress={() => terminer(false)} />
+      <Bouton label={domaines.length ? t('Commencer sans offres') : t('Commencer')} variante={domaines.length ? 'secondaire' : 'primaire'} onPress={() => terminer(false)} />
     </ScrollView>
   );
 }

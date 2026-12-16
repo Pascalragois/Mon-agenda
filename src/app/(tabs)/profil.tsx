@@ -10,6 +10,7 @@ import { consentementAJour, domainesAcceptes, profilComplet } from '@/lib/consen
 import { formatDate } from '@/lib/dates';
 import { changerDomainesOffres } from '@/lib/offres';
 import { HEURES_RESUME, libelleHeure, RESUME_PAR_DEFAUT } from '@/lib/resume';
+import { LANGUES, langue, t, type Langue } from '@/lib/i18n';
 import { useStore } from '@/lib/store';
 import type { TypeCompte } from '@/lib/types';
 
@@ -48,18 +49,18 @@ export default function Profil() {
       emailPro: emailPro.trim(),
       telephonePro: telephonePro.trim(),
     });
-    setMessage('Profil enregistré.');
+    setMessage(t('Profil enregistré.'));
   };
 
   const changerDomaines = async (domaines: string[]) => {
     setMessage(null);
     const retrait = domaines.length < domainesAcceptes(profil).length;
-    if (retrait && !(await confirmer('Ne plus recevoir ces offres ?', 'Les données de vos contrats et contrôles concernés seront supprimées chez nos partenaires.'))) return;
+    if (retrait && !(await confirmer(t('Ne plus recevoir ces offres ?'), t('Les données de vos contrats et contrôles concernés seront supprimées chez nos partenaires.')))) return;
     try {
       await changerDomainesOffres({ profil, contrats, alertes: tout.alertes, enregistrerProfil, enregistrerContrat, enregistrerAlerte }, domaines);
-      setMessage(domaines.length ? 'Préférences d’offres enregistrées.' : 'Accord retiré, vos données ont été supprimées.');
+      setMessage(domaines.length ? t('Préférences d’offres enregistrées.') : t('Accord retiré, vos données ont été supprimées.'));
     } catch {
-      setMessage('Serveur injoignable : réessayez plus tard.');
+      setMessage(t('Serveur injoignable : réessayez plus tard.'));
     }
   };
 
@@ -71,53 +72,59 @@ export default function Profil() {
 
   return (
     <Formulaire>
-      <Titre>Mon compte</Titre>
+      <Titre>{t('Mon compte')}</Titre>
+      <Choix<Langue>
+        label="Langue / Language / Idioma"
+        valeur={langue()}
+        onChange={(l) => void enregistrerProfil({ ...profil, langue: l })}
+        options={LANGUES.map((l) => ({ valeur: l.code, libelle: l.libelle }))}
+      />
       <Choix<TypeCompte>
-        label="Je suis"
+        label={t('Je suis')}
         valeur={typeCompte}
         onChange={setTypeCompte}
         options={[
-          { valeur: 'particulier', libelle: 'Un particulier' },
-          { valeur: 'entreprise', libelle: 'Une entreprise' },
-          { valeur: 'les_deux', libelle: 'Les deux' },
+          { valeur: 'particulier', libelle: t('Un particulier') },
+          { valeur: 'entreprise', libelle: t('Une entreprise') },
+          { valeur: 'les_deux', libelle: t('Les deux') },
         ]}
       />
 
-      <Titre>{entrepriseSeule ? 'Mon entreprise' : 'Mes coordonnées'}</Titre>
+      <Titre>{entrepriseSeule ? t('Mon entreprise') : t('Mes coordonnées')}</Titre>
       <Text style={[styles.carteSousTitre, { paddingHorizontal: 4 }]}>
-        Elles restent sur votre téléphone. Elles ne sont transmises que pour les offres que vous acceptez.
+        {t('Elles restent sur votre téléphone. Elles ne sont transmises que pour les offres que vous acceptez.')}
       </Text>
-      {entrepriseSeule && <Champ label="Entreprise" value={entreprise} onChangeText={setEntreprise} autoComplete="organization" />}
-      <Champ label="Prénom" value={prenom} onChangeText={setPrenom} autoComplete="given-name" />
-      <Champ label="Nom" value={nom} onChangeText={setNom} autoComplete="family-name" />
-      <Champ label="E-mail" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
-      <Champ label="Téléphone" value={telephone} onChangeText={setTelephone} keyboardType="phone-pad" autoComplete="tel" />
-      <Champ label="Code postal" value={codePostal} onChangeText={setCodePostal} keyboardType="number-pad" maxLength={5} />
+      {entrepriseSeule && <Champ label={t('Entreprise')} value={entreprise} onChangeText={setEntreprise} autoComplete="organization" />}
+      <Champ label={t('Prénom')} value={prenom} onChangeText={setPrenom} autoComplete="given-name" />
+      <Champ label={t('Nom')} value={nom} onChangeText={setNom} autoComplete="family-name" />
+      <Champ label={t('E-mail')} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
+      <Champ label={t('Téléphone')} value={telephone} onChangeText={setTelephone} keyboardType="phone-pad" autoComplete="tel" />
+      <Champ label={t('Code postal')} value={codePostal} onChangeText={setCodePostal} keyboardType="number-pad" maxLength={5} />
       {avecPro && !entrepriseSeule && (
         <>
-          <Titre>Coordonnées professionnelles</Titre>
+          <Titre>{t('Coordonnées professionnelles')}</Titre>
           <Text style={[styles.carteSousTitre, { paddingHorizontal: 4 }]}>
-            Utilisées pour les contrats de l&apos;espace Pro (sinon vos coordonnées personnelles).
+            {t("Utilisées pour les contrats de l'espace Pro (sinon vos coordonnées personnelles).")}
           </Text>
-          <Champ label="Entreprise" value={entreprise} onChangeText={setEntreprise} autoComplete="organization" />
-          <Champ label="E-mail pro" value={emailPro} onChangeText={setEmailPro} keyboardType="email-address" autoCapitalize="none" />
-          <Champ label="Téléphone pro" value={telephonePro} onChangeText={setTelephonePro} keyboardType="phone-pad" />
+          <Champ label={t('Entreprise')} value={entreprise} onChangeText={setEntreprise} autoComplete="organization" />
+          <Champ label={t('E-mail pro')} value={emailPro} onChangeText={setEmailPro} keyboardType="email-address" autoCapitalize="none" />
+          <Champ label={t('Téléphone pro')} value={telephonePro} onChangeText={setTelephonePro} keyboardType="phone-pad" />
         </>
       )}
       {!entrepriseSeule && (
         <>
-          <Titre>Événements</Titre>
-          <Champ label="Pseudo visible par les autres invités" value={pseudo} onChangeText={setPseudo} placeholder="Ex. Pascal R." />
+          <Titre>{t('Événements')}</Titre>
+          <Champ label={t('Pseudo visible par les autres invités')} value={pseudo} onChangeText={setPseudo} placeholder={t('Ex. Pascal R.')} />
         </>
       )}
-      {(!emailValide || !cpValide) && <Text style={{ color: couleurs.danger }}>E-mail ou code postal invalide.</Text>}
-      <Bouton label="Enregistrer" onPress={enregistrer} desactive={!emailValide || !cpValide} />
+      {(!emailValide || !cpValide) && <Text style={{ color: couleurs.danger }}>{t('E-mail ou code postal invalide.')}</Text>}
+      <Bouton label={t('Enregistrer')} onPress={enregistrer} desactive={!emailValide || !cpValide} />
 
       {espaces.includes('perso') && (
         <>
-          <Titre>Famille</Titre>
+          <Titre>{t('Famille')}</Titre>
           <Bouton
-            label={famille ? `Ma famille : ${famille.nom} (${famille.membres.length})` : 'Partager avec ma famille'}
+            label={famille ? t('Ma famille : {nom} ({n})', { nom: famille.nom, n: famille.membres.length }) : t('Partager avec ma famille')}
             variante="secondaire"
             onPress={() => router.push('/famille')}
           />
@@ -126,80 +133,86 @@ export default function Profil() {
 
       {espaces.includes('pro') && (
         <>
-          <Titre>Équipe Pro</Titre>
+          <Titre>{t('Équipe Pro')}</Titre>
           <Bouton
-            label={equipe ? `Mon équipe : ${equipe.nom} (${equipe.membres.length})` : 'Partager avec des collègues'}
+            label={equipe ? t('Mon équipe : {nom} ({n})', { nom: equipe.nom, n: equipe.membres.length }) : t('Partager avec des collègues')}
             variante="secondaire"
             onPress={() => router.push('/equipe')}
           />
         </>
       )}
 
-      <Titre>Sauvegarde</Titre>
+      <Titre>{t('Sauvegarde')}</Titre>
       <Carte accent={!sauvegarde ? couleurs.attention : sauvegarde.conflit || sauvegarde.erreur ? couleurs.danger : couleurs.succes} onPress={() => router.push('/sauvegarde')}>
         <Text style={styles.carteTitre}>
           {!sauvegarde
-            ? 'Sauvegarde désactivée'
+            ? t('Sauvegarde désactivée')
             : sauvegarde.conflit
-              ? 'Action requise : sauvegarde faite depuis un autre appareil'
+              ? t('Action requise : sauvegarde faite depuis un autre appareil')
               : sauvegarde.erreur
-                ? 'Sauvegarde en attente'
+                ? t('Sauvegarde en attente')
                 : sauvegarde.derniereLe
-                  ? `Sauvegardé le ${formatDate(sauvegarde.derniereLe)}`
-                  : 'Sauvegarde activée'}
+                  ? t('Sauvegardé le {date}', { date: formatDate(sauvegarde.derniereLe) })
+                  : t('Sauvegarde activée')}
         </Text>
         <Text style={styles.carteSousTitre}>
           {sauvegarde
-            ? 'Chiffrée, automatique après chaque changement. Toucher pour voir votre clé ou exporter un fichier.'
-            : 'Si vous perdez ou changez de téléphone, vos données seraient perdues. Toucher pour activer la sauvegarde chiffrée.'}
+            ? t('Chiffrée, automatique après chaque changement. Toucher pour voir votre clé ou exporter un fichier.')
+            : t('Si vous perdez ou changez de téléphone, vos données seraient perdues. Toucher pour activer la sauvegarde chiffrée.')}
         </Text>
       </Carte>
 
-      <Titre>Résumé du matin</Titre>
+      <Titre>{t('Résumé du matin')}</Titre>
       <Carte>
         <Text style={styles.carteSousTitre}>
-          Chaque matin, une notification avec vos rendez-vous, alertes et contrats du jour (les jours sans rien, pas de
-          notification).
+          {t('Chaque matin, une notification avec vos rendez-vous, alertes et contrats du jour (les jours sans rien, pas de notification).')}
         </Text>
         <Choix<number>
-          label="Heure"
+          label={t('Heure')}
           valeur={resume.actif ? resume.heure : -1}
           onChange={(h) => void enregistrerProfil({ ...profil, resumeMatin: h < 0 ? { ...resume, actif: false } : { actif: true, heure: h } })}
-          options={[...HEURES_RESUME.map((h) => ({ valeur: h, libelle: libelleHeure(h) })), { valeur: -1, libelle: 'Désactivé' }]}
+          options={[...HEURES_RESUME.map((h) => ({ valeur: h, libelle: libelleHeure(h) })), { valeur: -1, libelle: t('Désactivé') }]}
         />
         {Platform.OS === 'web' && (
-          <Text style={styles.carteSousTitre}>Les notifications arrivent sur l’application installée (iPhone, iPad, Android).</Text>
+          <Text style={styles.carteSousTitre}>{t('Les notifications arrivent sur l’application installée (iPhone, iPad, Android).')}</Text>
         )}
       </Carte>
 
-      <Titre>Confidentialité</Titre>
-      <Bouton label="Vos données : ce qui est gardé, partagé, effacer" variante="secondaire" onPress={() => router.push('/donnees')} />
+      <Titre>{t('Confidentialité')}</Titre>
+      <Bouton label={t('Vos données : ce qui est gardé, partagé, effacer')} variante="secondaire" onPress={() => router.push('/donnees')} />
 
-      <Titre>Rangement</Titre>
-      <Bouton label="Mes catégories (créer, renommer, supprimer)" variante="secondaire" onPress={() => router.push('/categories')} />
+      <Titre>{t('Rangement')}</Titre>
+      <Bouton label={t('Mes catégories (créer, renommer, supprimer)')} variante="secondaire" onPress={() => router.push('/categories')} />
 
-      <Titre>Offres commerciales</Titre>
+      <Titre>{t('Offres commerciales')}</Titre>
       <Carte>
         <Text style={styles.carteSousTitre}>
-          Choisissez les domaines pour lesquels vous acceptez de recevoir des offres de nos partenaires.
-          {acceptes.length ? ` Accord donné le ${formatDate(profil.consentementOffres!.date)} · ${actifs} contrat(s) et ${controlesActifs} contrôle(s) concerné(s).` : ''}
+          {t('Choisissez les domaines pour lesquels vous acceptez de recevoir des offres de nos partenaires.')}
+          {acceptes.length
+            ? ' ' +
+              t('Accord donné le {date} · {contrats} contrat(s) et {controles} contrôle(s) concerné(s).', {
+                date: formatDate(profil.consentementOffres!.date),
+                contrats: actifs,
+                controles: controlesActifs,
+              })
+            : ''}
         </Text>
         {accordAncien && (
           <Text style={[styles.carteSousTitre, { color: couleurs.attention, marginTop: 6 }]}>
-            Le texte de l&apos;accord a changé (offres pour les contrôles obligatoires) : cochez à nouveau vos domaines pour continuer à recevoir des offres.
+            {t("Le texte de l'accord a changé (offres pour les contrôles obligatoires) : cochez à nouveau vos domaines pour continuer à recevoir des offres.")}
           </Text>
         )}
         {profilComplet(profil) ? (
           <ChoixDomainesOffres espaces={espaces} valeur={acceptes} onChange={changerDomaines} />
         ) : (
           <Text style={[styles.carteSousTitre, { color: couleurs.attention, marginTop: 6 }]}>
-            Renseignez prénom, e-mail et code postal puis enregistrez pour pouvoir recevoir des offres.
+            {t('Renseignez prénom, e-mail et code postal puis enregistrez pour pouvoir recevoir des offres.')}
           </Text>
         )}
         {acceptes.length > 0 && (
           <>
-            <Bouton label="Voir les offres" variante="secondaire" onPress={() => router.push('/offres')} />
-            <Bouton label="Retirer mon accord et supprimer mes données" variante="danger" onPress={() => changerDomaines([])} />
+            <Bouton label={t('Voir les offres')} variante="secondaire" onPress={() => router.push('/offres')} />
+            <Bouton label={t('Retirer mon accord et supprimer mes données')} variante="danger" onPress={() => changerDomaines([])} />
           </>
         )}
       </Carte>

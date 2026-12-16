@@ -4,6 +4,7 @@ import { Pressable, Text } from 'react-native';
 
 import { couleurs } from '@/components/theme';
 import { Choix, Interrupteur, styles } from '@/components/ui';
+import { t } from '@/lib/i18n';
 import type { Espace } from '@/lib/nomenclature';
 import { useStore } from '@/lib/store';
 
@@ -33,25 +34,28 @@ export function PartageEquipe({
       return (
         <Pressable onPress={() => router.push('/famille')} style={[styles.ligne, { paddingHorizontal: 4 }]}>
           <Ionicons name="home-outline" size={18} color={couleurs.primaire} />
-          <Text style={{ color: couleurs.primaire, flex: 1 }}>Partager avec votre famille : créer ou rejoindre l&apos;espace Famille</Text>
+          <Text style={{ color: couleurs.primaire, flex: 1 }}>{t("Partager avec votre famille : créer ou rejoindre l'espace Famille")}</Text>
         </Pressable>
       );
     }
     return (
       <>
-        <Interrupteur label={`Partager avec la famille « ${famille.nom} »`} valeur={valeur} onChange={onChange} />
-        {!!auteur && auteur !== famille.pseudo && <Text style={[styles.carteSousTitre, { paddingHorizontal: 4 }]}>Partagée par {auteur}</Text>}
+        <Interrupteur label={t('Partager avec la famille « {nom} »', { nom: famille.nom })} valeur={valeur} onChange={onChange} />
+        {!!auteur && auteur !== famille.pseudo && <Text style={[styles.carteSousTitre, { paddingHorizontal: 4 }]}>{t('Partagée par {auteur}', { auteur })}</Text>}
         {valeur && (
           <>
             <Choix<string>
-              label="Pour qui ? (reçoit le rappel)"
+              label={t('Pour qui ? (reçoit le rappel)')}
               valeur={responsable}
               onChange={onResponsable}
-              options={[{ valeur: '', libelle: 'Toute la famille' }, ...famille.membres.map((m) => ({ valeur: m, libelle: m === famille.pseudo ? `${m} (moi)` : m }))]}
+              options={[{ valeur: '', libelle: t('Toute la famille') }, ...famille.membres.map((m) => ({ valeur: m, libelle: m === famille.pseudo ? t('{nom} (moi)', { nom: m }) : m }))]}
             />
             <Text style={[styles.carteSousTitre, { paddingHorizontal: 4, fontSize: 13 }]}>
-              {famille.membres.length > 1 ? `${famille.membres.join(', ')} voient` : 'Les membres de la famille verront'} cette fiche et
-              peuvent la modifier. Les photos et PDF joints restent sur votre téléphone.
+              {famille.membres.length > 1
+                ? t('{membres} voient cette fiche et peuvent la modifier. Les photos et PDF joints restent sur votre téléphone.', {
+                    membres: famille.membres.join(', '),
+                  })
+                : t('Les membres de la famille verront cette fiche et peuvent la modifier. Les photos et PDF joints restent sur votre téléphone.')}
             </Text>
           </>
         )}
@@ -62,36 +66,42 @@ export function PartageEquipe({
     return (
       <Pressable onPress={() => router.push('/equipe')} style={[styles.ligne, { paddingHorizontal: 4 }]}>
         <Ionicons name="people-outline" size={18} color={couleurs.primaire} />
-        <Text style={{ color: couleurs.primaire, flex: 1 }}>Partager avec vos collègues : créer ou rejoindre une équipe</Text>
+        <Text style={{ color: couleurs.primaire, flex: 1 }}>{t('Partager avec vos collègues : créer ou rejoindre une équipe')}</Text>
       </Pressable>
     );
   }
   return (
     <>
-      <Interrupteur label={`Partager avec l'équipe « ${equipe.nom} »`} valeur={valeur} onChange={onChange} />
+      <Interrupteur label={t("Partager avec l'équipe « {nom} »", { nom: equipe.nom })} valeur={valeur} onChange={onChange} />
       {!!auteur && auteur !== equipe.pseudo && (
-        <Text style={[styles.carteSousTitre, { paddingHorizontal: 4 }]}>Partagée par {auteur}</Text>
+        <Text style={[styles.carteSousTitre, { paddingHorizontal: 4 }]}>{t('Partagée par {auteur}', { auteur })}</Text>
       )}
       {valeur && (
         <>
           <Choix<string>
-            label="Service"
+            label={t('Service')}
             valeur={service}
             onChange={onService}
-            options={[...equipe.services.map((x) => ({ valeur: x, libelle: x })), { valeur: '', libelle: 'Aucun' }]}
+            options={[...equipe.services.map((x) => ({ valeur: x, libelle: x })), { valeur: '', libelle: t('Aucun') }]}
           />
           <Choix<string>
-            label="Suivi par (reçoit le rappel)"
+            label={t('Suivi par (reçoit le rappel)')}
             valeur={responsable}
             onChange={onResponsable}
-            options={[...equipe.membres.map((m) => ({ valeur: m, libelle: m === equipe.pseudo ? `${m} (moi)` : m })), { valeur: '', libelle: 'Personne' }]}
+            options={[...equipe.membres.map((m) => ({ valeur: m, libelle: m === equipe.pseudo ? t('{nom} (moi)', { nom: m }) : m })), { valeur: '', libelle: t('Personne') }]}
           />
         </>
       )}
       {valeur && (
         <Text style={[styles.carteSousTitre, { paddingHorizontal: 4, fontSize: 13 }]}>
-          {equipe.membres.length > 1 ? `${equipe.membres.join(', ')} voient` : 'Vos collègues verront'} cette fiche et peuvent la modifier.
-          Le rappel est envoyé à la personne qui la suit et aux collègues qui suivent ce service. Les photos et PDF joints restent sur votre téléphone.
+          {equipe.membres.length > 1
+            ? t(
+                '{membres} voient cette fiche et peuvent la modifier. Le rappel est envoyé à la personne qui la suit et aux collègues qui suivent ce service. Les photos et PDF joints restent sur votre téléphone.',
+                { membres: equipe.membres.join(', ') },
+              )
+            : t(
+                'Vos collègues verront cette fiche et peuvent la modifier. Le rappel est envoyé à la personne qui la suit et aux collègues qui suivent ce service. Les photos et PDF joints restent sur votre téléphone.',
+              )}
         </Text>
       )}
     </>

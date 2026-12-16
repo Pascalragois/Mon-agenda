@@ -15,10 +15,11 @@ import {
 } from '@/lib/contrats';
 import { resumeBudget } from '@/lib/budget';
 import { formatDate } from '@/lib/dates';
+import { t, tx } from '@/lib/i18n';
 import { useStore } from '@/lib/store';
 
 const ORDRE = { a_surveiller: 0, actif: 1, sans_fin: 2, resilie: 3, expire: 4 } as const;
-const SUFFIXE = { mensuel: '/mois', trimestriel: '/trim.', annuel: '/an', unique: '' } as const;
+const SUFFIXE = { mensuel: tx('/mois'), trimestriel: tx('/trim.'), annuel: tx('/an'), unique: '' } as const;
 
 export default function ListeContrats() {
   const { contrats, espaceActif } = useStore();
@@ -45,7 +46,7 @@ export default function ListeContrats() {
           <View style={{ gap: 10 }}>
           <View style={styles.champ}>
             <TextInput
-              placeholder="Rechercher un contrat, un partenaire…"
+              placeholder={t('Rechercher un contrat, un partenaire…')}
               placeholderTextColor={couleurs.texteDoux}
               value={recherche}
               onChangeText={setRecherche}
@@ -56,26 +57,28 @@ export default function ListeContrats() {
           {espaceActif === 'pro' && (
             <Pressable onPress={() => router.push('/echeancier')} style={[styles.carte, styles.ligne]}>
               <Ionicons name="business-outline" size={20} color="#0F766E" />
-              <Text style={[styles.carteTitre, { flex: 1 }]}>Échéances par service</Text>
+              <Text style={[styles.carteTitre, { flex: 1 }]}>{t('Échéances par service')}</Text>
               <Ionicons name="chevron-forward" size={18} color={couleurs.texteDoux} />
             </Pressable>
           )}
           {budget.enCours.length > 0 && (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Mes abonnements"
+              accessibilityLabel={t('Mes abonnements')}
               onPress={() => router.push('/abonnements')}
               style={[styles.carte, styles.ligne]}
             >
               <Ionicons name="wallet-outline" size={20} color={couleurs.primaire} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.carteTitre}>
-                  {formatMontant(budget.mensuel)} / mois · {formatMontant(budget.annuel)} / an
+                  {t('{mensuel} / mois · {annuel} / an', { mensuel: formatMontant(budget.mensuel), annuel: formatMontant(budget.annuel) })}
                 </Text>
                 <Text style={styles.carteSousTitre}>
                   {budget.aDecider.length > 0
-                    ? `${budget.aDecider.length} contrat${budget.aDecider.length > 1 ? 's' : ''} à décider bientôt`
-                    : 'Mes abonnements en détail'}
+                    ? budget.aDecider.length > 1
+                      ? t('{n} contrats à décider bientôt', { n: budget.aDecider.length })
+                      : t('{n} contrat à décider bientôt', { n: budget.aDecider.length })
+                    : t('Mes abonnements en détail')}
                 </Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={couleurs.texteDoux} />
@@ -87,30 +90,30 @@ export default function ListeContrats() {
           <Carte accent={COULEURS_STATUT[statut]} onPress={() => router.push(`/contrat/${c.id}`)}>
             <View style={styles.ligne}>
               <Text style={[styles.carteTitre, { flex: 1 }]}>{c.nom}</Text>
-              <Badge texte={LIBELLES_STATUT[statut]} couleur={COULEURS_STATUT[statut]} />
+              <Badge texte={t(LIBELLES_STATUT[statut])} couleur={COULEURS_STATUT[statut]} />
             </View>
             <PastilleCategorie code={c.categorie} />
             {!!c.partenaire && <Text style={styles.carteSousTitre}>{c.partenaire}</Text>}
             {!!(c.service || c.responsable) && (
               <Text style={[styles.carteSousTitre, { color: '#0F766E' }]}>
-                {[c.service, c.responsable && `suivi par ${c.responsable}`].filter(Boolean).join(' · ')}
+                {[c.service, c.responsable && t('suivi par {nom}', { nom: c.responsable })].filter(Boolean).join(' · ')}
               </Text>
             )}
             <Text style={styles.carteSousTitre}>
-              {c.montant != null ? `${formatMontant(c.montant)}${SUFFIXE[c.periodicite]} · ` : ''}
-              {c.dateFin ? `fin le ${formatDate(c.dateFin)}` : 'sans date de fin'}
+              {c.montant != null ? `${formatMontant(c.montant)}${t(SUFFIXE[c.periodicite])} · ` : ''}
+              {c.dateFin ? t('fin le {date}', { date: formatDate(c.dateFin) }) : t('sans date de fin')}
             </Text>
           </Carte>
         )}
         ListEmptyComponent={
           <Vide
             icone="document-text-outline"
-            texte={q ? 'Aucun contrat ne correspond.' : 'Aucun contrat.\nAppuyez sur + pour en ajouter un.'}
+            texte={q ? t('Aucun contrat ne correspond.') : t('Aucun contrat.\nAppuyez sur + pour en ajouter un.')}
           />
         }
       />
       <BoutonScanner onPress={() => router.push('/capture')} />
-      <BoutonAjout label="Nouveau contrat" onPress={() => router.push('/contrat/nouveau')} />
+      <BoutonAjout label={t('Nouveau contrat')} onPress={() => router.push('/contrat/nouveau')} />
     </View>
   );
 }

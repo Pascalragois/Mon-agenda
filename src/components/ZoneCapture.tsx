@@ -12,6 +12,7 @@ import { extractionACompleter } from '@/lib/brouillon';
 import { estPhrase } from '@/lib/phrase';
 import { dicteeNavigateur, ecouter } from '@/lib/dictee';
 import { conserverFichier, documentTexte, lireBase64 } from '@/lib/documents';
+import { t } from '@/lib/i18n';
 import { ESPACES } from '@/lib/nomenclature';
 import { useStore } from '@/lib/store';
 import type { DocumentJoint } from '@/lib/types';
@@ -68,7 +69,7 @@ export function ZoneCapture({ remplacer = false, initial }: { remplacer?: boolea
       if (remplacer) router.replace('/resultat');
       else router.push('/resultat');
     } catch (e) {
-      const raison = e instanceof Error ? e.message : 'Lecture impossible.';
+      const raison = e instanceof Error ? e.message : t('Lecture impossible.');
       if (source.type === 'texte' || !document) {
         setErreur(raison);
       } else {
@@ -83,23 +84,23 @@ export function ZoneCapture({ remplacer = false, initial }: { remplacer?: boolea
     }
   };
 
-  const lireTexte = (t: string) => {
-    const propre = t.trim();
-    if (propre.length < 5) return setErreur('Texte trop court.');
+  const lireTexte = (contenu: string) => {
+    const propre = contenu.trim();
+    if (propre.length < 5) return setErreur(t('Texte trop court.'));
     // Une phrase (« Dentiste mardi 15h ») n'est pas un document à joindre
     return lire({ type: 'texte', texte: propre }, estPhrase(propre) ? null : documentTexte(propre));
   };
 
   const depuisImage = async (asset: ImagePicker.ImagePickerAsset) => {
     const base64 = asset.base64 ?? (await lireBase64(asset.uri));
-    await lire({ type: 'image', mediaType: typeImage(asset.mimeType), base64 }, conserverFichier(asset.uri, asset.fileName ?? 'Photo', 'image'));
+    await lire({ type: 'image', mediaType: typeImage(asset.mimeType), base64 }, conserverFichier(asset.uri, asset.fileName ?? t('Photo'), 'image'));
   };
 
   const scanner = async () => {
     setErreur(null);
     if (Platform.OS !== 'web') {
       const { granted } = await ImagePicker.requestCameraPermissionsAsync();
-      if (!granted) return setErreur("Autorisez l'appareil photo dans les réglages du téléphone.");
+      if (!granted) return setErreur(t("Autorisez l'appareil photo dans les réglages du téléphone."));
     }
     const r = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.5, base64: true });
     if (!r.canceled) await depuisImage(r.assets[0]);
@@ -117,8 +118,8 @@ export function ZoneCapture({ remplacer = false, initial }: { remplacer?: boolea
     if (r.canceled) return;
     const a = r.assets[0];
     if (a.mimeType === 'text/plain') {
-      const t = await fetch(a.uri).then((x) => x.text());
-      return lireTexte(t);
+      const contenu = await fetch(a.uri).then((x) => x.text());
+      return lireTexte(contenu);
     }
     const base64 = await lireBase64(a.uri);
     if (a.mimeType?.startsWith('image/')) {
@@ -129,12 +130,12 @@ export function ZoneCapture({ remplacer = false, initial }: { remplacer?: boolea
 
   const coller = async () => {
     setErreur(null);
-    const t = await Clipboard.getStringAsync().catch(() => '');
-    if (!t.trim()) return setErreur('Rien à coller : copiez d’abord le texte (SMS, e-mail, page web…).');
-    setTexte(t);
+    const colleTexte = await Clipboard.getStringAsync().catch(() => '');
+    if (!colleTexte.trim()) return setErreur(t('Rien à coller : copiez d’abord le texte (SMS, e-mail, page web…).'));
+    setTexte(colleTexte);
     colle.current = true;
     setCopie(false);
-    await lireTexte(t);
+    await lireTexte(colleTexte);
   };
 
   // Application : un texte copié (SMS, e-mail…) est signalé au retour dans l'app.
@@ -167,20 +168,20 @@ export function ZoneCapture({ remplacer = false, initial }: { remplacer?: boolea
       champ.current?.focus();
       setAstuce(
         Platform.OS === 'web'
-          ? 'Ce navigateur ne propose pas la dictée : tapez votre phrase, par exemple « Dentiste mardi à 15h ».'
-          : 'Touchez le micro 🎤 du clavier et dites par exemple « Dentiste mardi à 15h ».',
+          ? t('Ce navigateur ne propose pas la dictée : tapez votre phrase, par exemple « Dentiste mardi à 15h ».')
+          : t('Touchez le micro 🎤 du clavier et dites par exemple « Dentiste mardi à 15h ».'),
       );
       return;
     }
-    setAstuce('Parlez : « Dentiste mardi à 15h », « rappelle-moi de payer la cantine demain »…');
+    setAstuce(t('Parlez : « Dentiste mardi à 15h », « rappelle-moi de payer la cantine demain »…'));
     setEcoute(true);
     arreter.current = ecouter({
       partiel: setTexte,
-      fin: (t) => {
+      fin: (dit) => {
         setEcoute(false);
         setAstuce(null);
         arreter.current = null;
-        if (t.trim()) void lireTexte(t);
+        if (dit.trim()) void lireTexte(dit);
       },
       erreur: (m) => {
         setEcoute(false);
@@ -213,10 +214,10 @@ export function ZoneCapture({ remplacer = false, initial }: { remplacer?: boolea
       >
         <TextInput
           ref={champ}
-          accessibilityLabel="Texte du document"
+          accessibilityLabel={t('Texte du document')}
           value={texte}
           onChangeText={setTexte}
-          placeholder="Collez un document ou tapez « Dentiste mardi 15h »"
+          placeholder={t('Collez un document ou tapez « Dentiste mardi 15h »')}
           placeholderTextColor={couleurs.texteDoux}
           multiline
           style={{ flex: 1, fontSize: 16, color: couleurs.texte, minHeight: 40, maxHeight: 140, paddingVertical: 9 }}
@@ -224,7 +225,7 @@ export function ZoneCapture({ remplacer = false, initial }: { remplacer?: boolea
         />
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={texte.trim() ? 'Lire le texte' : 'Coller'}
+          accessibilityLabel={texte.trim() ? t('Lire le texte') : t('Coller')}
           onPress={() => (texte.trim() ? lireTexte(texte) : coller())}
           disabled={enCours}
           style={{ height: 40, paddingHorizontal: texte.trim() ? 0 : 14, width: texte.trim() ? 40 : undefined, borderRadius: 20, backgroundColor: couleur, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 }}
@@ -234,27 +235,27 @@ export function ZoneCapture({ remplacer = false, initial }: { remplacer?: boolea
           ) : (
             <>
               <Ionicons name="clipboard-outline" size={18} color="#fff" />
-              <Text style={{ color: '#fff', fontWeight: '700', fontSize: 15 }}>Coller</Text>
+              <Text style={{ color: '#fff', fontWeight: '700', fontSize: 15 }}>{t('Coller')}</Text>
             </>
           )}
         </Pressable>
       </View>
 
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>
-        <Rond icone="scan-outline" libelle="Scanner" onPress={scanner} couleur={couleur} />
-        <Rond icone="images-outline" libelle="Photos" onPress={photos} couleur={couleur} />
-        <Rond icone="folder-open-outline" libelle="Fichiers" onPress={fichiers} couleur={couleur} />
-        <Rond icone={ecoute ? 'stop-circle-outline' : 'mic-outline'} libelle={ecoute ? 'J’écoute…' : 'Dicter'} onPress={dicter} couleur={ecoute ? couleurs.danger : couleur} />
+        <Rond icone="scan-outline" libelle={t('Scanner')} onPress={scanner} couleur={couleur} />
+        <Rond icone="images-outline" libelle={t('Photos')} onPress={photos} couleur={couleur} />
+        <Rond icone="folder-open-outline" libelle={t('Fichiers')} onPress={fichiers} couleur={couleur} />
+        <Rond icone={ecoute ? 'stop-circle-outline' : 'mic-outline'} libelle={ecoute ? t('J’écoute…') : t('Dicter')} onPress={dicter} couleur={ecoute ? couleurs.danger : couleur} />
       </View>
       {copie && !texte.trim() && !enCours && !astuce && (
-        <Text style={{ color: couleurs.texteDoux, textAlign: 'center' }}>📋 Vous avez copié un texte : touchez « Coller » pour l’ajouter.</Text>
+        <Text style={{ color: couleurs.texteDoux, textAlign: 'center' }}>{t('📋 Vous avez copié un texte : touchez « Coller » pour l’ajouter.')}</Text>
       )}
       {astuce && <Text style={{ color: couleurs.texteDoux, textAlign: 'center' }}>{astuce}</Text>}
 
       {enCours && (
         <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 }}>
           <ActivityIndicator color={couleur} />
-          <Text style={{ color: couleurs.texteDoux }}>Lecture du document…</Text>
+          <Text style={{ color: couleurs.texteDoux }}>{t('Lecture du document…')}</Text>
         </View>
       )}
       {erreur && <Text style={{ color: couleurs.danger, textAlign: 'center' }}>{erreur}</Text>}

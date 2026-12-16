@@ -8,6 +8,7 @@ import { couleurs } from '@/components/theme';
 import { BoutonAjout, BoutonScanner, Carte, Choix, FiltreDomaines, styles, Titre, Vide } from '@/components/ui';
 import { elementsAgenda, type ElementAgenda } from '@/lib/agenda';
 import { formatDate, formatHeure, memeJour } from '@/lib/dates';
+import { t } from '@/lib/i18n';
 import { domaine, tousLesDomaines } from '@/lib/nomenclature';
 import { exporterIcs } from '@/components/ExportAgenda';
 import { evenementsAgenda } from '@/lib/ics';
@@ -21,8 +22,8 @@ function titreJour(iso: string) {
   const d = new Date(iso);
   const demain = new Date();
   demain.setDate(demain.getDate() + 1);
-  if (memeJour(d, new Date())) return `Aujourd'hui · ${formatDate(iso)}`;
-  if (memeJour(d, demain)) return `Demain · ${formatDate(iso)}`;
+  if (memeJour(d, new Date())) return t("Aujourd'hui · {date}", { date: formatDate(iso) });
+  if (memeJour(d, demain)) return t('Demain · {date}', { date: formatDate(iso) });
   return formatDate(iso);
 }
 
@@ -60,24 +61,24 @@ export default function Agenda() {
         ListHeaderComponent={
           <View style={{ gap: 10 }}>
             <Choix<Filtre>
-              label="Afficher"
+              label={t('Afficher')}
               valeur={filtre}
               onChange={setFiltre}
               options={[
-                { valeur: 'avenir', libelle: 'À venir' },
-                { valeur: 'passes', libelle: 'Passés' },
+                { valeur: 'avenir', libelle: t('À venir') },
+                { valeur: 'passes', libelle: t('Passés') },
               ]}
             />
             <FiltreDomaines domaines={domainesPresents} valeur={filtreDomaine} onChange={setFiltreDomaine} />
             {tous.length > 0 && (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Exporter vers Outlook ou Google Agenda"
+                accessibilityLabel={t('Exporter vers Outlook ou Google Agenda')}
                 onPress={() => void exporterIcs(evenementsAgenda({ rendezVous, alertes, contrats }), 'mon-agenda.ics')}
                 style={[styles.ligne, { alignSelf: 'flex-start', paddingHorizontal: 4 }]}
               >
                 <Ionicons name="download-outline" size={16} color={couleurs.primaire} />
-                <Text style={{ color: couleurs.primaire, fontWeight: '600' }}>Exporter vers Outlook / Google Agenda (.ics)</Text>
+                <Text style={{ color: couleurs.primaire, fontWeight: '600' }}>{t('Exporter vers Outlook / Google Agenda (.ics)')}</Text>
               </Pressable>
             )}
           </View>
@@ -95,7 +96,7 @@ export default function Agenda() {
                 {item.titre}
               </Text>
               {item.nbDocuments > 0 && (
-                <View style={[styles.ligne, { gap: 2 }]} accessibilityLabel={`${item.nbDocuments} document(s)`}>
+                <View style={[styles.ligne, { gap: 2 }]} accessibilityLabel={t('{n} document(s)', { n: item.nbDocuments })}>
                   <Ionicons name="attach" size={18} color={couleurs.primaire} />
                   {item.nbDocuments > 1 && <Text style={{ color: couleurs.primaire, fontSize: 12 }}>{item.nbDocuments}</Text>}
                 </View>
@@ -104,12 +105,16 @@ export default function Agenda() {
             <PastilleCategorie code={item.categorie} />
             {!!item.detail && <Text style={styles.carteSousTitre}>{item.detail}</Text>}
             {item.partage && (
-              <View style={[styles.ligne, { gap: 4 }]} accessibilityLabel={espaceActif === 'pro' ? "Partagé avec l'équipe" : 'Partagé avec la famille'}>
+              <View style={[styles.ligne, { gap: 4 }]} accessibilityLabel={espaceActif === 'pro' ? t("Partagé avec l'équipe") : t('Partagé avec la famille')}>
                 <Ionicons name="people-outline" size={14} color="#0F766E" />
                 <Text style={{ color: '#0F766E', fontSize: 12 }}>
                   {[
-                    item.auteur && item.auteur !== groupe?.pseudo ? `Partagé par ${item.auteur}` : `Partagé avec ${espaceActif === 'pro' ? "l'équipe" : 'la famille'}`,
-                    item.pour && `pour ${item.pour === groupe?.pseudo ? 'moi' : item.pour}`,
+                    item.auteur && item.auteur !== groupe?.pseudo
+                      ? t('Partagé par {nom}', { nom: item.auteur })
+                      : espaceActif === 'pro'
+                        ? t("Partagé avec l'équipe")
+                        : t('Partagé avec la famille'),
+                    item.pour && (item.pour === groupe?.pseudo ? t('pour moi') : t('pour {nom}', { nom: item.pour })),
                   ]
                     .filter(Boolean)
                     .join(' · ')}
@@ -121,12 +126,12 @@ export default function Agenda() {
         ListEmptyComponent={
           <Vide
             icone="calendar-outline"
-            texte={filtre === 'avenir' ? 'Rien de prévu.\nScannez un document ou appuyez sur + pour ajouter.' : 'Rien dans le passé.'}
+            texte={filtre === 'avenir' ? t('Rien de prévu.\nScannez un document ou appuyez sur + pour ajouter.') : t('Rien dans le passé.')}
           />
         }
       />
       <BoutonScanner onPress={() => router.push('/capture')} />
-      <BoutonAjout label="Ajouter" onPress={() => router.push('/nouveau')} />
+      <BoutonAjout label={t('Ajouter')} onPress={() => router.push('/nouveau')} />
     </View>
   );
 }

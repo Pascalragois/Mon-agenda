@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { lireTexte } from '@/lib/lecteur';
 import { ExtractionImpossible, extraire } from '@/server/extraction';
 import { texteDuPdf } from '@/server/pdf';
+import { tx } from '@/lib/i18n';
 
 const MAX_BASE64 = 20 * 1024 * 1024; // ~15 Mo de fichier
 
@@ -28,7 +29,7 @@ const Corps = z.object({
 export async function POST(request: Request) {
   const corps = Corps.safeParse(await request.json().catch(() => null));
   if (!corps.success) {
-    return Response.json({ erreur: 'Requête invalide.' }, { status: 400 });
+    return Response.json({ erreur: tx('Requête invalide.') }, { status: 400 });
   }
   const { source, aujourdhui, espace } = corps.data;
   // Sans clé Claude : lecture par les règles locales (fournisseurs connus, dates, préavis, contrôles)
@@ -42,12 +43,12 @@ export async function POST(request: Request) {
       });
       if (texte.length >= 20) return Response.json({ extraction: lireTexte(texte, aujourdhui, espace) });
       return Response.json(
-        { erreur: 'Ce PDF est une image scannée : sa lecture demande la lecture automatique par Claude.', code: 'sans_lecture' },
+        { erreur: tx('Ce PDF est une image scannée : sa lecture demande la lecture automatique par Claude.'), code: 'sans_lecture' },
         { status: 422 },
       );
     }
     return Response.json(
-      { erreur: 'La lecture des photos demande la lecture automatique par Claude (clé à configurer sur le serveur).', code: 'sans_lecture' },
+      { erreur: tx('La lecture des photos demande la lecture automatique par Claude (clé à configurer sur le serveur).'), code: 'sans_lecture' },
       { status: 503 },
     );
   }
@@ -60,16 +61,16 @@ export async function POST(request: Request) {
     }
     if (e instanceof Anthropic.AuthenticationError || (e instanceof Error && /API key|apiKey|authentication/i.test(e.message))) {
       console.error('Clé ANTHROPIC_API_KEY absente ou invalide côté serveur');
-      return Response.json({ erreur: "La lecture automatique n'est pas configurée sur le serveur." }, { status: 503 });
+      return Response.json({ erreur: tx("La lecture automatique n'est pas configurée sur le serveur.") }, { status: 503 });
     }
     if (e instanceof Anthropic.RateLimitError) {
-      return Response.json({ erreur: 'Service saturé, réessayez dans un instant.' }, { status: 429 });
+      return Response.json({ erreur: tx('Service saturé, réessayez dans un instant.') }, { status: 429 });
     }
     if (e instanceof Anthropic.APIError) {
       console.error('Erreur API Claude', e.status, e.message);
-      return Response.json({ erreur: "L'analyse a échoué. Réessayez." }, { status: 502 });
+      return Response.json({ erreur: tx("L'analyse a échoué. Réessayez.") }, { status: 502 });
     }
     console.error(e);
-    return Response.json({ erreur: 'Erreur interne.' }, { status: 500 });
+    return Response.json({ erreur: tx('Erreur interne.') }, { status: 500 });
   }
 }

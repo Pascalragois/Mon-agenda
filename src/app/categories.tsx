@@ -7,6 +7,7 @@ import { confirmer } from '@/components/confirmer';
 import { BandeauEspace } from '@/components/SelecteurEspace';
 import { couleurs } from '@/components/theme';
 import { Carte, Formulaire, styles, Titre } from '@/components/ui';
+import { t } from '@/lib/i18n';
 import { dansEspace, domaine, tousLesDomaines } from '@/lib/nomenclature';
 import { useStore } from '@/lib/store';
 
@@ -22,7 +23,7 @@ function LigneEditable({ libelle, onRenommer, onSupprimer }: { libelle: string; 
         onBlur={() => texte.trim() && texte.trim() !== libelle && onRenommer(texte.trim())}
         style={[styles.input, { flex: 1 }]}
       />
-      <Pressable hitSlop={10} onPress={onSupprimer} accessibilityLabel={`Supprimer ${libelle}`}>
+      <Pressable hitSlop={10} onPress={onSupprimer} accessibilityLabel={t('Supprimer {nom}', { nom: libelle })}>
         <Ionicons name="trash-outline" size={20} color={couleurs.danger} />
       </Pressable>
     </View>
@@ -39,14 +40,20 @@ export default function MesCategories() {
 
   const supprimerCategorie = async (code: string, libelle: string) => {
     const n = utilisations(code);
-    const ok = await confirmer(`Supprimer « ${libelle} » ?`, n ? `${n} élément(s) seront rangés dans « Divers ».` : 'Aucun élément ne l’utilise.');
+    const ok = await confirmer(
+      t('Supprimer « {nom} » ?', { nom: libelle }),
+      n ? t('{n} élément(s) seront rangés dans « Divers ».', { n }) : t('Aucun élément ne l’utilise.'),
+    );
     if (ok) await enregistrerNomenclature(domainesPerso, categoriesPerso.filter((c) => c.code !== code));
   };
 
   const supprimerDomaine = async (code: string, libelle: string) => {
     const codes = categoriesPerso.filter((c) => c.domaine === code).map((c) => c.code);
     const n = codes.reduce((s, c) => s + utilisations(c), 0);
-    const ok = await confirmer(`Supprimer le domaine « ${libelle} » et ses catégories ?`, n ? `${n} élément(s) seront rangés dans « Divers ».` : '');
+    const ok = await confirmer(
+      t('Supprimer le domaine « {nom} » et ses catégories ?', { nom: libelle }),
+      n ? t('{n} élément(s) seront rangés dans « Divers ».', { n }) : '',
+    );
     if (ok) await enregistrerNomenclature(domainesPerso.filter((d) => d.code !== code), categoriesPerso.filter((c) => c.domaine !== code));
   };
 
@@ -58,17 +65,17 @@ export default function MesCategories() {
     <Formulaire>
       <BandeauEspace espace={espaceActif} />
       <Text style={[styles.carteSousTitre, { paddingHorizontal: 4 }]}>
-        La nomenclature proposée couvre les cas courants. Ajoutez vos propres domaines et catégories : ils sont aussi utilisés par la lecture automatique des documents.
+        {t('La nomenclature proposée couvre les cas courants. Ajoutez vos propres domaines et catégories : ils sont aussi utilisés par la lecture automatique des documents.')}
       </Text>
-      <Titre>Créer</Titre>
+      <Titre>{t('Créer')}</Titre>
       <ChoixCategorie valeur={essai} onChange={setEssai} />
 
-      <Titre>Mes catégories</Titre>
-      {visibles.length === 0 && <Text style={styles.carteSousTitre}>Aucune catégorie personnelle pour l&apos;instant.</Text>}
+      <Titre>{t('Mes catégories')}</Titre>
+      {visibles.length === 0 && <Text style={styles.carteSousTitre}>{t("Aucune catégorie personnelle pour l'instant.")}</Text>}
       {domainesConcernes.map((codeDomaine) => {
         const d = domainesPerso.find((x) => x.code === codeDomaine);
         const base = tousLesDomaines().find((x) => x.code === codeDomaine);
-        const libelleDomaine = base?.libelle ?? codeDomaine;
+        const libelleDomaine = base ? t(base.libelle) : codeDomaine;
         return (
           <Carte key={codeDomaine} accent={base?.couleur ?? couleurs.primaire}>
             {d ? (
@@ -83,7 +90,7 @@ export default function MesCategories() {
                 </View>
               </View>
             ) : (
-              <Text style={styles.label}>Dans « {libelleDomaine} »</Text>
+              <Text style={styles.label}>{t('Dans « {nom} »', { nom: libelleDomaine })}</Text>
             )}
             {categoriesPerso
               .filter((c) => c.domaine === codeDomaine)
@@ -95,7 +102,7 @@ export default function MesCategories() {
                     onSupprimer={() => supprimerCategorie(c.code, c.libelle)}
                   />
                   <Text style={[styles.carteSousTitre, { fontSize: 12 }]}>
-                    {c.code} · {utilisations(c.code)} élément(s)
+                    {c.code} · {t('{n} élément(s)', { n: utilisations(c.code) })}
                   </Text>
                 </View>
               ))}

@@ -2,6 +2,7 @@ import * as Calendar from 'expo-calendar';
 import * as Linking from 'expo-linking';
 import { Platform } from 'react-native';
 
+import { t } from './i18n';
 import type { DocumentJoint } from './types';
 
 /**
@@ -10,8 +11,8 @@ import type { DocumentJoint } from './types';
  */
 export function lienEtNotes(chemin: string, notes: string, documents: DocumentJoint[] = []) {
   const url = Linking.createURL(chemin);
-  const docs = documents.length ? `\n\n📎 Document(s) : ${documents.map((d) => d.nom).join(', ')}` : '';
-  return { url, notes: `${notes}${docs}\n\nOuvrir dans Mon Agenda : ${url}`.trim() };
+  const docs = documents.length ? `\n\n${t('📎 Document(s) : {noms}', { noms: documents.map((d) => d.nom).join(', ') })}` : '';
+  return { url, notes: `${notes}${docs}\n\n${t('Ouvrir dans Mon Agenda : {url}', { url })}`.trim() };
 }
 
 /** Ajoute un événement dans le calendrier du téléphone. Renvoie false si impossible. */

@@ -120,3 +120,16 @@ Sur tablette, l'écran peut tourner (portrait ou paysage) et le contenu reste ce
 ## En cas de problème
 
 Faire une photo de l'écran du Terminal et l'envoyer à Claude.
+
+## Langues (français, anglais, espagnol)
+
+L'application s'affiche dans la langue du téléphone si c'est l'anglais ou l'espagnol, sinon en français.
+On peut la changer à la création du compte ou dans **Profil → Langue / Language / Idioma**.
+
+Les règles restent celles du droit français (résiliation, contrôles obligatoires). La lettre de résiliation
+reste en français, car elle s'adresse à une entreprise française.
+
+Pour les développeurs :
+- les textes sont écrits en français dans le code et passés à `t('…')` ; les traductions sont dans `src/i18n/en.ts` et `src/i18n/es.ts` ;
+- `node scripts/i18n.mjs` liste les textes qui n'ont pas encore de traduction ;
+- un texte sans traduction s'affiche en français.

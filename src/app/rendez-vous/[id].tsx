@@ -14,6 +14,7 @@ import { Bouton, Champ, Choix, Formulaire } from '@/components/ui';
 import { ajouterAuCalendrier, lienEtNotes } from '@/lib/calendrier';
 import { notesDepuisExtraction } from '@/lib/brouillon';
 import { depuisDateExtraite, nouvelId } from '@/lib/dates';
+import { t } from '@/lib/i18n';
 import { supprimerFichier } from '@/lib/documents';
 import type { DocumentJoint } from '@/lib/types';
 import { ExportAgenda } from '@/components/ExportAgenda';
@@ -90,12 +91,12 @@ export default function FormulaireRendezVous() {
       rappelMinutesAvant: rdv.rappelMinutes ?? undefined,
       espace,
     });
-    setMessage(ok ? "Ajouté à l'agenda du téléphone." : "Impossible d'accéder au calendrier.");
+    setMessage(ok ? t("Ajouté à l'agenda du téléphone.") : t("Impossible d'accéder au calendrier."));
   };
 
   const supprimer = async () => {
     if (!existant) return;
-    if (await confirmer('Supprimer ce rendez-vous ?', existant.titre)) {
+    if (await confirmer(t('Supprimer ce rendez-vous ?'), existant.titre)) {
       existant.documents?.forEach(supprimerFichier);
       await supprimerRendezVous(existant.id);
       retour();
@@ -104,38 +105,38 @@ export default function FormulaireRendezVous() {
 
   return (
     <Formulaire>
-      <Stack.Screen options={{ title: existant ? 'Modifier le rendez-vous' : 'Nouveau rendez-vous' }} />
+      <Stack.Screen options={{ title: existant ? t('Modifier le rendez-vous') : t('Nouveau rendez-vous') }} />
       <BandeauEspace espace={espace} />
-      <Champ label="Titre *" value={titre} onChangeText={setTitre} placeholder="Ex. Visite client Dupont" autoFocus={!existant && !brouillon} />
+      <Champ label={t('Titre *')} value={titre} onChangeText={setTitre} placeholder={t('Ex. Visite client Dupont')} autoFocus={!existant && !brouillon} />
       <ChoixCategorie valeur={categorie} onChange={setCategorie} />
-      <ChampDate label="Date et heure" valeur={date} onChange={setDate} />
+      <ChampDate label={t('Date et heure')} valeur={date} onChange={setDate} />
       <Choix<number>
-        label="Durée"
+        label={t('Durée')}
         valeur={duree}
         onChange={setDuree}
         options={[
-          { valeur: 30, libelle: '30 min' },
-          { valeur: 60, libelle: '1 h' },
-          { valeur: 90, libelle: '1 h 30' },
-          { valeur: 120, libelle: '2 h' },
-          { valeur: 240, libelle: '½ journée' },
+          { valeur: 30, libelle: t('30 min') },
+          { valeur: 60, libelle: t('1 h') },
+          { valeur: 90, libelle: t('1 h 30') },
+          { valeur: 120, libelle: t('2 h') },
+          { valeur: 240, libelle: t('½ journée') },
         ]}
       />
-      <Champ label="Lieu" value={lieu} onChangeText={setLieu} placeholder="Adresse ou visio" />
-      <Champ label="Contact" value={contact} onChangeText={setContact} placeholder="Nom, téléphone…" />
+      <Champ label={t('Lieu')} value={lieu} onChangeText={setLieu} placeholder={t('Adresse ou visio')} />
+      <Champ label={t('Contact')} value={contact} onChangeText={setContact} placeholder={t('Nom, téléphone…')} />
       <Choix<number | null>
-        label="Rappel"
+        label={t('Rappel')}
         valeur={rappel}
         onChange={setRappel}
         options={[
-          { valeur: null, libelle: 'Aucun' },
-          { valeur: 15, libelle: '15 min avant' },
-          { valeur: 30, libelle: '30 min avant' },
-          { valeur: 60, libelle: '1 h avant' },
-          { valeur: 1440, libelle: 'La veille' },
+          { valeur: null, libelle: t('Aucun') },
+          { valeur: 15, libelle: t('15 min avant') },
+          { valeur: 30, libelle: t('30 min avant') },
+          { valeur: 60, libelle: t('1 h avant') },
+          { valeur: 1440, libelle: t('La veille') },
         ]}
       />
-      <Champ label="Notes" value={notes} onChangeText={setNotes} multiline placeholder="Ordre du jour, documents à apporter…" />
+      <Champ label={t('Notes')} value={notes} onChangeText={setNotes} multiline placeholder={t('Ordre du jour, documents à apporter…')} />
       <PartageEquipe
         espace={espace}
         valeur={partage}
@@ -148,12 +149,12 @@ export default function FormulaireRendezVous() {
       />
       <Documents documents={documents} onRetirer={(d) => setDocuments((l) => l.filter((x) => x.id !== d.id))} />
       {message && <Text style={{ color: couleurs.texteDoux, paddingHorizontal: 4 }}>{message}</Text>}
-      <Bouton label="Enregistrer" onPress={enregistrer} desactive={!titre.trim()} />
+      <Bouton label={t('Enregistrer')} onPress={enregistrer} desactive={!titre.trim()} />
       {Platform.OS !== 'web' && (
-        <Bouton label="Ajouter à l'agenda du téléphone (avec le document)" variante="secondaire" onPress={versCalendrier} desactive={!titre.trim()} />
+        <Bouton label={t("Ajouter à l'agenda du téléphone (avec le document)")} variante="secondaire" onPress={versCalendrier} desactive={!titre.trim()} />
       )}
       {!!titre.trim() && <ExportAgenda evenement={evenementRendezVous(construire())} />}
-      {existant && <Bouton label="Supprimer" variante="danger" onPress={supprimer} />}
+      {existant && <Bouton label={t('Supprimer')} variante="danger" onPress={supprimer} />}
     </Formulaire>
   );
 }
