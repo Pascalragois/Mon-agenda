@@ -33,7 +33,22 @@
             "application/pdf",
             ".pdf",
             "image/*",
-            "text/plain"
+            "text/*",
+            ".docx",
+            ".xlsx",
+            ".pptx",
+            ".odt",
+            ".ods",
+            ".doc",
+            ".xls",
+            ".eml",
+            ".msg",
+            ".csv",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "application/vnd.ms-excel",
+            "application/msword",
+            "message/rfc822"
           ]
         }
       ]

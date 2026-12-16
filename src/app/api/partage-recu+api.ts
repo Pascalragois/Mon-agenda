@@ -6,7 +6,8 @@ import { deposer, reprendre, TAILLE_MAX } from '@/server/partagesRecus';
 type FichierWeb = { name: string; type: string; size: number; arrayBuffer(): Promise<ArrayBuffer> };
 type FormulaireWeb = { get(cle: string): unknown; getAll(cle: string): unknown[] };
 
-const TYPES = /^(application\/pdf|image\/[a-z0-9.+-]+|text\/plain)$/i;
+// Tout fichier est accepté (lu s'il est PDF, image, texte ou bureautique, sinon joint à une alerte), sauf les exécutables
+const REFUSES = /\.(exe|bat|cmd|msi|sh|js|apk|app|dmg|scr)$/i;
 
 /**
  * Cible de partage de l'application web installée (share_target du manifeste, Android).
@@ -34,7 +35,7 @@ export async function POST(request: Request) {
   const fichier = form.getAll('fichiers').find((f): f is FichierWeb => typeof f === 'object' && f !== null && 'arrayBuffer' in f);
   if (fichier) {
     if (fichier.size > TAILLE_MAX) params.set('erreur', 'trop-lourd');
-    else if (!TYPES.test(fichier.type)) params.set('erreur', 'type');
+    else if (REFUSES.test(fichier.name)) params.set('erreur', 'type');
     else ancre = '#f=' + (await deposer(fichier.name || 'document', fichier.type, await fichier.arrayBuffer()));
   }
   const q = params.toString();

@@ -123,7 +123,7 @@ export function restaurerDocuments(c: Contenu): Donnees {
       } else {
         const dossier = new Directory(Paths.document, 'documents');
         dossier.create({ idempotent: true });
-        const fichier = new File(dossier, `${id}.${f.type === 'pdf' ? 'pdf' : 'jpg'}`);
+        const fichier = new File(dossier, `${id}.${f.type === 'pdf' ? 'pdf' : f.type === 'fichier' ? (/\.([a-z0-9]{1,5})$/i.exec(f.nom)?.[1] ?? 'bin') : 'jpg'}`);
         if (fichier.exists) fichier.delete();
         fichier.create();
         fichier.write(octets);

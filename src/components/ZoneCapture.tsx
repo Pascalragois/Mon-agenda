@@ -7,6 +7,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Platform, Pressable, Text, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { couleurs } from '@/components/theme';
+import { BUREAUTIQUE, extension, TEXTE_BRUT, texteBureautique } from '@/lib/bureautique';
+import { depuisBase64 } from '@/lib/chiffrement';
 import { analyserDocument, type SourceAnalyse } from '@/lib/api';
 import { extractionACompleter } from '@/lib/brouillon';
 import { estPhrase } from '@/lib/phrase';
@@ -87,11 +89,8 @@ export function ZoneCapture({
       if (source.type === 'texte' || !document) {
         setErreur(raison);
       } else {
-        // Photo ou PDF non lu : le document est quand même joint à une alerte à compléter
-        setBrouillon({ extraction: extractionACompleter(document.nom, raison, espaceActif), document });
-        const cible = '/alerte/nouveau' as const;
-        if (remplacer) router.replace(cible);
-        else router.push(cible);
+        // Document non lu : il est quand même joint à une alerte à compléter
+        joindreSansLire(document, raison);
       }
     } finally {
       setEnCours(false);
@@ -126,26 +125,44 @@ export function ZoneCapture({
     if (!r.canceled) await depuisImage(r.assets[0]);
   };
 
-  /** PDF, image ou texte : choisi dans Fichiers ou reçu d'une autre app. */
+  /** Document joint sans pouvoir le lire : une alerte à compléter, avec le fichier. */
+  const joindreSansLire = (document: DocumentJoint, raison: string) => {
+    setBrouillon({ extraction: extractionACompleter(document.nom, raison, espaceActif), document });
+    const cible = '/alerte/nouveau' as const;
+    if (remplacer) router.replace(cible);
+    else router.push(cible);
+  };
+
+  /** N'importe quel fichier : choisi dans Fichiers ou reçu d'une autre app. */
   const lireFichier = async (uri: string, nom: string, mimeType: string | null) => {
-    const mime = mimeType ?? (/\.pdf$/i.test(nom) ? 'application/pdf' : /\.(jpe?g|png|webp|gif|heic)$/i.test(nom) ? 'image/jpeg' : '');
-    if (mime === 'text/plain') {
-      const contenu = await fetch(uri).then((x) => x.text());
-      return lireTexte(contenu);
+    const ext = extension(nom);
+    const mime = mimeType || (ext === 'pdf' ? 'application/pdf' : /^(jpe?g|png|webp|gif|heic)$/.test(ext) ? 'image/jpeg' : '');
+    if (mime.startsWith('image/') || mime === 'application/pdf') {
+      const base64 = await lireBase64(uri);
+      if (mime.startsWith('image/')) {
+        return lire({ type: 'image', mediaType: typeImage(mime), base64 }, conserverFichier(uri, nom, 'image'));
+      }
+      return lire({ type: 'pdf', base64 }, conserverFichier(uri, nom, 'pdf'));
     }
-    if (!mime.startsWith('image/') && mime !== 'application/pdf') {
-      return setErreur(t('Ce type de fichier n’est pas lu : envoyez un PDF, une photo ou un texte.'));
+    // Word, Excel, e-mail, texte… : on en tire le texte sur l'appareil ; le fichier est joint tel quel
+    let contenu: string | null = null;
+    try {
+      if (TEXTE_BRUT.has(ext) || mime.startsWith('text/')) contenu = await fetch(uri).then((x) => x.text());
+      else if (BUREAUTIQUE.has(ext)) contenu = texteBureautique(nom, depuisBase64(await lireBase64(uri)));
+    } catch {
+      contenu = null;
     }
-    const base64 = await lireBase64(uri);
-    if (mime.startsWith('image/')) {
-      return lire({ type: 'image', mediaType: typeImage(mime), base64 }, conserverFichier(uri, nom, 'image'));
+    if (ext === 'html' || ext === 'htm') contenu = contenu?.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ') ?? null;
+    const document = conserverFichier(uri, nom, 'fichier');
+    if (contenu && contenu.trim().length >= 5) {
+      return lire({ type: 'texte', texte: `${nom}\n\n${contenu.trim()}`.slice(0, 100_000) }, document);
     }
-    return lire({ type: 'pdf', base64 }, conserverFichier(uri, nom, 'pdf'));
+    return joindreSansLire(document, t('Ce fichier ne peut pas être lu automatiquement : indiquez la date et le titre.'));
   };
 
   const fichiers = async () => {
     setErreur(null);
-    const r = await DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'image/*', 'text/plain'], copyToCacheDirectory: true });
+    const r = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true });
     if (r.canceled) return;
     const a = r.assets[0];
     return lireFichier(a.uri, a.name, a.mimeType ?? null);

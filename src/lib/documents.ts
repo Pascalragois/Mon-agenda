@@ -11,7 +11,7 @@ import { t } from './i18n';
 import type { DocumentJoint } from './types';
 
 /** Copie le fichier choisi/photographié dans le dossier de l'app pour qu'il ne soit pas effacé. */
-export function conserverFichier(uri: string, nom: string, type: 'image' | 'pdf'): DocumentJoint {
+export function conserverFichier(uri: string, nom: string, type: 'image' | 'pdf' | 'fichier'): DocumentJoint {
   const doc: DocumentJoint = { id: nouvelId(), nom, type, uri, ajouteLe: new Date().toISOString() };
   if (Platform.OS === 'web') {
     // L'adresse du navigateur (blob:…) disparaît à la fermeture de la page : copie dans le coffre
@@ -22,7 +22,7 @@ export function conserverFichier(uri: string, nom: string, type: 'image' | 'pdf'
   try {
     const dossier = new Directory(Paths.document, 'documents');
     dossier.create({ idempotent: true });
-    const extension = type === 'pdf' ? 'pdf' : 'jpg';
+    const extension = type === 'pdf' ? 'pdf' : type === 'fichier' ? (/\.([a-z0-9]{1,5})$/i.exec(nom)?.[1] ?? 'bin') : 'jpg';
     const cible = new File(dossier, `${doc.id}.${extension}`);
     new File(uri).copy(cible);
     return { ...doc, uri: cible.uri };

@@ -5,7 +5,7 @@ export type { Espace };
 export type DocumentJoint = {
   id: string;
   nom: string;
-  type: 'image' | 'pdf' | 'texte';
+  type: 'image' | 'pdf' | 'texte' | 'fichier'; // fichier : Word, Excel, e-mail… joint tel quel
   uri?: string; // fichier local (image / pdf)
   texte?: string; // texte collé
   ajouteLe: string; // ISO

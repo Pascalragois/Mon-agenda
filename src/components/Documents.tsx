@@ -37,7 +37,7 @@ function LigneDocument({ doc, onRetirer }: { doc: DocumentJoint; onRetirer?: (do
         ) : (
           <View style={{ width: 56, height: 56, borderRadius: 6, backgroundColor: couleurs.fond, alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons
-              name={perdu ? 'alert-circle-outline' : doc.type === 'pdf' ? 'document-attach-outline' : doc.type === 'image' ? 'image-outline' : 'reader-outline'}
+              name={perdu ? 'alert-circle-outline' : doc.type === 'pdf' ? 'document-attach-outline' : doc.type === 'image' ? 'image-outline' : doc.type === 'fichier' ? 'document-outline' : 'reader-outline'}
               size={26}
               color={perdu ? couleurs.danger : couleurs.texteDoux}
             />

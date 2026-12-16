@@ -279,6 +279,7 @@ const en: Record<string, string> = {
   "Catégorie · {code}": "Category · {code}",
   "Ce fichier a été ajouté avant la mise à jour et n’a pas été conservé par le navigateur. Retirez-le puis ajoutez-le de nouveau.": "This file was added before the update and was not kept by the browser. Remove it, then add it again.",
   "Ce fichier n’est pas une sauvegarde Reminder.": "This file isn’t a Reminder backup.",
+  "Ce fichier ne peut pas être lu automatiquement : indiquez la date et le titre.": "This file can't be read automatically: enter the date and title.",
   "Ce lien n’est pas valide ou a expiré.": "This link is not valid or has expired.",
   "Ce navigateur ne propose pas la dictée : tapez votre phrase, par exemple « Forfait mobile Free jusqu’au 15 mars ».": "This browser doesn't offer dictation: type your sentence, for example “Mobile plan with Vodafone until 15 March”.",
   "Ce ne sont pas des doublons": "These are not duplicates",
