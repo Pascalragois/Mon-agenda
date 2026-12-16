@@ -149,6 +149,9 @@ type Store = Donnees & {
   /** Message bref affiché sur l'accueil après un enregistrement (« ajouté à votre agenda »). */
   annonce: string | null;
   setAnnonce: (a: string | null) => void;
+  /** Adresse de la dernière fiche créée (/alerte/…), montrée en haut de l'accueil. */
+  nouveaute: string | null;
+  setNouveaute: (n: string | null) => void;
   enregistrerProfil: (p: Profil) => Promise<void>;
   enregistrerNomenclature: (domaines: Domaine[], categories: Categorie[]) => Promise<void>;
   changerEspace: (e: Espace) => Promise<void>;
@@ -336,6 +339,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [pret, setPret] = useState(false);
   const [brouillon, setBrouillon] = useState<Brouillon | null>(null);
   const [annonce, setAnnonce] = useState<string | null>(null);
+  const [nouveaute, setNouveaute] = useState<string | null>(null);
   // Copie synchrone des données, pour enchaîner les mises à jour sans attendre un rendu
   const ref = useRef(VIDE);
   const synchroEnCours = useRef(false);
@@ -672,11 +676,33 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [sauver, lancerSynchro],
   );
 
-  const enregistrerRendezVous = useCallback((r: RendezVous) => enregistrerFiche('rdv', r), [enregistrerFiche]);
+  // Fiche nouvelle : montrée en haut de l'accueil jusqu'à ce qu'on la ferme
+  const enregistrerRendezVous = useCallback(
+    async (r: RendezVous) => {
+      const neuve = !ref.current.rendezVous.some((x) => x.id === r.id);
+      await enregistrerFiche('rdv', r);
+      if (neuve) setNouveaute(`/rendez-vous/${r.id}`);
+    },
+    [enregistrerFiche],
+  );
   const supprimerRendezVous = useCallback((id: string) => supprimerFiche('rdv', id), [supprimerFiche]);
-  const enregistrerAlerte = useCallback((a: Alerte) => enregistrerFiche('alerte', a), [enregistrerFiche]);
+  const enregistrerAlerte = useCallback(
+    async (a: Alerte) => {
+      const neuve = !ref.current.alertes.some((x) => x.id === a.id);
+      await enregistrerFiche('alerte', a);
+      if (neuve) setNouveaute(`/alerte/${a.id}`);
+    },
+    [enregistrerFiche],
+  );
   const supprimerAlerte = useCallback((id: string) => supprimerFiche('alerte', id), [supprimerFiche]);
-  const enregistrerContrat = useCallback((c: Contrat) => enregistrerFiche('contrat', c), [enregistrerFiche]);
+  const enregistrerContrat = useCallback(
+    async (c: Contrat) => {
+      const neuve = !ref.current.contrats.some((x) => x.id === c.id);
+      await enregistrerFiche('contrat', c);
+      if (neuve) setNouveaute(`/contrat/${c.id}`);
+    },
+    [enregistrerFiche],
+  );
   const supprimerContrat = useCallback((id: string) => supprimerFiche('contrat', id), [supprimerFiche]);
 
   const effectuerControle = useCallback(
@@ -1110,6 +1136,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setBrouillon,
       annonce,
       setAnnonce,
+      nouveaute,
+      setNouveaute,
       enregistrerProfil,
       enregistrerNomenclature,
       changerEspace,
@@ -1153,6 +1181,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       pret,
       brouillon,
       annonce,
+      nouveaute,
       enregistrerProfil,
       enregistrerNomenclature,
       changerEspace,

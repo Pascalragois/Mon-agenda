@@ -41,9 +41,41 @@ function LigneAgenda({ e, duJour = false }: { e: ElementAgenda; duJour?: boolean
   );
 }
 
+/** La fiche qu'on vient d'ajouter, en haut de l'accueil : on voit tout de suite l'échéance et le rappel. */
+function CarteNouveaute({ e, rappel, onFermer }: { e: ElementAgenda; rappel: string | null; onFermer: () => void }) {
+  return (
+    <Carte accent={couleurs.succes} onPress={() => router.push(e.route)}>
+      <View style={styles.ligne}>
+        <Ionicons name="checkmark-circle" size={22} color={couleurs.succes} />
+        <Text style={[styles.carteSousTitre, { flex: 1, color: couleurs.succes, fontWeight: '700' }]}>{t('Ajouté à vos rappels')}</Text>
+        <Pressable onPress={onFermer} hitSlop={12} accessibilityRole="button" accessibilityLabel={t('Fermer')}>
+          <Ionicons name="close" size={20} color={couleurs.texteDoux} />
+        </Pressable>
+      </View>
+      <Text style={{ fontSize: 19, fontWeight: '700', color: couleurs.texte, marginTop: 6 }} numberOfLines={2}>
+        {e.titre}
+      </Text>
+      <View style={[styles.ligne, { gap: 8 }]}>
+        <SocieteSiGroupe societeId={e.societeId} />
+        <PastilleCategorie code={e.categorie} />
+      </View>
+      <View style={[styles.ligne, { marginTop: 8 }]}>
+        <Ionicons name="calendar-outline" size={18} color={couleurs.texte} />
+        <Text style={[styles.carteTitre, { flex: 1 }]}>{e.journeeEntiere ? formatDate(e.date) : formatDateHeure(e.date)}</Text>
+      </View>
+      {rappel && (
+        <View style={styles.ligne}>
+          <Ionicons name="notifications-outline" size={18} color={couleurs.texteDoux} />
+          <Text style={[styles.carteSousTitre, { flex: 1 }]}>{t('Je vous préviens le {date}', { date: rappel })}</Text>
+        </View>
+      )}
+    </Carte>
+  );
+}
+
 /** Accueil épuré : coller / scanner / photos, puis les 3 prochaines échéances. */
 export default function Accueil() {
-  const { rendezVous, alertes, contrats, espaceActif, profil, annonce, setAnnonce, societe, societes } = useStore();
+  const { rendezVous, alertes, contrats, espaceActif, profil, annonce, setAnnonce, nouveaute, setNouveaute, societe, societes } = useStore();
   const maintenant = new Date();
   const demain = new Date(maintenant.getFullYear(), maintenant.getMonth(), maintenant.getDate() + 1).toISOString();
   const jour = resumeJour(rendezVous, alertes, contrats, maintenant);
@@ -52,6 +84,11 @@ export default function Accueil() {
     .filter((x) => !x.terminee && x.date >= demain)
     .slice(0, 3);
   const enRetard = jour.enRetard.length;
+  // Dernière fiche ajoutée (dans l'espace affiché) et le moment du rappel
+  const nouvelle = nouveaute ? elementsAgenda(rendezVous, alertes, contrats).find((x) => x.route === nouveaute) : undefined;
+  const source = nouvelle && (nouvelle.type === 'alerte' ? alertes : nouvelle.type === 'rdv' ? rendezVous : []).find((x) => nouvelle.route.endsWith(`/${x.id}`));
+  const quand = source && 'rappelMinutes' in source && source.rappelMinutes != null ? new Date(new Date(source.date).getTime() - source.rappelMinutes * 60000) : null;
+  const rappelNouvelle = quand && quand > maintenant ? formatDateHeure(quand.toISOString()) : null;
   const avecResume = aVenir.length > 0 || !resumeVide(jour);
   const offres = domainesAcceptes(profil);
 
@@ -83,7 +120,9 @@ export default function Accueil() {
       )}
       <ZoneCapture />
 
-      {annonce && (
+      {nouvelle && <CarteNouveaute e={nouvelle} rappel={rappelNouvelle} onFermer={() => setNouveaute(null)} />}
+
+      {annonce && !nouvelle && (
         <Carte accent={couleurs.succes}>
           <View style={styles.ligne}>
             <Ionicons name="checkmark-circle" size={20} color={couleurs.succes} />
