@@ -73,6 +73,9 @@ export function versEnvoi(type: TypeFiche, f: Fiche): Envoi {
   };
   // Accord personnel pour les offres : jamais partagé avec les collègues
   if (type !== 'rdv') delete (donnees as { recevoirOffres?: boolean }).recevoirOffres;
+  // Action confiée : suivie aussi par les collègues, mais le rappel planifié est propre à l'appareil
+  const mission = (donnees as { mission?: { rappelId?: string | null } | null }).mission;
+  if (mission) donnees.mission = { ...mission, rappelId: null };
   return { type, id: f.id, donnees, majLe: f.majLe ?? new Date(0).toISOString(), supprime: false };
 }
 

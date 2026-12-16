@@ -14,6 +14,7 @@ import { BandeauEspace } from '@/components/SelecteurEspace';
 import { confirmer } from '@/components/confirmer';
 import { Documents } from '@/components/Documents';
 import { PartageEquipe } from '@/components/PartageEquipe';
+import { SuiviMission } from '@/components/SuiviMission';
 import { couleurs } from '@/components/theme';
 import { Bouton, Carte, Champ, Choix, Formulaire, Interrupteur, styles, Titre } from '@/components/ui';
 import { chargerOffres, partagerParticipation, retirerLeads, type Offre } from '@/lib/api';
@@ -136,6 +137,7 @@ export default function FormulaireAlerte() {
     service: partage ? service || undefined : undefined,
     responsable: partage ? responsable || undefined : undefined,
     auteur: existant?.auteur,
+    mission: existant?.mission,
     notificationId: existant?.notificationId,
   });
 
@@ -495,6 +497,7 @@ export default function FormulaireAlerte() {
         responsable={responsable}
         onResponsable={setResponsable}
       />
+      {existant && <SuiviMission alerte={existant} onDate={setDate} />}
       <Documents documents={documents} onRetirer={(d) => setDocuments((l) => l.filter((x) => x.id !== d.id))} />
       {existant && controle && periodicite && !existant.terminee ? (
         dateFait ? (

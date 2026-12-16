@@ -75,7 +75,53 @@ export type Alerte = Partageable & {
   historique?: PassageControle[];
   telephoneOrganisme?: string;
   recevoirOffres?: boolean; // contrôle : accord pour recevoir des devis d'organismes concurrents
+  /** Action confiée à un tiers (lien secret) et son suivi. */
+  mission?: MissionLocale | null;
   notificationId?: string | null;
+};
+
+export type StatutMission = 'envoyee' | 'vue' | 'en_cours' | 'terminee' | 'retiree';
+export type EtapeMission = { id: string; texte: string; faite: boolean; faiteLe?: string };
+export type EvenementMission = {
+  le: string;
+  par: 'demandeur' | 'tiers';
+  type: 'creee' | 'vue' | 'etape' | 'commentaire' | 'date' | 'pv' | 'terminee' | 'reouverte' | 'relance' | 'retiree';
+  texte?: string;
+};
+/** État de la mission tel que le serveur le renvoie. */
+export type EtatMission = {
+  id: string;
+  titre: string;
+  details: string;
+  lieu?: string;
+  organisme?: string;
+  equipement?: string;
+  dateLimite: string;
+  pour: string;
+  de: string;
+  societe?: string;
+  etapes: EtapeMission[];
+  journal: EvenementMission[];
+  statut: StatutMission;
+  dateProposee?: string;
+  pv?: { nom: string; type: 'image' | 'pdf'; ajouteLe: string };
+  creeLe: string;
+  majLe: string;
+  role: 'demandeur' | 'tiers';
+};
+/** Côté demandeur : jetons (secrets) + dernier état connu. */
+export type MissionLocale = {
+  jetonDemandeur: string;
+  jetonTiers: string;
+  /** Téléphone ou e-mail du tiers, pour renvoyer le lien. */
+  contact?: string;
+  etat: EtatMission;
+  /** Dernier événement déjà signalé (pour ne notifier que les nouveautés). */
+  vuJusquA: string;
+  /** Rappel « relancer ? » planifié avant la date limite. */
+  rappelId?: string | null;
+  /** Le passage a été validé dans l'agenda (PV rattaché, contrôle suivant planifié). */
+  validee?: boolean;
 };
 
 export type Periodicite = 'mensuel' | 'trimestriel' | 'annuel' | 'unique';

@@ -2,6 +2,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { Linking, Platform } from 'react-native';
 
+import { depuisBase64 } from './chiffrement';
 import { nouvelId } from './dates';
 import { t } from './i18n';
 import type { DocumentJoint } from './types';
@@ -58,4 +59,17 @@ export function supprimerFichier(doc: DocumentJoint) {
   } catch {
     // déjà supprimé
   }
+}
+
+/** Recrée un document reçu en base64 (PV envoyé par un tiers…). Web : adresse data:, qui survit au rechargement. */
+export function documentDepuisBase64(base64: string, nom: string, type: 'image' | 'pdf'): DocumentJoint {
+  const doc: DocumentJoint = { id: nouvelId(), nom, type, ajouteLe: new Date().toISOString() };
+  const mime = type === 'pdf' ? 'application/pdf' : /\.png$/i.test(nom) ? 'image/png' : 'image/jpeg';
+  if (Platform.OS === 'web') return { ...doc, uri: `data:${mime};base64,${base64}` };
+  const dossier = new Directory(Paths.document, 'documents');
+  dossier.create({ idempotent: true });
+  const fichier = new File(dossier, `${doc.id}.${type === 'pdf' ? 'pdf' : 'jpg'}`);
+  fichier.create();
+  fichier.write(depuisBase64(base64));
+  return { ...doc, uri: fichier.uri };
 }

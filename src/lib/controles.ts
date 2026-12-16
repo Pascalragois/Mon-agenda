@@ -195,6 +195,7 @@ export function controleEffectue(
     auteur: undefined,
     majLe: undefined,
     aEnvoyer: undefined,
+    mission: undefined,
     notes: a.notes,
   };
   return { fait: termine, suivant };

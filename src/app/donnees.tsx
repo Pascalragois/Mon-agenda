@@ -139,6 +139,12 @@ export default function VosDonnees() {
           : t('Votre participation n’est partagée pour aucun événement.')}
       </Ligne>
 
+      <Ligne icone="person-add-outline" titre={t('Actions confiées')} etat={t('{n} lien(s)', { n: inv.missions })} couleur={inv.missions ? ACTIF : undefined}>
+        {inv.missions
+          ? t('Pour chaque action confiée, le titre, les étapes, la date limite, vos noms et le PV joint sont sur notre serveur. Seule la personne qui a le lien y accède. Retirer l’accès efface aussitôt les détails et le PV ; le reste est effacé 60 jours après la fin.')
+          : t('Aucune action confiée à un tiers.')}
+      </Ligne>
+
       <Titre>{t('Vos droits')}</Titre>
       <Bouton label={t('Télécharger mes données (fichier lisible)')} variante="secondaire" onPress={telecharger} />
       {inv.domainesOffres.length > 0 && <Bouton label={t('Retirer toutes mes offres')} variante="secondaire" onPress={retirerOffres} />}

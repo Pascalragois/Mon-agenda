@@ -177,3 +177,28 @@ export async function planifierResumes(
   }
   await AsyncStorage.setItem(CLE_RESUMES, JSON.stringify(ids));
 }
+
+/** Nouvelle avancée d'une action confiée (étape cochée, PV joint…) : notification immédiate. */
+export async function notifierMaintenant(titre: string, corps: string) {
+  if (!SUPPORTE) return;
+  try {
+    await Notifications.scheduleNotificationAsync({
+      content: { title: titre, body: corps, sound: true },
+      trigger: Platform.OS === 'android' ? { channelId: CANAL } : null,
+    });
+  } catch (e) {
+    console.warn('Notification non envoyée', e);
+  }
+}
+
+/** Action confiée : rappel « relancer ? » la veille de la date limite à 9 h (ou le jour même si trop tard). */
+export function planifierRappelMission(a: Alerte, pour: string, dateLimite: string) {
+  const limite = new Date(dateLimite);
+  const veille = new Date(limite.getFullYear(), limite.getMonth(), limite.getDate() - 1, 9);
+  const quand = veille.getTime() > Date.now() ? veille : limite;
+  return planifier(
+    t('Action confiée à {pour}', { pour }),
+    t('« {titre} » n’est pas encore terminée (avant le {date}). Ouvrez la fiche pour relancer.', { titre: a.titre, date: formatDate(dateLimite) }),
+    quand,
+  );
+}

@@ -12,6 +12,8 @@ export type Inventaire = {
   participations: number;
   domainesOffres: string[];
   societes: number;
+  /** Actions confiées à un tiers encore accessibles par lien. */
+  missions: number;
 };
 
 const docs = (d: Pick<Donnees, 'rendezVous' | 'alertes' | 'contrats'>): DocumentJoint[] =>
@@ -30,6 +32,7 @@ export function inventaire(d: Donnees): Inventaire {
     participations: d.alertes.filter((x) => x.partagerParticipation).length,
     domainesOffres: domainesAcceptes(d.profil),
     societes: d.societes.length,
+    missions: d.alertes.filter((x) => x.mission && x.mission.etat.statut !== 'retiree').length,
   };
 }
 

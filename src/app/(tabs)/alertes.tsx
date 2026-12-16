@@ -11,6 +11,7 @@ import { domaine, tousLesDomaines } from '@/lib/nomenclature';
 import { formatDateHeure, libelleEcheance } from '@/lib/dates';
 import { libellePeriodicite } from '@/lib/controles';
 import { t } from '@/lib/i18n';
+import { COULEURS_STATUT_MISSION, LIBELLES_STATUT_MISSION, progression } from '@/lib/missions';
 import { useStore } from '@/lib/store';
 import type { Priorite } from '@/lib/types';
 
@@ -97,6 +98,18 @@ export default function ListeAlertes() {
                       {[item.equipement, libellePeriodicite(item.periodiciteMois)].filter(Boolean).join(' · ')}
                     </Text>
                   ) : null}
+                  {item.mission && item.mission.etat.statut !== 'retiree' && !item.mission.validee && (
+                    <View style={[styles.ligne, { gap: 4 }]}>
+                      <Ionicons name="person-outline" size={14} color={COULEURS_STATUT_MISSION[item.mission.etat.statut]} />
+                      <Text style={[styles.carteSousTitre, { color: COULEURS_STATUT_MISSION[item.mission.etat.statut], fontWeight: '600' }]}>
+                        {t('Confiée à {pour} · {statut} · {faites}/{total}', {
+                          pour: item.mission.etat.pour,
+                          statut: t(LIBELLES_STATUT_MISSION[item.mission.etat.statut]).toLowerCase(),
+                          ...progression(item.mission.etat),
+                        })}
+                      </Text>
+                    </View>
+                  )}
                 </View>
                 {item.priorite === 'haute' && <Badge texte={t('Urgent')} couleur={couleurs.danger} />}
               </View>

@@ -16,7 +16,18 @@ import {
 import { controleEffectue } from './controles';
 import { synchroniserLeadControle } from './offres';
 import { nouvelId } from './dates';
-import { annuler, planifierAlerte, planifierContrat, planifierRendezVous, planifierResumes } from './notifications';
+import {
+  agirMissionServeur,
+  creerMissionServeur,
+  lienMission,
+  lireMissionServeur,
+  nouveautesTiers,
+  retirerMissionServeur,
+  telechargerPv,
+  texteEvenement,
+  type ActionMission,
+} from './missions';
+import { annuler, notifierMaintenant, planifierAlerte, planifierContrat, planifierRappelMission, planifierRendezVous, planifierResumes } from './notifications';
 import { RESUME_PAR_DEFAUT } from './resume';
 import {
   chargerEtat,
@@ -40,7 +51,7 @@ import { genererCle } from './chiffrement';
 import { supprimerFichier } from './documents';
 import { definirLangue, t } from './i18n';
 import { definirPersonnalisees, espacesDuCompte, type Categorie, type Domaine, type Espace } from './nomenclature';
-import type { Alerte, Brouillon, Contrat, DocumentJoint, Societe, Donnees, EquipeLocale, Profil, RendezVous, TypeFiche } from './types';
+import type { Alerte, Brouillon, Contrat, DocumentJoint, Societe, Donnees, EquipeLocale, EtatMission, MissionLocale, Profil, RendezVous, TypeFiche } from './types';
 
 const CLE = 'mon-agenda/donnees/v1';
 const PROFIL_VIDE: Profil = {
@@ -148,6 +159,12 @@ type Store = Donnees & {
   basculerAlerte: (id: string) => Promise<void>;
   /** Contrôle périodique effectué : clôt la fiche et planifie le suivant (renvoie le suivant). */
   effectuerControle: (id: string, fait: Date, pv?: DocumentJoint) => Promise<Alerte | null>;
+  /** Confier l'alerte à un tiers : renvoie le lien à lui envoyer. */
+  confierAlerte: (id: string, o: { pour: string; contact?: string; dateLimite: string; details: string; etapes: string[] }) => Promise<string>;
+  actualiserMissions: (seulement?: string) => Promise<void>;
+  agirMission: (id: string, action: ActionMission) => Promise<void>;
+  retirerMission: (id: string) => Promise<void>;
+  validerMission: (id: string) => Promise<Alerte | null>;
   enregistrerContrat: (c: Contrat) => Promise<void>;
   supprimerContrat: (id: string) => Promise<void>;
   /** Société active (null en vue « Tout le groupe »). */
@@ -681,6 +698,146 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [enregistrerAlerte],
   );
 
+  /* ---------- Actions confiées à un tiers ---------- */
+
+  /** Range le nouvel état de la mission dans la fiche (et replanifie le rappel « relancer ? »). */
+  const rangerMission = useCallback(
+    async (id: string, etat: EtatMission, changement: Partial<MissionLocale> = {}) => {
+      const a = ref.current.alertes.find((x) => x.id === id);
+      if (!a?.mission) return;
+      const m: MissionLocale = { ...a.mission, ...changement, etat };
+      const actif = etat.statut !== 'terminee' && etat.statut !== 'retiree';
+      if (m.rappelId && (!actif || etat.dateLimite !== a.mission.etat.dateLimite)) {
+        await annuler(m.rappelId);
+        m.rappelId = null;
+      }
+      if (actif && !m.rappelId && concerne(a, groupeDe(ref.current, a))) m.rappelId = await planifierRappelMission(a, etat.pour, etat.dateLimite);
+      await enregistrerAlerte({ ...a, mission: m });
+    },
+    [enregistrerAlerte],
+  );
+
+  const confierAlerte = useCallback(
+    async (id: string, o: { pour: string; contact?: string; dateLimite: string; details: string; etapes: string[] }) => {
+      const d = ref.current;
+      const a = d.alertes.find((x) => x.id === id);
+      if (!a) throw new Error(t('Fiche introuvable.'));
+      const societe = espaceDe(a) === 'pro' ? d.societes.find((s) => s.id === a.societeId)?.nom : undefined;
+      const de = groupeDe(d, a)?.pseudo || [d.profil.prenom, d.profil.nom].filter(Boolean).join(' ') || d.profil.pseudo || t('Votre contact');
+      const r = await creerMissionServeur({
+        titre: a.titre,
+        details: o.details,
+        lieu: a.lieu || undefined,
+        organisme: a.organisme || undefined,
+        equipement: a.equipement || undefined,
+        dateLimite: o.dateLimite,
+        pour: o.pour,
+        de: societe ? `${de} (${societe})` : de,
+        societe,
+        etapes: o.etapes,
+      });
+      if (a.mission) await retirerMissionServeur(a.mission.jetonDemandeur).catch(() => undefined);
+      const mission: MissionLocale = {
+        jetonDemandeur: r.jetonDemandeur,
+        jetonTiers: r.jetonTiers,
+        contact: o.contact || undefined,
+        etat: r.mission,
+        vuJusquA: r.mission.majLe,
+        rappelId: await planifierRappelMission(a, o.pour, o.dateLimite),
+      };
+      await annuler(a.mission?.rappelId);
+      await enregistrerAlerte({ ...a, mission });
+      return lienMission(r.jetonTiers);
+    },
+    [enregistrerAlerte],
+  );
+
+  /** Relit les missions en cours ; signale les avancées du tiers (notification + bandeau). */
+  const actualiserMissions = useCallback(
+    async (seulement?: string) => {
+      const enCours = ref.current.alertes.filter(
+        (a) => a.mission && a.mission.etat.statut !== 'retiree' && !a.mission.validee && (!seulement || a.id === seulement),
+      );
+      for (const a of enCours) {
+        const m = a.mission!;
+        let etat: EtatMission;
+        try {
+          etat = await lireMissionServeur(m.jetonDemandeur);
+        } catch {
+          continue; // hors connexion : on réessaiera
+        }
+        if (etat.majLe === m.etat.majLe && m.vuJusquA >= etat.majLe) continue;
+        const nouveautes = nouveautesTiers(etat, m.vuJusquA);
+        // Une seule fiche peut être suivie par plusieurs collègues : seul celui qui est concerné est prévenu
+        if (nouveautes.length && concerne(a, groupeDe(ref.current, a))) {
+          const dernier = nouveautes[nouveautes.length - 1];
+          const texte = texteEvenement(dernier, etat.pour, etat.de);
+          await notifierMaintenant(a.titre, texte);
+          setAnnonce(`${a.titre} : ${texte}`);
+        }
+        await rangerMission(a.id, etat, { vuJusquA: etat.majLe });
+      }
+    },
+    [rangerMission],
+  );
+
+  const agirMission = useCallback(
+    async (id: string, action: ActionMission) => {
+      const m = ref.current.alertes.find((x) => x.id === id)?.mission;
+      if (!m) return;
+      const etat = await agirMissionServeur(m.jetonDemandeur, action);
+      await rangerMission(id, etat, { vuJusquA: etat.majLe > m.vuJusquA && !nouveautesTiers(m.etat, m.vuJusquA).length ? etat.majLe : m.vuJusquA });
+    },
+    [rangerMission],
+  );
+
+  const retirerMission = useCallback(
+    async (id: string) => {
+      const a = ref.current.alertes.find((x) => x.id === id);
+      if (!a?.mission) return;
+      try {
+        await retirerMissionServeur(a.mission.jetonDemandeur);
+      } catch (e) {
+        if ((e as { statut?: number }).statut !== 404) throw e;
+      }
+      await annuler(a.mission.rappelId);
+      await enregistrerAlerte({ ...a, mission: null });
+    },
+    [enregistrerAlerte],
+  );
+
+  /** Le tiers a terminé : on récupère le PV et on clôt la fiche (contrôle : passage + suivant planifié). */
+  const validerMission = useCallback(
+    async (id: string) => {
+      const a = ref.current.alertes.find((x) => x.id === id);
+      if (!a?.mission) return null;
+      const m = a.mission;
+      const pv = m.etat.pv ? await telechargerPv(m.jetonDemandeur) : undefined;
+      const fait = new Date([...m.etat.journal].reverse().find((e) => e.type === 'terminee')?.le ?? Date.now());
+      await annuler(m.rappelId);
+      await enregistrerAlerte({ ...a, mission: { ...m, validee: true, rappelId: null } });
+      if (a.periodiciteMois) return effectuerControle(id, fait, pv);
+      const maj = ref.current.alertes.find((x) => x.id === id)!;
+      await enregistrerAlerte({ ...maj, terminee: true, documents: pv ? [...(maj.documents ?? []), pv] : maj.documents });
+      return null;
+    },
+    [enregistrerAlerte, effectuerControle],
+  );
+
+  // Actions confiées : avancées du tiers relues au démarrage, au retour dans l'app et toutes les minutes
+  const aDesMissions = donnees.alertes.some((a) => a.mission && !a.mission.validee && a.mission.etat.statut !== 'retiree');
+  useEffect(() => {
+    if (!pret || !aDesMissions) return;
+    const lancer = () => void actualiserMissions().catch(() => undefined);
+    lancer();
+    const minuterie = setInterval(lancer, INTERVALLE_SYNCHRO);
+    const abonnement = AppState.addEventListener('change', (etat) => etat === 'active' && lancer());
+    return () => {
+      clearInterval(minuterie);
+      abonnement.remove();
+    };
+  }, [pret, aDesMissions, actualiserMissions]);
+
   const basculerAlerte = useCallback(
     async (id: string) => {
       const a = ref.current.alertes.find((x) => x.id === id);
@@ -903,6 +1060,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       await essayer(t('participations aux événements'), () => oublierParticipations(d.profil.appareilId));
       for (const s of d.societes) if (s.equipe) await essayer(t('équipe Pro {nom}', { nom: s.nom }), () => quitterEquipeServeur(s.equipe!.jeton));
       if (d.famille) await essayer(t('famille'), () => quitterEquipeServeur(d.famille!.jeton));
+      for (const a of d.alertes) if (a.mission) await essayer(t('actions confiées'), () => retirerMissionServeur(a.mission!.jetonDemandeur, true));
       const sauvegardeActive = etatSauvegarde.current;
       if (sauvegardeActive) await essayer(t('sauvegarde en ligne'), () => effacerEnLigne(deriverCle(sauvegardeActive.cle)));
       if (problemes.length && !forcer) return problemes;
@@ -961,6 +1119,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       supprimerAlerte,
       basculerAlerte,
       effectuerControle,
+      confierAlerte,
+      actualiserMissions,
+      agirMission,
+      retirerMission,
+      validerMission,
       enregistrerContrat,
       supprimerContrat,
       installerEquipe,
@@ -999,6 +1162,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       supprimerAlerte,
       basculerAlerte,
       effectuerControle,
+      confierAlerte,
+      actualiserMissions,
+      agirMission,
+      retirerMission,
+      validerMission,
       enregistrerContrat,
       supprimerContrat,
       installerEquipe,

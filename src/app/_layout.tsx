@@ -60,6 +60,8 @@ function Navigation() {
         <Stack.Screen name="partage" options={{ title: t('Ajouter à Mon Agenda'), presentation: 'modal' }} />
         <Stack.Screen name="societes" options={{ title: t('Mes sociétés'), presentation: 'modal' }} />
         <Stack.Screen name="societe/[id]" options={{ title: t('Société'), presentation: 'modal' }} />
+        <Stack.Screen name="confier/[id]" options={{ title: t('Confier à quelqu’un'), presentation: 'modal' }} />
+        <Stack.Screen name="mission" options={{ title: t('Action confiée'), headerBackVisible: false }} />
         <Stack.Screen name="bienvenue" options={{ headerShown: false, gestureEnabled: false }} />
       </Stack>
     </>
