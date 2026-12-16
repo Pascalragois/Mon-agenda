@@ -137,13 +137,13 @@ function ChampDateWeb({ label, valeur, onChange, avecHeure = true }: Props) {
             const d = depuisTexte(saisie, { h: valeur.getHours(), m: valeur.getMinutes() });
             if (d) onChange(d);
           }}
-          style={[styles.input, { flex: 1 }, !valide && { color: couleurs.danger }]}
+          style={[styles.input, { flex: 1, minWidth: 0 }, !valide && { color: couleurs.danger }]}
         />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={ouvert ? t('Fermer le calendrier') : t('Ouvrir le calendrier')}
           onPress={() => setOuvert((o) => !o)}
-          style={[styles.pastille, styles.ligne, ouvert && styles.pastilleActive, { gap: 6 }]}
+          style={[styles.pastille, styles.ligne, ouvert && styles.pastilleActive, { gap: 6, flexShrink: 0 }]}
         >
           <Ionicons name="calendar-outline" size={18} color={ouvert ? '#fff' : couleurs.primaire} />
           <Text style={[styles.pastilleTexte, ouvert && { color: '#fff', fontWeight: '600' }]}>{t('Calendrier')}</Text>

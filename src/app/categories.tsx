@@ -21,7 +21,7 @@ function LigneEditable({ libelle, onRenommer, onSupprimer }: { libelle: string; 
         value={texte}
         onChangeText={setTexte}
         onBlur={() => texte.trim() && texte.trim() !== libelle && onRenommer(texte.trim())}
-        style={[styles.input, { flex: 1 }]}
+        style={[styles.input, { flex: 1, minWidth: 0 }]}
       />
       <Pressable hitSlop={10} onPress={onSupprimer} accessibilityLabel={t('Supprimer {nom}', { nom: libelle })}>
         <Ionicons name="trash-outline" size={20} color={couleurs.danger} />

@@ -60,16 +60,47 @@ export function definirLangue(l: Langue | null | undefined) {
   if (doc?.documentElement) doc.documentElement.lang = courante;
 }
 
-/** Remplace {nom} par la valeur donnée. */
-function remplir(texte: string, valeurs?: Record<string, string | number>) {
+/** Pluriel selon la langue : en français, 0 et 1 sont au singulier. */
+export function estPluriel(n: number, l: Langue = courante): boolean {
+  return l === 'fr' ? Math.abs(n) >= 2 : n !== 1;
+}
+
+const SANS_ACCENT: Record<string, string> = { á: 'a', é: 'e', í: 'i', ó: 'o', ú: 'u' };
+
+/**
+ * Remplace {nom} par la valeur donnée, et accorde les marques « (s) » / « (es) » avec le dernier
+ * nombre placé avant elles : « {n} contrôle(s) effectué(s) » donne « 1 contrôle effectué », « 7 contrôles effectués ».
+ * Sans nombre avant, la marque reste telle quelle.
+ */
+export function remplir(texte: string, valeurs?: Record<string, string | number>, l: Langue = courante) {
   if (!valeurs) return texte;
-  return texte.replace(/\{(\w+)\}/g, (m, k: string) => (k in valeurs ? String(valeurs[k]) : m));
+  let nombre: number | undefined;
+  let sortie = '';
+  let fin = 0;
+  for (const m of texte.matchAll(/\{(\w+)\}|\((e?s)\)/g)) {
+    sortie += texte.slice(fin, m.index);
+    fin = m.index + m[0].length;
+    if (m[1] !== undefined) {
+      const v = valeurs[m[1]];
+      if (v === undefined) sortie += m[0];
+      else {
+        sortie += String(v);
+        if (typeof v === 'number') nombre = v;
+      }
+    } else if (nombre === undefined) sortie += m[0];
+    else if (estPluriel(nombre, l)) {
+      // espagnol : inspección → inspecciones (l'accent de la dernière syllabe tombe)
+      if (m[2] === 'es') sortie = sortie.replace(/([áéíóú])([ns])$/, (_, a: string, c: string) => SANS_ACCENT[a] + c);
+      sortie += m[2];
+    }
+  }
+  return sortie + texte.slice(fin);
 }
 
 /** Traduit un texte écrit en français dans la langue choisie. */
 export function t(francais: string, valeurs?: Record<string, string | number>, l: Langue = courante): string {
   const dico = DICOS[l];
-  return remplir((dico && dico[francais]) || francais, valeurs);
+  return remplir((dico && dico[francais]) || francais, valeurs, l);
 }
 
 /**
