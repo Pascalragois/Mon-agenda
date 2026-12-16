@@ -14,7 +14,7 @@ export function extractionACompleter(nomFichier: string, raison: string, espace:
   const papier = reconnaitrePapier(nom.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
   return {
     nature: 'rappel',
-    categorie: papier?.categorie ?? (espace === 'pro' ? 'PRJ-TAC' : 'DIV-AUT'),
+    categorie: papier?.categorie ?? 'DIV-AUT',
     // Les noms génériques des photos (IMG_1234, Photo) ne font pas un bon titre
     titre: /^(img|image|photo|scan|dsc|pxl)[\s_-]?\d*$/i.test(nom) ? '' : nom,
     resume: '',

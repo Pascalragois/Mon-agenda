@@ -62,8 +62,10 @@ const DOMAINES_BASE: Domaine[] = [
   { code: 'ACH', libelle: tx('Achats & garanties'), icone: 'receipt-outline', couleur: '#9333EA', nature: 'rappel' },
   { code: 'ADM', libelle: tx('Administratif'), icone: 'folder-open-outline', couleur: '#64748B', nature: 'rappel', espaces: ['perso'] },
   // Espace professionnel
-  { code: 'CLI', libelle: tx('Clients & prospects'), icone: 'people-outline', couleur: '#0F766E', nature: 'rappel', espaces: ['pro'] },
-  { code: 'PRJ', libelle: tx('Projets & tâches'), icone: 'checkbox-outline', couleur: '#4F46E5', nature: 'rappel', espaces: ['pro'] },
+  // Clients et projets : le logiciel métier de l'entreprise s'en charge. Plus proposés (espaces vides),
+  // gardés pour afficher les fiches déjà enregistrées.
+  { code: 'CLI', libelle: tx('Clients & prospects'), icone: 'people-outline', couleur: '#0F766E', nature: 'rappel', espaces: [] },
+  { code: 'PRJ', libelle: tx('Projets & tâches'), icone: 'checkbox-outline', couleur: '#4F46E5', nature: 'rappel', espaces: [] },
   { code: 'EVP', libelle: tx('Événements pro'), icone: 'mic-outline', couleur: '#BE185D', nature: 'evenement', espaces: ['pro'] },
   { code: 'RHA', libelle: tx('RH & administratif'), icone: 'id-card-outline', couleur: '#B45309', nature: 'rappel', espaces: ['pro'] },
   { code: 'DEP', libelle: tx('Déplacements'), icone: 'airplane-outline', couleur: '#0369A1', nature: 'rappel', espaces: ['pro'] },
@@ -171,7 +173,7 @@ const CATEGORIES_BASE: Categorie[] = [
   c('FOU-MAT', tx('Maintenance / matériel'), true),
   c('FOU-LOC', tx('Location / leasing matériel'), true),
   c('FOU-PRE', tx('Prestataire / sous-traitant')),
-  c('FOU-FAC', tx('Facture fournisseur à payer')),
+  { ...c('FOU-FAC', tx('Facture fournisseur à payer')), espaces: [] },
 
   c('SAN-RDV', tx('Rendez-vous médical')),
   c('SAN-VAC', tx('Vaccin / suivi')),
@@ -309,7 +311,8 @@ export const ICONES_PERSO = [
 
 /** Texte compact injecté dans le prompt d'extraction (toujours en français, langue du prompt). */
 export function nomenclatureTexte(espace?: Espace) {
-  return DOMAINES_BASE.filter((d) => !espace || dansEspace(d, espace)).map(
-    (d) => `${d.code} ${d.libelle}: ` + CATEGORIES_BASE.filter((x) => x.domaine === d.code && (!espace || categorieDansEspace(x, espace))).map((x) => `${x.code} (${x.libelle})`).join(', '),
+  const propose = (x: { espaces?: Espace[] }) => (espace ? !x.espaces || x.espaces.includes(espace) : x.espaces?.length !== 0);
+  return DOMAINES_BASE.filter(propose).map(
+    (d) => `${d.code} ${d.libelle}: ` + CATEGORIES_BASE.filter((x) => x.domaine === d.code && propose(x)).map((x) => `${x.code} (${x.libelle})`).join(', '),
   ).join('\n');
 }

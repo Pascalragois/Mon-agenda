@@ -140,23 +140,18 @@ function categorieDe(nature: Extraction['nature'], bas: string, espace: Espace):
         );
   }
   if (nature === 'rendez_vous') {
-    return pro ? premier(bas, [[/client|prospect/, 'CLI-RDV']], 'PRJ-REU') : premier(bas, [[/docteur|\bdr\b|medecin|dentiste|consultation/, 'SAN-RDV']], 'DIV-AUT');
+    return pro ? 'DIV-AUT' : premier(bas, [[/docteur|\bdr\b|medecin|dentiste|consultation/, 'SAN-RDV']], 'DIV-AUT');
   }
   if (nature === 'rappel') {
     return pro
       ? premier(
           bas,
           [
-            [/devis|relance/, 'CLI-DEV'],
             [/note de frais/, 'RHA-FRA'],
             [/formation/, 'RHA-FOR'],
             [/conges|absence/, 'RHA-CON'],
-            [/facture.*(payer|regler)|a payer/, 'FOU-FAC'],
-            [/facture/, 'CLI-FAC'],
-            [/livrable/, 'PRJ-LIV'],
-            [/reunion/, 'PRJ-REU'],
           ],
-          'PRJ-TAC',
+          'DIV-AUT',
         )
       : premier(
           bas,
@@ -505,7 +500,7 @@ export function lireTexte(texte: string, aujourdhuiISO: string, espace: Espace =
       ? (preciserCategorie(bas, fournisseur?.categorie ?? null) ?? categorieDe(nature, bas, espace))
       : categorieDe(nature, bas, espace);
   if (!codesDeLEspace(espace).includes(categorie))
-    categorie = espace === 'pro' ? (nature === 'contrat' ? 'FOU-PRE' : 'PRJ-TAC') : categorie.startsWith('CTL-') ? 'CTL-AUT' : 'DIV-AUT';
+    categorie = espace === 'pro' ? (nature === 'contrat' ? 'FOU-PRE' : 'DIV-AUT') : categorie.startsWith('CTL-') ? 'CTL-AUT' : 'DIV-AUT';
 
   const dates = trouverDates(texte, aujourdhui).map((d) => ({ ...d, role: roleDe(bas, d) }));
   if (dates.some((d) => d.anneeDeduite)) points.push(t("L'année n'est pas indiquée : vérifiez la date."));
