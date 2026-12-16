@@ -91,7 +91,7 @@ export default function MesCategories() {
     const n = utilisations(code);
     const ok = await confirmer(
       t('Supprimer « {nom} » ?', { nom: libelle }),
-      n ? t('{n} élément(s) seront rangés dans « Divers ».', { n }) : t('Aucun élément ne l’utilise.'),
+      n ? t('Ce qui l’utilise ({n} élément(s)) sera rangé dans « Divers ».', { n }) : t('Aucun élément ne l’utilise.'),
     );
     if (ok) await enregistrerNomenclature(domainesPerso, categoriesPerso.filter((c) => c.code !== code));
   };
@@ -101,7 +101,7 @@ export default function MesCategories() {
     const n = codes.reduce((s, c) => s + utilisations(c), 0);
     const ok = await confirmer(
       t('Supprimer le domaine « {nom} » et ses catégories ?', { nom: libelle }),
-      n ? t('{n} élément(s) seront rangés dans « Divers ».', { n }) : '',
+      n ? t('Ce qui l’utilise ({n} élément(s)) sera rangé dans « Divers ».', { n }) : '',
     );
     if (ok) await enregistrerNomenclature(domainesPerso.filter((d) => d.code !== code), categoriesPerso.filter((c) => c.domaine !== code));
   };

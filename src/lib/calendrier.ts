@@ -11,7 +11,7 @@ import type { DocumentJoint } from './types';
  */
 export function lienEtNotes(chemin: string, notes: string, documents: DocumentJoint[] = []) {
   const url = Linking.createURL(chemin);
-  const docs = documents.length ? `\n\n${t('📎 Document(s) : {noms}', { noms: documents.map((d) => d.nom).join(', ') })}` : '';
+  const docs = documents.length ? `\n\n${documents.length > 1 ? t('📎 Documents : {noms}', { noms: documents.map((d) => d.nom).join(', ') }) : t('📎 Document : {noms}', { noms: documents[0].nom })}` : '';
   return { url, notes: `${notes}${docs}\n\n${t('Ouvrir dans Reminder : {url}', { url })}`.trim() };
 }
 

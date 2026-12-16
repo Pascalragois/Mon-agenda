@@ -76,7 +76,7 @@ export default function Equipe() {
         </Text>
         <Champ label={t('Votre nom (visible par vos collègues) *')} value={pseudo} onChangeText={setPseudo} placeholder={t('Ex. Pascal R.')} />
         {nbPro > 0 && (
-          <Interrupteur label={t('Partager aussi mes {n} fiche(s) Pro existante(s)', { n: nbPro })} valeur={partagerExistants} onChange={setPartagerExistants} />
+          <Interrupteur label={t('Partager aussi ce que j’ai déjà en Pro ({n} fiche(s))', { n: nbPro })} valeur={partagerExistants} onChange={setPartagerExistants} />
         )}
 
         <Titre>{t('Créer une équipe')}</Titre>

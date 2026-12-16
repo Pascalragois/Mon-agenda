@@ -70,7 +70,7 @@ export default function Sauvegarde() {
     nbFiches === 0 ||
     confirmer(
       t('Remplacer les données de cet appareil ?'),
-      t('Les {n} élément(s) présents sur cet appareil seront remplacés par la sauvegarde.', { n: nbFiches }),
+      t('Ce qui est sur cet appareil ({n} élément(s)) sera remplacé par la sauvegarde.', { n: nbFiches }),
       t('Remplacer'),
     );
 
@@ -215,7 +215,7 @@ export default function Sauvegarde() {
             {etat.erreur && <Text style={[styles.carteSousTitre, { color: couleurs.danger }]}>{etat.erreur}</Text>}
             {etat.documentsNonInclus > 0 && (
               <Text style={[styles.carteSousTitre, { color: couleurs.attention }]}>
-                {t('{n} document(s) non inclus : trop volumineux, ou plus disponibles sur cet appareil.', { n: etat.documentsNonInclus })}
+                {t('{n} document(s) non inclus : trop volumineux, ou plus disponible(s) sur cet appareil.', { n: etat.documentsNonInclus })}
               </Text>
             )}
             {etat.durable === false && (

@@ -222,7 +222,7 @@ export default function Profil() {
           {t('Choisissez les domaines pour lesquels vous acceptez de recevoir des offres de nos partenaires.')}
           {acceptes.length
             ? ' ' +
-              t('Accord donné le {date} · {contrats} contrat(s) et {controles} contrôle(s) concerné(s).', {
+              t('Accord donné le {date} · concerne {contrats} contrat(s) et {controles} contrôle(s).', {
                 date: formatDate(profil.consentementOffres!.date),
                 contrats: actifs,
                 controles: controlesActifs,

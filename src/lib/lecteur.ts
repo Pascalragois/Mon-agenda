@@ -419,7 +419,7 @@ function lirePapier(texte: string, bas: string, aujourdhui: Date, espace: Espace
             ? duree % 12 === 0
               ? t("Fin de garantie calculée : {n} an(s) après l'achat du {date}.", { n: duree / 12, date: depart.toLocaleDateString(locale()) })
               : t("Fin de garantie calculée : {n} mois après l'achat du {date}.", { n: duree, date: depart.toLocaleDateString(locale()) })
-            : t("Date d'expiration calculée : {n} ans après la délivrance. Vérifiez-la sur le document.", { n: duree / 12 }),
+            : t("Date d'expiration calculée : {n} an(s) après la délivrance. Vérifiez-la sur le document.", { n: duree / 12 }),
         );
       }
     }

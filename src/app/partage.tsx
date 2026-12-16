@@ -97,7 +97,7 @@ export default function Partage() {
       </Text>
       {recu.autresFichiers > 0 && (
         <Text style={[styles.carteSousTitre, { marginBottom: 8 }]}>
-          {t('{n} autre(s) document(s) non lu(s) : partagez-les un par un.', { n: recu.autresFichiers })}
+          {t('{n} autre(s) document(s) non lu(s) : partagez chaque document séparément.', { n: recu.autresFichiers })}
         </Text>
       )}
       {erreur && <Text style={{ color: couleurs.danger, paddingHorizontal: 4 }}>{erreur}</Text>}

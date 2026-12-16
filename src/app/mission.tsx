@@ -220,7 +220,7 @@ export default function PageMission() {
           desactive={enCours}
           onPress={async () => {
             const restant = total - faites;
-            if (restant > 0 && !(await confirmer(t('Tout est fait ?'), t('{n} étape(s) ne sont pas cochées.', { n: restant })))) return;
+            if (restant > 0 && !(await confirmer(t('Tout est fait ?'), t('{n} étape(s) non cochée(s).', { n: restant })))) return;
             await envoyer({ action: 'terminer' }, t('Merci ! {de} est prévenu.', { de: m.de }));
           }}
         />
