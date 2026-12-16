@@ -6,7 +6,7 @@
  * Chaque catégorie CTL-* a une périodicité par défaut (droit français, à vérifier selon l'équipement).
  * Quand un contrôle est effectué, le suivant est planifié automatiquement à la date du contrôle + la périodicité.
  */
-import type { Alerte, PassageControle } from './types';
+import type { Alerte, DocumentJoint, PassageControle } from './types';
 
 export type RegleControle = {
   categorie: string;
@@ -156,10 +156,23 @@ export function ajouterMois(d: Date, n: number) {
  * Contrôle effectué : la fiche passe en « terminée » avec la date du contrôle,
  * et la suivante est créée à cette date + la périodicité (même rappel, service, responsable…).
  */
-export function controleEffectue(a: Alerte, fait: Date, nouvelId: string, par?: string): { fait: Alerte; suivant: Alerte | null } {
-  const passage: PassageControle = { fait: fait.toISOString(), prevu: a.date, ...(par ? { par } : {}), ...(a.organisme ? { organisme: a.organisme } : {}) };
+export function controleEffectue(
+  a: Alerte,
+  fait: Date,
+  nouvelId: string,
+  par?: string,
+  pv?: DocumentJoint,
+): { fait: Alerte; suivant: Alerte | null } {
+  const passage: PassageControle = {
+    fait: fait.toISOString(),
+    prevu: a.date,
+    ...(par ? { par } : {}),
+    ...(a.organisme ? { organisme: a.organisme } : {}),
+    ...(pv ? { pv } : {}),
+  };
   const historique = [...(a.historique ?? []), passage];
-  const termine: Alerte = { ...a, terminee: true, dernierControle: fait.toISOString(), notificationId: null, historique };
+  const documents = pv ? [...(a.documents ?? []), pv] : a.documents;
+  const termine: Alerte = { ...a, terminee: true, dernierControle: fait.toISOString(), notificationId: null, historique, documents };
   if (!a.periodiciteMois) return { fait: termine, suivant: null };
   const prochaine = ajouterMois(fait, a.periodiciteMois);
   const echeance = new Date(a.date);
@@ -179,4 +192,42 @@ export function controleEffectue(a: Alerte, fait: Date, nouvelId: string, par?: 
     notes: a.notes,
   };
   return { fait: termine, suivant };
+}
+
+/** Numéro composable pour un lien tel: (chiffres et + initial). */
+export function numeroAppel(tel: string | undefined): string | null {
+  const n = (tel ?? '').replace(/[^\d+]/g, '').replace(/(?!^)\+/g, '');
+  return n.replace(/\D/g, '').length >= 4 ? n : null;
+}
+
+/** E-mail de demande de devis pour un contrôle, à envoyer à plusieurs organismes pour comparer. */
+export function demandeDevis(
+  a: Pick<Alerte, 'titre' | 'categorie' | 'equipement' | 'date' | 'periodiciteMois'>,
+  p: { prenom?: string; nom?: string; entreprise?: string; ville?: string; codePostal?: string; telephone?: string; telephonePro?: string },
+  dateTexte: (iso: string) => string,
+): { sujet: string; corps: string; lien: string } {
+  const r = regleControle(a.categorie);
+  const objet = r?.court ?? a.titre;
+  const sujet = `Demande de devis : ${objet}${a.equipement ? ` – ${a.equipement}` : ''}`;
+  const signataire = [p.prenom, p.nom].filter(Boolean).join(' ');
+  const lieu = [p.codePostal, p.ville].filter(Boolean).join(' ');
+  const tel = p.telephonePro || p.telephone;
+  const lignes = [
+    'Madame, Monsieur,',
+    '',
+    `Je souhaite recevoir un devis pour : ${a.titre}.`,
+    a.equipement ? `Équipement / véhicule : ${a.equipement}` : null,
+    `À réaliser avant le ${dateTexte(a.date)}.`,
+    a.periodiciteMois ? `Périodicité : ${libellePeriodicite(a.periodiciteMois).toLowerCase()}.` : null,
+    lieu ? `Lieu : ${lieu}` : null,
+    '',
+    "Merci de m'indiquer le prix, vos disponibilités et le délai de remise du rapport.",
+    '',
+    'Cordialement,',
+    signataire || null,
+    p.entreprise || null,
+    tel || null,
+  ].filter((l): l is string => l !== null);
+  const corps = lignes.join('\n').trim();
+  return { sujet, corps, lien: `mailto:?subject=${encodeURIComponent(sujet)}&body=${encodeURIComponent(corps)}` };
 }

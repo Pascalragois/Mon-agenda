@@ -1,5 +1,5 @@
 import { domainesAcceptes } from './consentement';
-import type { Donnees, DocumentJoint } from './types';
+import type { Donnees, DocumentJoint, PassageControle } from './types';
 
 export type Inventaire = {
   rendezVous: number;
@@ -36,10 +36,15 @@ export function inventaire(d: Donnees): Inventaire {
  * (jetons d'équipe et de famille, identifiants de notification). Les photos et PDF ne sont pas inclus, seulement leur nom ; les textes collés le sont.
  */
 export function exportLisible(d: Donnees, maintenant = new Date()) {
-  const sansAppareil = <T extends { notificationId?: string | null; documents?: DocumentJoint[] }>(x: T) => {
+  const lisible = (doc: DocumentJoint) => ({ nom: doc.nom, type: doc.type, ajouteLe: doc.ajouteLe, ...(doc.texte ? { texte: doc.texte } : {}) });
+  const sansAppareil = <T extends { notificationId?: string | null; documents?: DocumentJoint[]; historique?: PassageControle[] }>(x: T) => {
     const { notificationId: _n, ...reste } = x;
     void _n;
-    return { ...reste, documents: (x.documents ?? []).map((doc) => ({ nom: doc.nom, type: doc.type, ajouteLe: doc.ajouteLe, ...(doc.texte ? { texte: doc.texte } : {}) })) };
+    return {
+      ...reste,
+      documents: (x.documents ?? []).map(lisible),
+      ...(x.historique ? { historique: x.historique.map((h) => (h.pv ? { ...h, pv: lisible(h.pv) } : h)) } : {}),
+    };
   };
   const groupe = (g: Donnees['equipe']) => (g ? { nom: g.nom, membres: g.membres, monNom: g.pseudo, services: g.services } : null);
   return JSON.stringify(

@@ -128,7 +128,13 @@ export function restaurerDocuments(c: Contenu): Donnees {
       documents: x.documents?.map((doc) => (doc.type === 'texte' ? doc : { ...doc, uri: uris.get(doc.id) ?? undefined })),
     }));
   const d = c.donnees;
-  return { ...d, rendezVous: relier(d.rendezVous), alertes: relier(d.alertes), contrats: relier(d.contrats) };
+  // PV des contrôles : même fichier que le document joint à la fiche du passage
+  const alertes = relier(d.alertes).map((a) =>
+    a.historique?.some((h) => h.pv)
+      ? { ...a, historique: a.historique.map((h) => (h.pv ? { ...h, pv: { ...h.pv, uri: uris.get(h.pv.id) ?? undefined } } : h)) }
+      : a,
+  );
+  return { ...d, rendezVous: relier(d.rendezVous), alertes, contrats: relier(d.contrats) };
 }
 
 /* ---------- Serveur ---------- */

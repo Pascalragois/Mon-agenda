@@ -2,7 +2,9 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Stack } from 'expo-router/stack';
 import { useEffect, useState } from 'react';
-import { Platform, Text, View } from 'react-native';
+import * as DocumentPicker from 'expo-document-picker';
+import * as ImagePicker from 'expo-image-picker';
+import { Linking, Platform, Pressable, Text, View } from 'react-native';
 
 import { ChampDate } from '@/components/ChampDate';
 import { ChoixCategorie } from '@/components/ChoixCategorie';
@@ -19,10 +21,10 @@ import { changerDomainesOffres, synchroniserLeadControle } from '@/lib/offres';
 import { alerteDepuisBrouillon } from '@/lib/brouillon';
 import { joursRestants } from '@/lib/conformite';
 import { reglePapier } from '@/lib/papiers';
-import { estControle, libellePeriodicite, PERIODICITES_CONTROLE, regleControle } from '@/lib/controles';
+import { demandeDevis, estControle, libellePeriodicite, numeroAppel, PERIODICITES_CONTROLE, regleControle } from '@/lib/controles';
 import { ajouterAuCalendrier, lienEtNotes } from '@/lib/calendrier';
 import { formatDate } from '@/lib/dates';
-import { supprimerFichier } from '@/lib/documents';
+import { conserverFichier, ouvrirDocument, supprimerFichier } from '@/lib/documents';
 import { empreinteEvenement } from '@/lib/evenements';
 import { categorie as infoCategorie, domaine } from '@/lib/nomenclature';
 import { ExportAgenda } from '@/components/ExportAgenda';
@@ -59,7 +61,9 @@ export default function FormulaireAlerte() {
   const [periodicite, setPeriodicite] = useState<number | null>(depart.periodiciteMois ?? null);
   const [equipement, setEquipement] = useState(depart.equipement ?? '');
   const [organisme, setOrganisme] = useState(depart.organisme ?? '');
+  const [telOrganisme, setTelOrganisme] = useState(depart.telephoneOrganisme ?? '');
   const [dateFait, setDateFait] = useState<Date | null>(null);
+  const [pv, setPv] = useState<DocumentJoint | null>(null);
   const [recevoirOffres, setRecevoirOffres] = useState(depart.recevoirOffres ?? false);
   const [offres, setOffres] = useState<Offre[]>([]);
 
@@ -111,6 +115,7 @@ export default function FormulaireAlerte() {
     periodiciteMois: controle ? periodicite : null,
     equipement: controle ? equipement.trim() : undefined,
     organisme: controle ? organisme.trim() : undefined,
+    telephoneOrganisme: controle ? telOrganisme.trim() || undefined : undefined,
     dernierControle: existant?.dernierControle ?? depart.dernierControle ?? null,
     historique: controle ? depart.historique : undefined,
     recevoirOffres: !!(offrePossible && domaineAccepte && recevoirOffres),
@@ -176,13 +181,34 @@ export default function FormulaireAlerte() {
     const alerte = construire();
     await enregistrerAlerte(alerte);
     await synchroniserLeadControle(alerte, existant, profil);
-    const suivant = await effectuerControle(existant.id, dateFait);
+    const suivant = await effectuerControle(existant.id, dateFait, pv ?? undefined);
     setAnnonce(
       suivant
         ? `Contrôle enregistré. Prochain « ${suivant.titre} » avant le ${formatDate(suivant.date)} : vous serez prévenu.`
         : 'Contrôle enregistré.',
     );
     retour();
+  };
+
+  // PV / rapport du contrôle : photo (téléphone) ou fichier PDF / image
+  const joindrePv = async (source: 'photo' | 'fichier') => {
+    if (source === 'photo') {
+      const { granted } = await ImagePicker.requestCameraPermissionsAsync();
+      if (!granted) return setMessage("Autorisez l'appareil photo dans les réglages du téléphone.");
+      const r = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.5 });
+      if (!r.canceled) setPv(conserverFichier(r.assets[0].uri, `PV ${formatDate(dateFait?.toISOString() ?? new Date().toISOString())}`, 'image'));
+      return;
+    }
+    const r = await DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'image/*'], copyToCacheDirectory: true });
+    if (r.canceled) return;
+    const a = r.assets[0];
+    setPv(conserverFichier(a.uri, a.name, a.mimeType?.startsWith('image/') ? 'image' : 'pdf'));
+  };
+
+  const numero = numeroAppel(telOrganisme);
+  const devis = () => {
+    const { lien } = demandeDevis(construire(), profil, formatDate);
+    void Linking.openURL(lien);
   };
 
   const supprimer = async () => {
@@ -245,6 +271,22 @@ export default function FormulaireAlerte() {
             placeholder="Ex. AB-123-CD, chariot élévateur Linde, extincteurs entrepôt"
           />
           <Champ label="Organisme / centre de contrôle" value={organisme} onChangeText={setOrganisme} placeholder="Ex. Apave, Bureau Veritas, Dekra" />
+          <Champ
+            label="Téléphone de l'organisme"
+            value={telOrganisme}
+            onChangeText={setTelOrganisme}
+            placeholder="Ex. 01 23 45 67 89"
+            keyboardType="phone-pad"
+          />
+          {numero && (
+            <Bouton label={`Appeler ${organisme.trim() || "l'organisme"}`} variante="secondaire" onPress={() => void Linking.openURL(`tel:${numero}`)} />
+          )}
+          {!!titre.trim() && <Bouton label="Demander des devis par e-mail" variante="secondaire" onPress={devis} />}
+          {!!titre.trim() && (
+            <Text style={[styles.carteSousTitre, { paddingHorizontal: 4 }]}>
+              L&apos;e-mail est pré-rempli : envoyez-le à 2 ou 3 organismes pour comparer les prix.
+            </Text>
+          )}
         </>
       )}
       <ChampDate
@@ -279,12 +321,19 @@ export default function FormulaireAlerte() {
                 {[...depart.historique].reverse().slice(0, 6).map((h) => {
                   const ecart = h.prevu ? -joursRestants(h.prevu, new Date(h.fait)) : 0;
                   return (
-                    <Text key={h.fait} style={styles.carteSousTitre}>
-                      ✓ {formatDate(h.fait)}
-                      {h.par ? ` par ${h.par}` : ''}
-                      {h.organisme ? ` · ${h.organisme}` : ''}
-                      {ecart > 0 ? ` · ${ecart} j de retard` : ''}
-                    </Text>
+                    <View key={h.fait} style={[styles.ligne, { flexWrap: 'wrap', gap: 6 }]}>
+                      <Text style={styles.carteSousTitre}>
+                        ✓ {formatDate(h.fait)}
+                        {h.par ? ` par ${h.par}` : ''}
+                        {h.organisme ? ` · ${h.organisme}` : ''}
+                        {ecart > 0 ? ` · ${ecart} j de retard` : ''}
+                      </Text>
+                      {h.pv && (
+                        <Pressable accessibilityRole="link" accessibilityLabel={`Ouvrir le PV du ${formatDate(h.fait)}`} onPress={() => void ouvrirDocument(h.pv!)}>
+                          <Text style={[styles.carteSousTitre, { color: couleurs.primaire, fontWeight: '600' }]}>📎 PV</Text>
+                        </Pressable>
+                      )}
+                    </View>
                   );
                 })}
               </View>
@@ -422,6 +471,21 @@ export default function FormulaireAlerte() {
         dateFait ? (
           <Carte accent={couleurs.succes}>
             <ChampDate label="Date du contrôle effectué" valeur={dateFait} onChange={setDateFait} />
+            {pv ? (
+              <View style={styles.ligne}>
+                <Text style={[styles.carteSousTitre, { flex: 1 }]} numberOfLines={1}>
+                  📎 PV joint : {pv.nom}
+                </Text>
+                <Pressable hitSlop={10} accessibilityLabel="Retirer le PV" onPress={() => setPv(null)}>
+                  <Ionicons name="close-circle-outline" size={22} color={couleurs.texteDoux} />
+                </Pressable>
+              </View>
+            ) : (
+              <>
+                {Platform.OS !== 'web' && <Bouton label="Photographier le PV" variante="secondaire" onPress={() => joindrePv('photo')} />}
+                <Bouton label="Joindre le PV (PDF ou photo)" variante="secondaire" onPress={() => joindrePv('fichier')} />
+              </>
+            )}
             <Bouton label="Valider et planifier le suivant" onPress={validerControle} />
           </Carte>
         ) : (

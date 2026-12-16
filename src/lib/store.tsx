@@ -39,7 +39,7 @@ import { oublierParticipations, retirerLeads } from './api';
 import { genererCle } from './chiffrement';
 import { supprimerFichier } from './documents';
 import { definirPersonnalisees, espacesDuCompte, type Categorie, type Domaine, type Espace } from './nomenclature';
-import type { Alerte, Brouillon, Contrat, Donnees, EquipeLocale, Profil, RendezVous, TypeFiche } from './types';
+import type { Alerte, Brouillon, Contrat, DocumentJoint, Donnees, EquipeLocale, Profil, RendezVous, TypeFiche } from './types';
 
 const CLE = 'mon-agenda/donnees/v1';
 const PROFIL_VIDE: Profil = {
@@ -115,7 +115,7 @@ type Store = Donnees & {
   supprimerAlerte: (id: string) => Promise<void>;
   basculerAlerte: (id: string) => Promise<void>;
   /** Contrôle périodique effectué : clôt la fiche et planifie le suivant (renvoie le suivant). */
-  effectuerControle: (id: string, fait: Date) => Promise<Alerte | null>;
+  effectuerControle: (id: string, fait: Date, pv?: DocumentJoint) => Promise<Alerte | null>;
   enregistrerContrat: (c: Contrat) => Promise<void>;
   supprimerContrat: (id: string) => Promise<void>;
   /** Équipe Pro : installation après création / adhésion, départ, synchronisation manuelle. */
@@ -598,11 +598,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const supprimerContrat = useCallback((id: string) => supprimerFiche('contrat', id), [supprimerFiche]);
 
   const effectuerControle = useCallback(
-    async (id: string, fait: Date) => {
+    async (id: string, fait: Date, pv?: DocumentJoint) => {
       const a = ref.current.alertes.find((x) => x.id === id);
       if (!a) return null;
       const d = ref.current;
-      const { fait: termine, suivant } = controleEffectue(a, fait, nouvelId(), d.equipe?.pseudo || [d.profil.prenom, d.profil.nom].filter(Boolean).join(' ') || undefined);
+      const par = d.equipe?.pseudo || [d.profil.prenom, d.profil.nom].filter(Boolean).join(' ') || undefined;
+      const { fait: termine, suivant } = controleEffectue(a, fait, nouvelId(), par, pv);
       await enregistrerAlerte(termine);
       if (suivant) await enregistrerAlerte(suivant);
       // Offres : le lead du contrôle fait est retiré, celui du suivant est envoyé

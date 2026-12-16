@@ -58,7 +58,7 @@ ${o.groupes
 ${g.controles
   .map((a) => {
     const e = etatControle(a, maintenant);
-    const hist = (a.historique ?? []).slice(-3).reverse().map((h) => `${d(h.fait)}${h.par ? ` (${html(h.par)})` : ''}`).join('<br>');
+    const hist = (a.historique ?? []).slice(-3).reverse().map((h) => `${d(h.fait)}${h.par ? ` (${html(h.par)})` : ''}${h.pv ? ' · PV' : ''}`).join('<br>');
     return `<tr><td>${html(a.titre)}<br><span class="doux">${html(infoCategorie(a.categorie).libelle)}</span></td><td>${html(a.equipement ?? '')}</td><td>${html(a.organisme ?? '')}</td><td>${html(libellePeriodicite(a.periodiciteMois))}</td><td>${hist || d(a.dernierControle)}</td><td>${d(a.date)}</td><td class="${e === 'retard' ? 'retard' : e === 'bientot' ? 'bientot' : 'ok'}">${LIBELLES_ETAT[e]}${e === 'retard' ? ` (${-joursRestants(a.date, maintenant)} j)` : ''}</td><td>${html(a.responsable ?? '—')}</td></tr>`;
   })
   .join('\n')}</table>`

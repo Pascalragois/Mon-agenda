@@ -38,7 +38,15 @@ export type RendezVous = Partageable & {
 
 export type Priorite = 'basse' | 'normale' | 'haute';
 
-export type PassageControle = { fait: string; /** prévu pour cette date */ prevu?: string; par?: string; organisme?: string };
+export type PassageControle = {
+  fait: string;
+  /** prévu pour cette date */
+  prevu?: string;
+  par?: string;
+  organisme?: string;
+  /** Procès-verbal / rapport du contrôle. */
+  pv?: DocumentJoint;
+};
 
 export type Alerte = Partageable & {
   id: string;
@@ -63,6 +71,7 @@ export type Alerte = Partageable & {
   dernierControle?: string | null; // ISO, date du dernier contrôle effectué
   /** Contrôles déjà faits sur cet équipement (le plus récent en dernier), transmis au contrôle suivant. */
   historique?: PassageControle[];
+  telephoneOrganisme?: string;
   recevoirOffres?: boolean; // contrôle : accord pour recevoir des devis d'organismes concurrents
   notificationId?: string | null;
 };
