@@ -348,16 +348,26 @@ function lireControle(texte: string, bas: string, aujourdhui: Date, aujourdhuiIS
  * … AAMMJJ (naissance) + clé + sexe + AAMMJJ (expiration) + clé. Plus fiable que la zone visuelle.
  */
 export function expirationMrz(texte: string): Date | null {
+  // La lecture d'une photo confond parfois O et 0, I et 1, S et 5… : on corrige les zones de chiffres
+  const chiffres = (z: string) => z.replace(/[OQD]/g, '0').replace(/[IL|]/g, '1').replace(/Z/g, '2').replace(/S/g, '5').replace(/G/g, '6').replace(/T/g, '7').replace(/B/g, '8');
+  const cle = (z: string) => [...z].reduce((s, c, i) => s + (c === '<' ? 0 : /\d/.test(c) ? +c : c.charCodeAt(0) - 55) * [7, 3, 1][i % 3], 0) % 10;
+  const D = '[0-9OQDILZSGTB|]';
   const lignes = texte.toUpperCase().replace(/[ \t]/g, '').replace(/«/g, '<<').split(/\n/);
+  let plausible: Date | null = null;
   for (const l of lignes) {
-    // Passeport (TD3) : numéro (9) clé, pays (3), naissance, clé, sexe, expiration, clé ; carte (TD1) : naissance, clé, sexe, expiration
-    const m = l.match(/[A-Z0-9<]{9}\d[A-Z<]{3}(\d{6})\d[MFX<](\d{6})\d/) ?? l.match(/^(\d{6})\d[MFX<](\d{6})\d[A-Z<]{3}/);
+    // Passeport (TD3) : pays (3 lettres), naissance AAMMJJ, clé, sexe, expiration AAMMJJ, clé ; carte (TD1) : naissance en début de ligne
+    const m =
+      l.match(new RegExp(`[A-Z<]{3}(${D}{6})(${D})[MFX<](${D}{6})(${D})`)) ?? l.match(new RegExp(`^(${D}{6})(${D})[MFX<](${D}{6})(${D})[A-Z<]{3}`));
     if (!m) continue;
-    const [aa, mm, jj] = [+m[2].slice(0, 2), +m[2].slice(2, 4), +m[2].slice(4, 6)];
-    if (mm < 1 || mm > 12 || jj < 1 || jj > 31) continue;
-    return new Date(2000 + aa, mm - 1, jj, 9, 0, 0, 0);
+    const exp = chiffres(m[3]);
+    const [aa, mm, jj] = [+exp.slice(0, 2), +exp.slice(2, 4), +exp.slice(4, 6)];
+    if (!/^\d{6}$/.test(exp) || mm < 1 || mm > 12 || jj < 1 || jj > 31) continue;
+    const date = new Date(2000 + aa, mm - 1, jj, 9, 0, 0, 0);
+    // Clé de contrôle juste : date sûre ; sinon on la garde faute de mieux
+    if (cle(exp) === +chiffres(m[4])) return date;
+    plausible ??= date;
   }
-  return null;
+  return plausible;
 }
 
 /**

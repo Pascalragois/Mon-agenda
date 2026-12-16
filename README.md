@@ -107,10 +107,15 @@ npx expo start --web    # version navigateur (sans notifications)
 Variables d'environnement du serveur (fichier `.env.local`, jamais dans l'app) :
 
 ```bash
-ANTHROPIC_API_KEY=...        # clé API Claude (console.anthropic.com)
+ANTHROPIC_API_KEY=...        # facultatif : lecture par Claude (console.anthropic.com)
 ADMIN_TOKEN=...              # 16 caractères minimum, protège l'export des leads
 DATA_DIR=.donnees-serveur    # stockage JSON de développement
 ```
+
+Sans `ANTHROPIC_API_KEY`, tout reste gratuit : les textes et les PDF numériques sont lus par les règles locales,
+et la version web lit les photos et les PDF scannés dans le navigateur (tesseract.js et pdf.js, copiés dans
+`public/ocr` par `npm install`). Sur iPhone / Android, cette lecture demandera la version installable
+(reconnaissance de texte du système) ; dans Expo Go, une photo non lue est jointe à une fiche à compléter.
 
 En production : déployer avec EAS Hosting (`npx eas-cli@latest deploy`), renseigner l'URL dans
 `app.json` (`expo-router` → `origin`) ou `EXPO_PUBLIC_API_URL`, et remplacer `src/server/stockage.ts`

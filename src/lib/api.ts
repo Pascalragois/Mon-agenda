@@ -1,6 +1,7 @@
 import { estPhrase } from './phrase';
 import { consentementAJour } from './consentement';
 import { lireTexte } from './lecteur';
+import { lectureSurAppareilDisponible, lireImageSurAppareil, lirePdfSurAppareil } from './ocr';
 import { dateLimiteResiliation } from './contrats';
 import { dansEspace, domaine, toutesLesCategories, type Espace } from './nomenclature';
 import { controleVehicule } from './controles';
@@ -12,6 +13,15 @@ import type { Alerte, Contrat, Extraction, Profil } from './types';
  * En production, définir EXPO_PUBLIC_API_URL (ex. https://mon-agenda.expo.app) ou l'option `origin` du plugin expo-router.
  */
 const BASE = process.env.EXPO_PUBLIC_API_URL ?? '';
+
+export class ErreurServeur extends Error {
+  constructor(
+    message: string,
+    readonly code?: string,
+  ) {
+    super(message);
+  }
+}
 
 async function appel<T>(chemin: string, init?: RequestInit): Promise<T> {
   let reponse: Response;
@@ -25,7 +35,7 @@ async function appel<T>(chemin: string, init?: RequestInit): Promise<T> {
   }
   const corps = await reponse.json().catch(() => ({}));
   // Message du serveur (en français) : traduit s'il est connu
-  if (!reponse.ok) throw new Error(corps.erreur ? t(corps.erreur) : t('Erreur {statut}', { statut: reponse.status }));
+  if (!reponse.ok) throw new ErreurServeur(corps.erreur ? t(corps.erreur) : t('Erreur {statut}', { statut: reponse.status }), corps.code);
   return corps as T;
 }
 
@@ -42,13 +52,38 @@ const aujourdhui = () => {
 export async function analyserDocument(source: SourceAnalyse, espace: Espace): Promise<Extraction> {
   // Phrase courte (« Dentiste mardi à 15h ») : lue sur l'appareil, instantané, hors connexion et à l'heure locale
   if (source.type === 'texte' && estPhrase(source.texte)) return lireTexte(source.texte, aujourdhui(), espace);
+  // Le serveur ne sait pas lire les photos (pas de lecture par Claude) : inutile de la lui renvoyer
+  if (source.type === 'image' && photosLuesSurAppareil && lectureSurAppareilDisponible()) return lirePhotoSurAppareil(source, espace);
   try {
     return await analyserEnLigne(source, espace);
   } catch (e) {
     // Hors connexion : un texte collé est quand même lu, par les règles locales
     if (source.type === 'texte') return lireTexte(source.texte, aujourdhui(), espace);
+    // Photo : lue sur l'appareil, gratuitement (version web)
+    if (source.type === 'image' && lectureSurAppareilDisponible() && (!(e instanceof ErreurServeur) || e.code === 'sans_lecture')) {
+      if (e instanceof ErreurServeur) photosLuesSurAppareil = true;
+      return lirePhotoSurAppareil(source, espace, e);
+    }
+    // PDF scanné (sans texte) : ses pages sont lues sur l'appareil
+    if (source.type === 'pdf' && lectureSurAppareilDisponible() && e instanceof ErreurServeur && e.code === 'sans_lecture') {
+      return lireSurAppareil(() => lirePdfSurAppareil(source.base64), espace, e);
+    }
     throw e;
   }
+}
+
+let photosLuesSurAppareil = false;
+
+const lirePhotoSurAppareil = (source: Extract<SourceAnalyse, { type: 'image' }>, espace: Espace, erreurServeur?: unknown) =>
+  lireSurAppareil(() => lireImageSurAppareil(source.base64, source.mediaType), espace, erreurServeur);
+
+async function lireSurAppareil(lire: () => Promise<string | null>, espace: Espace, erreurServeur?: unknown) {
+  const texte = await lire().catch(() => null);
+  if (!texte || texte.replace(/\s/g, '').length < 15) {
+    throw erreurServeur instanceof Error ? erreurServeur : new Error(t('Document illisible : essayez avec une photo plus nette, bien à plat.'));
+  }
+  const e = lireTexte(texte, aujourdhui(), espace);
+  return { ...e, points_a_verifier: [t('Document lu sur l’appareil : vérifiez les dates et le titre.'), ...e.points_a_verifier] };
 }
 
 async function analyserEnLigne(source: SourceAnalyse, espace: Espace) {

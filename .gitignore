@@ -46,3 +46,6 @@ yarn-error.*
 *.log
 scripts/i18n-cles.json
 scripts/i18n-parts/
+
+# moteur de lecture copié depuis node_modules (npm install)
+public/ocr/

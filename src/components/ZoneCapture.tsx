@@ -63,7 +63,7 @@ export function ZoneCapture({
   const { setBrouillon, espaceActif } = useStore();
   const [texte, setTexte] = useState(initial ?? '');
   const dejaLu = useRef(false);
-  const [enCours, setEnCours] = useState(false);
+  const [enCours, setEnCours] = useState<false | SourceAnalyse['type']>(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const [ecoute, setEcoute] = useState(false);
   const [astuce, setAstuce] = useState<string | null>(null);
@@ -74,7 +74,7 @@ export function ZoneCapture({
   const etroit = useWindowDimensions().width < 600;
 
   const lire = async (source: SourceAnalyse, document: DocumentJoint | null) => {
-    setEnCours(true);
+    setEnCours(source.type);
     setErreur(null);
     try {
       const extraction = await analyserDocument(source, espaceActif);
@@ -260,7 +260,7 @@ export function ZoneCapture({
           accessibilityRole="button"
           accessibilityLabel={texte.trim() ? t('Lire le texte') : t('Coller')}
           onPress={() => (texte.trim() ? lireTexte(texte) : coller())}
-          disabled={enCours}
+          disabled={!!enCours}
           style={{ height: 40, paddingHorizontal: texte.trim() ? 0 : 14, width: texte.trim() ? 40 : undefined, borderRadius: 20, backgroundColor: couleur, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 }}
         >
           {texte.trim() ? (
@@ -288,7 +288,7 @@ export function ZoneCapture({
       {enCours && (
         <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 }}>
           <ActivityIndicator color={couleur} />
-          <Text style={{ color: couleurs.texteDoux }}>{t('Lecture du document…')}</Text>
+          <Text style={{ color: couleurs.texteDoux }}>{enCours === 'image' ? t('Lecture de la photo… (quelques secondes)') : t('Lecture du document…')}</Text>
         </View>
       )}
       {erreur && <Text style={{ color: couleurs.danger, textAlign: 'center' }}>{erreur}</Text>}
