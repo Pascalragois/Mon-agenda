@@ -47,7 +47,19 @@ function Rond({ icone, libelle, onPress, couleur }: { icone: keyof typeof Ionico
  * Point d'entrée unique : coller / taper un texte, scanner avec l'appareil photo, choisir une photo ou un fichier.
  * Le document est lu aussitôt, puis l'écran Résultat propose d'enregistrer l'alerte en un geste.
  */
-export function ZoneCapture({ remplacer = false, initial }: { remplacer?: boolean; /** Texte reçu (partage) : lu dès l'ouverture. */ initial?: string }) {
+/** Fichier reçu d'une autre app (WhatsApp, Mail…) : lu dès l'ouverture. */
+export type FichierRecu = { uri: string; nom: string; mimeType: string | null };
+
+export function ZoneCapture({
+  remplacer = false,
+  initial,
+  fichier,
+}: {
+  remplacer?: boolean;
+  /** Texte reçu (partage) : lu dès l'ouverture. */
+  initial?: string;
+  fichier?: FichierRecu | null;
+}) {
   const { setBrouillon, espaceActif } = useStore();
   const [texte, setTexte] = useState(initial ?? '');
   const dejaLu = useRef(false);
@@ -112,20 +124,29 @@ export function ZoneCapture({ remplacer = false, initial }: { remplacer?: boolea
     if (!r.canceled) await depuisImage(r.assets[0]);
   };
 
+  /** PDF, image ou texte : choisi dans Fichiers ou reçu d'une autre app. */
+  const lireFichier = async (uri: string, nom: string, mimeType: string | null) => {
+    const mime = mimeType ?? (/\.pdf$/i.test(nom) ? 'application/pdf' : /\.(jpe?g|png|webp|gif|heic)$/i.test(nom) ? 'image/jpeg' : '');
+    if (mime === 'text/plain') {
+      const contenu = await fetch(uri).then((x) => x.text());
+      return lireTexte(contenu);
+    }
+    if (!mime.startsWith('image/') && mime !== 'application/pdf') {
+      return setErreur(t('Ce type de fichier n’est pas lu : envoyez un PDF, une photo ou un texte.'));
+    }
+    const base64 = await lireBase64(uri);
+    if (mime.startsWith('image/')) {
+      return lire({ type: 'image', mediaType: typeImage(mime), base64 }, conserverFichier(uri, nom, 'image'));
+    }
+    return lire({ type: 'pdf', base64 }, conserverFichier(uri, nom, 'pdf'));
+  };
+
   const fichiers = async () => {
     setErreur(null);
     const r = await DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'image/*', 'text/plain'], copyToCacheDirectory: true });
     if (r.canceled) return;
     const a = r.assets[0];
-    if (a.mimeType === 'text/plain') {
-      const contenu = await fetch(a.uri).then((x) => x.text());
-      return lireTexte(contenu);
-    }
-    const base64 = await lireBase64(a.uri);
-    if (a.mimeType?.startsWith('image/')) {
-      return lire({ type: 'image', mediaType: typeImage(a.mimeType), base64 }, conserverFichier(a.uri, a.name, 'image'));
-    }
-    return lire({ type: 'pdf', base64 }, conserverFichier(a.uri, a.name, 'pdf'));
+    return lireFichier(a.uri, a.name, a.mimeType ?? null);
   };
 
   const coller = async () => {
@@ -152,9 +173,19 @@ export function ZoneCapture({ remplacer = false, initial }: { remplacer?: boolea
   }, []);
 
   useEffect(() => {
-    if (!initial?.trim() || dejaLu.current) return;
+    if (dejaLu.current) return;
+    if (fichier) {
+      dejaLu.current = true;
+      const f = fichier;
+      void Promise.resolve()
+        .then(() => lireFichier(f.uri, f.nom, f.mimeType))
+        .catch(() => setErreur(t('Lecture impossible.')));
+      return;
+    }
+    if (!initial?.trim()) return;
     dejaLu.current = true;
-    void lireTexte(initial);
+    const texteRecu = initial;
+    void Promise.resolve().then(() => lireTexte(texteRecu));
   });
 
   /** Navigateur : dictée intégrée, puis lecture de la phrase. Application : micro du clavier. */

@@ -4,6 +4,7 @@ import { Stack } from 'expo-router/stack';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useSyncExternalStore } from 'react';
 
+import { RecepteurPartage } from '@/components/RecepteurPartage';
 import { couleurs } from '@/components/theme';
 import { initialiserNotifications } from '@/lib/notifications';
 import { definirLangue, langue, t } from '@/lib/i18n';
@@ -33,6 +34,7 @@ function Navigation() {
   return (
     <>
       <StatusBar style="dark" />
+      <RecepteurPartage />
       <Stack
         key={l}
         screenOptions={{
@@ -57,6 +59,7 @@ function Navigation() {
         <Stack.Screen name="resiliation/[id]" options={{ title: t('Lettre de résiliation') }} />
         <Stack.Screen name="sauvegarde" options={{ title: t('Sauvegarde') }} />
         <Stack.Screen name="abonnements" options={{ title: t('Mes abonnements') }} />
+        <Stack.Screen name="expo-sharing" options={{ headerShown: false }} />
         <Stack.Screen name="partage" options={{ title: t('Ajouter à Mon Agenda'), presentation: 'modal' }} />
         <Stack.Screen name="societes" options={{ title: t('Mes sociétés'), presentation: 'modal' }} />
         <Stack.Screen name="societe/[id]" options={{ title: t('Société'), presentation: 'modal' }} />

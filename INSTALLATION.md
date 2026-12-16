@@ -86,18 +86,28 @@ rendez-vous, alertes, contrats, catégories, profil et documents joints (jusqu'�
 disparaissent au redémarrage. L'app l'indique alors à l'utilisateur et lui conseille d'exporter un fichier.
 Pour une mise en production, prévoir une base de données ou un stockage de fichiers.
 
-## Envoyer un texte vers Mon Agenda depuis une autre app
+## Envoyer un document ou un texte vers Mon Agenda depuis une autre app
 
-- **Android** (version web installée sur l'écran d'accueil avec Chrome) : dans un SMS, un e-mail ou une page, touchez **Partager**, puis **Mon Agenda**. Le texte est lu aussitôt.
-- **iPhone / iPad** : Safari ne permet pas à une version web d'apparaître dans le menu Partager. On passe par l'app **Raccourcis** (une seule fois) :
+Dans WhatsApp, Mail, Messages, Fichiers… : touchez **Partager** sur le PDF, la photo ou le texte, puis **Mon Agenda**.
+Le document est lu aussitôt et la fiche est préparée (contrat, invitation, PV…), le document joint.
+
+- **Application installée (iPhone, iPad, Android)** : « Mon Agenda » apparaît dans le menu Partager pour les PDF,
+  les photos, les textes et les liens (5 documents au plus à la fois ; le premier PDF est lu, les autres sont signalés).
+  Cela demande une **version compilée** de l'application : **Expo Go ne permet pas** d'apparaître dans le menu Partager.
+  - Construire : `npx eas build --profile development --platform ios` (ou `android`), avec un compte Expo.
+  - iOS : l'extension de partage utilise le groupe d'apps `group.fr.monagenda.app`. EAS Build le crée tout seul ;
+    pour un autre compte Apple, changez `ios.bundleIdentifier` (et `android.package`) dans `app.json`.
+- **Android, version web installée** (Chrome › « Ajouter à l'écran d'accueil ») : « Mon Agenda » apparaît aussi
+  dans le menu Partager, pour les PDF, photos et textes. Le fichier passe par le serveur, qui le garde au plus
+  10 minutes et l'efface dès que la page l'a repris.
+- **iPhone / iPad, version web** : Safari ne permet pas à une version web d'apparaître dans le menu Partager.
+  Pour un document, enregistrez-le (Fichiers ou Photos) puis ouvrez-le avec les boutons **Fichiers** / **Photos**
+  de l'accueil. Pour un texte, un raccourci suffit (app **Raccourcis**, une seule fois) :
   1. Raccourcis › **+** › *Ajouter une action* › **Ouvrir les URL**.
   2. Dans l'URL, tapez l'adresse de l'application suivie de `/partage?texte=`, puis insérez la variable **Entrée du raccourci** (exemple : `https://votre-adresse/partage?texte=` + *Entrée du raccourci*).
   3. Réglages du raccourci (ⓘ) › activez **Afficher dans la feuille de partage**, type d'entrée **Texte**. Nommez-le « Mon Agenda ».
   4. Ensuite, dans n'importe quelle app : sélectionnez un texte › **Partager** › **Mon Agenda**.
-  Avec l'application installée (version compilée), l'URL peut être `monagenda://partage?texte=` + *Entrée du raccourci*.
 - **Partout** : copiez le texte puis touchez **Coller** dans Mon Agenda. Dans l'application, un rappel « Vous avez copié un texte » s'affiche au retour.
-
-Une vraie entrée « Mon Agenda » dans le menu Partager d'iOS et d'Android, avec photos et PDF, demande une version compilée de l'application (pas Expo Go) : c'est prévu pour la publication sur les stores.
 
 ## Appareils compatibles (depuis 2016)
 
