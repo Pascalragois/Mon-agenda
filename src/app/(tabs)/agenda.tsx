@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Pressable, SectionList, Text, View } from 'react-native';
 
 import { PastilleCategorie } from '@/components/ChoixCategorie';
+import { SocieteSiGroupe } from '@/components/LogoSociete';
 import { couleurs } from '@/components/theme';
 import { BoutonAjout, BoutonScanner, Carte, Choix, FiltreDomaines, styles, Titre, Vide } from '@/components/ui';
 import { elementsAgenda, type ElementAgenda } from '@/lib/agenda';
@@ -102,6 +103,7 @@ export default function Agenda() {
                 </View>
               )}
             </View>
+            <SocieteSiGroupe societeId={item.societeId} />
             <PastilleCategorie code={item.categorie} />
             {!!item.detail && <Text style={styles.carteSousTitre}>{item.detail}</Text>}
             {item.partage && (

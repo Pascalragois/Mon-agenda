@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, Share, Text, View } from 'react-native';
 
+import { LogoSociete } from '@/components/LogoSociete';
 import { couleurs } from '@/components/theme';
 import { Badge, Bouton, Carte, Choix, styles, Titre, Vide } from '@/components/ui';
 import { COULEURS_STATUT, coutAnnuel, dateLimiteResiliation, formatMontant, LIBELLES_STATUT, statutContrat } from '@/lib/contrats';
@@ -10,6 +11,7 @@ import { t } from '@/lib/i18n';
 import { categorie as infoCategorie } from '@/lib/nomenclature';
 import { bilan, COULEURS_ETAT, etatControle, LIBELLES_ETAT, libelleTaux, pageRegistre } from '@/lib/conformite';
 import { partagerPdf } from '@/lib/impression';
+import { lireBase64 } from '@/lib/documents';
 import { useStore } from '@/lib/store';
 import { estControle, libellePeriodicite } from '@/lib/controles';
 import type { Alerte, Contrat } from '@/lib/types';
@@ -20,7 +22,7 @@ const limiteISO = (c: Contrat) => dateLimiteResiliation(c)?.toISOString() ?? nul
 
 /** Registre des contrats et des contrôles obligatoires de l'entreprise, rangés par service, avec les prochaines dates limites. */
 export default function Echeancier() {
-  const { tout, equipe, profil } = useStore();
+  const { tout, equipe, profil, societe, societes } = useStore();
   const [filtre, setFiltre] = useState<Filtre>('tous');
   const SANS_SERVICE = t('Sans service');
 
@@ -30,44 +32,73 @@ export default function Echeancier() {
       : filtre === 'mes_services'
         ? !!f.service && !!equipe?.mesServices.includes(f.service)
         : true;
+  // Société active, ou toutes les sociétés dans la vue « Tout le groupe »
+  const concernees = societe ? [societe] : societes;
+  const dansPerimetre = (f: { societeId?: string }) => !societe || f.societeId === societe.id;
   const contrats = tout.contrats
-    .filter((c) => c.espace === 'pro' && statutContrat(c) !== 'expire')
+    .filter((c) => c.espace === 'pro' && dansPerimetre(c) && statutContrat(c) !== 'expire')
     .filter(garder)
     .sort((a, b) => (limiteISO(a) ?? '9').localeCompare(limiteISO(b) ?? '9'));
   const controles = tout.alertes
-    .filter((a) => a.espace === 'pro' && !a.terminee && estControle(a.categorie))
+    .filter((a) => a.espace === 'pro' && dansPerimetre(a) && !a.terminee && estControle(a.categorie))
     .filter(garder)
     .sort((a, b) => a.date.localeCompare(b.date));
 
-  const services = [...(equipe?.services ?? []), SANS_SERVICE];
-  const serviceDe = (f: { service?: string }) => (f.service && services.includes(f.service) ? f.service : SANS_SERVICE);
-  const groupes = services
-    .map((s) => ({ service: s, liste: contrats.filter((c) => serviceDe(c) === s), controles: controles.filter((a) => serviceDe(a) === s) }))
-    .filter((g) => g.liste.length + g.controles.length > 0)
-    .map((g) => ({ ...g, bilan: bilan(g.controles) }));
+  // Par service (services de l'équipe de chaque société) ; dans la vue groupe, d'abord par société.
+  const plusieurs = concernees.length > 1;
+  const groupes = concernees.flatMap((soc) => {
+    const services = [...(soc.equipe?.services ?? []), SANS_SERVICE];
+    const serviceDe = (f: { service?: string }) => (f.service && services.includes(f.service) ? f.service : SANS_SERVICE);
+    const deLaSociete = <T extends { societeId?: string }>(l: T[]) => (plusieurs ? l.filter((f) => f.societeId === soc.id) : l);
+    const c = deLaSociete(contrats);
+    const a = deLaSociete(controles);
+    return services
+      .map((s) => ({
+        societe: soc,
+        service: plusieurs ? `${soc.nom} · ${s}` : s,
+        liste: c.filter((x) => serviceDe(x) === s),
+        controles: a.filter((x) => serviceDe(x) === s),
+      }))
+      .filter((g) => g.liste.length + g.controles.length > 0)
+      .map((g) => ({ ...g, bilan: bilan(g.controles) }));
+  });
   const global = bilan(controles);
   const libelleFiltre =
     filtre === 'moi' ? t('Suivis par {nom}', { nom: equipe?.pseudo ?? t('moi') }) : filtre === 'mes_services' ? t('Mes services') : t('Toute l’entreprise');
-  const exporterPdf = () =>
-    partagerPdf(
+  const exporterPdf = async () => {
+    // Logos en data URI : la page PDF ne peut pas lire les fichiers de l'appli.
+    const logos: string[] = [];
+    for (const soc of concernees) {
+      if (!soc.logo?.uri) continue;
+      if (soc.logo.uri.startsWith('data:')) logos.push(soc.logo.uri);
+      else {
+        const b64 = await lireBase64(soc.logo.uri).catch(() => '');
+        if (b64) logos.push(`data:${/\.jpe?g$/i.test(soc.logo.uri) ? 'image/jpeg' : 'image/png'};base64,${b64}`);
+      }
+    }
+    return partagerPdf(
       pageRegistre({
-        entreprise: profil.entreprise,
+        entreprise: societe ? societe.nom : plusieurs ? t('Groupe : {noms}', { noms: concernees.map((x) => x.nom).join(', ') }) : (concernees[0]?.nom ?? profil.entreprise),
+        logos,
         filtre: libelleFiltre,
         groupes: groupes.map((g) => ({ service: g.service, contrats: g.liste, controles: g.controles, bilan: g.bilan })),
       }),
       t('Registre des contrôles et contrats'),
     ).catch(() => undefined);
+  };
   const budget = contrats.reduce((s, c) => s + coutAnnuel(c), 0);
   const sous90 = contrats.filter((c) => {
     const l = limiteISO(c);
     return l && joursAvant(l) >= 0 && joursAvant(l) <= 90;
   }).length;
 
+  const nomSociete = (id?: string) => societes.find((x) => x.id === id)?.nom ?? '';
   const exporter = () => {
     const q = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const lignes = [
-      [t('Type'), t('Service'), t('Contrat / contrôle'), t('Catégorie'), t('Fournisseur / organisme'), t('Référence / équipement'), t('Montant'), t('Périodicité'), t('Coût annuel'), t('Échéance'), t('Résilier avant'), t('Suivi par')],
+      [...(plusieurs ? [t('Société')] : []), t('Type'), t('Service'), t('Contrat / contrôle'), t('Catégorie'), t('Fournisseur / organisme'), t('Référence / équipement'), t('Montant'), t('Périodicité'), t('Coût annuel'), t('Échéance'), t('Résilier avant'), t('Suivi par')],
       ...contrats.map((c) => [
+        ...(plusieurs ? [nomSociete(c.societeId)] : []),
         t('Contrat'),
         c.service ?? '',
         c.nom,
@@ -82,6 +113,7 @@ export default function Echeancier() {
         c.responsable ?? '',
       ]),
       ...controles.map((a: Alerte) => [
+        ...(plusieurs ? [nomSociete(a.societeId)] : []),
         t('Contrôle'),
         a.service ?? '',
         a.titre,
@@ -150,6 +182,7 @@ export default function Echeancier() {
       )}
       {groupes.map((g) => (
         <View key={g.service} style={{ gap: 8 }}>
+          {plusieurs && <LogoSociete societe={g.societe} taille={28} />}
           <Titre>
             {t('{service} · {n} contrat(s) · {montant} / an', {
               service: g.service,

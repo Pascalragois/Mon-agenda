@@ -6,6 +6,7 @@ import { Linking, Platform, Text, View } from 'react-native';
 import { ChampDate } from '@/components/ChampDate';
 import { ChoixCategorie } from '@/components/ChoixCategorie';
 import { ChoixRappel, PRESETS_CONTRAT, rappelContratParDefaut } from '@/components/ChoixRappel';
+import { ChoixSociete } from '@/components/LogoSociete';
 import { BandeauEspace } from '@/components/SelecteurEspace';
 import { confirmer } from '@/components/confirmer';
 import { Documents } from '@/components/Documents';
@@ -36,9 +37,18 @@ function dansUnAn(d: Date) {
 
 export default function FormulaireContrat() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { tout, espaceActif, equipe, profil, brouillon, setBrouillon, enregistrerContrat, supprimerContrat, enregistrerProfil, enregistrerAlerte } = useStore();
+  const { tout, espaceActif, societeActive, societes, equipeDe, profil, brouillon, setBrouillon, enregistrerContrat, supprimerContrat, enregistrerProfil, enregistrerAlerte } = useStore();
   const existant = tout.contrats.find((c) => c.id === id);
   const espace = existant?.espace ?? espaceActif;
+  const [societeId, setSocieteId] = useState(existant?.societeId ?? societeActive ?? societes[0]?.id);
+  const equipe = espace === 'pro' ? equipeDe(societeId) : null;
+  const changerSocieteFiche = (id: string) => {
+    setSocieteId(id);
+    const e = equipeDe(id);
+    if (!existant) setPartage(!!e);
+    setService(e?.mesServices[0] ?? '');
+    setResponsable(e?.pseudo ?? '');
+  };
   const [partage, setPartage] = useState(existant?.partage ?? (espace === 'pro' && !!equipe));
   const [service, setService] = useState(existant?.service ?? equipe?.mesServices[0] ?? '');
   const [responsable, setResponsable] = useState(existant?.responsable ?? equipe?.pseudo ?? '');
@@ -102,6 +112,7 @@ export default function FormulaireContrat() {
     recevoirOffres: comparable && domaineAccepte && recevoirOffres,
     dateRappel: rappel?.toISOString() ?? null,
     espace,
+    societeId: espace === 'pro' ? societeId : undefined,
     partage,
     service: partage ? service || undefined : undefined,
     responsable: partage ? responsable || undefined : undefined,
@@ -153,6 +164,7 @@ export default function FormulaireContrat() {
     <Formulaire>
       <Stack.Screen options={{ title: existant ? t('Modifier le contrat') : t('Nouveau contrat') }} />
       <BandeauEspace espace={espace} />
+      {espace === 'pro' && <ChoixSociete valeur={societeId} onChange={changerSocieteFiche} />}
       {brouillon && !existant && (
         <Carte accent={couleurs.primaire}>
           <Text style={styles.carteSousTitre}>{t("Pré-rempli à partir du document. Vérifiez les dates et montants avant d'enregistrer.")}</Text>
@@ -266,6 +278,7 @@ export default function FormulaireContrat() {
       <Champ label={t('Notes')} value={notes} onChangeText={setNotes} multiline placeholder={t('Conditions, contacts, garanties…')} />
       <PartageEquipe
         espace={espace}
+        societeId={societeId}
         valeur={partage}
         onChange={setPartage}
         auteur={existant?.auteur}

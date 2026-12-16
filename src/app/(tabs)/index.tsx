@@ -5,6 +5,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { PastilleCategorie } from '@/components/ChoixCategorie';
 import { ZoneCapture } from '@/components/ZoneCapture';
+import { LogoSociete, SocieteSiGroupe } from '@/components/LogoSociete';
 import { couleurs } from '@/components/theme';
 import { Carte, styles } from '@/components/ui';
 import { elementsAgenda, type ElementAgenda } from '@/lib/agenda';
@@ -28,7 +29,10 @@ function LigneAgenda({ e, duJour = false }: { e: ElementAgenda; duJour?: boolean
         {!!e.pour && <Text style={[styles.carteSousTitre, { fontSize: 12 }]}>{t('pour {nom}', { nom: e.pour })}</Text>}
       </View>
       <View style={[styles.ligne, { justifyContent: 'space-between' }]}>
-        <PastilleCategorie code={e.categorie} />
+        <View style={[styles.ligne, { gap: 8, flexShrink: 1 }]}>
+          <SocieteSiGroupe societeId={e.societeId} />
+          <PastilleCategorie code={e.categorie} />
+        </View>
         <Text style={styles.carteSousTitre}>
           {duJour ? (e.journeeEntiere ? t('Toute la journée') : formatHeure(e.date)) : e.journeeEntiere ? formatDate(e.date) : formatDateHeure(e.date)}
         </Text>
@@ -39,7 +43,7 @@ function LigneAgenda({ e, duJour = false }: { e: ElementAgenda; duJour?: boolean
 
 /** Accueil épuré : coller / scanner / photos, puis les 3 prochaines échéances. */
 export default function Accueil() {
-  const { rendezVous, alertes, contrats, espaceActif, espaces, profil, annonce, setAnnonce } = useStore();
+  const { rendezVous, alertes, contrats, espaceActif, profil, annonce, setAnnonce, societe, societes } = useStore();
   const maintenant = new Date();
   const demain = new Date(maintenant.getFullYear(), maintenant.getMonth(), maintenant.getDate() + 1).toISOString();
   const jour = resumeJour(rendezVous, alertes, contrats, maintenant);
@@ -59,9 +63,24 @@ export default function Accueil() {
 
   return (
     <ScrollView style={styles.ecran} contentContainerStyle={[styles.liste, { paddingTop: 40, gap: 16 }]} keyboardShouldPersistTaps="handled">
-      <Text style={{ fontSize: 34, fontWeight: '800', color: ESPACES[espaceActif].couleur, textAlign: 'center', letterSpacing: -0.5 }}>
-        Mon Agenda{espaces.length > 1 && espaceActif === 'pro' ? ' Pro' : ''}
-      </Text>
+      {espaceActif === 'pro' ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('Société : {nom}. Changer de société', { nom: societe ? societe.nom : t('Tout le groupe') })}
+          onPress={() => router.push('/societes')}
+          style={{ alignItems: 'center', gap: 8 }}
+        >
+          <LogoSociete societe={societe} taille={64} />
+          <Text style={{ fontSize: 26, fontWeight: '800', color: ESPACES.pro.couleur, textAlign: 'center', letterSpacing: -0.5 }}>
+            {societe ? societe.nom : t('Tout le groupe')}
+          </Text>
+          {societes.length > 1 && <Text style={{ fontSize: 13, color: couleurs.texteDoux }}>{t('Touchez pour changer de société')}</Text>}
+        </Pressable>
+      ) : (
+        <Text style={{ fontSize: 34, fontWeight: '800', color: ESPACES[espaceActif].couleur, textAlign: 'center', letterSpacing: -0.5 }}>
+          Mon Agenda
+        </Text>
+      )}
       <ZoneCapture />
 
       {annonce && (

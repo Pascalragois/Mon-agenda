@@ -1,5 +1,5 @@
 import { domainesAcceptes } from './consentement';
-import type { Donnees, DocumentJoint, PassageControle } from './types';
+import type { Donnees, DocumentJoint, EquipeLocale, PassageControle } from './types';
 
 export type Inventaire = {
   rendezVous: number;
@@ -11,6 +11,7 @@ export type Inventaire = {
   offres: number;
   participations: number;
   domainesOffres: string[];
+  societes: number;
 };
 
 const docs = (d: Pick<Donnees, 'rendezVous' | 'alertes' | 'contrats'>): DocumentJoint[] =>
@@ -28,6 +29,7 @@ export function inventaire(d: Donnees): Inventaire {
     offres: [...d.contrats, ...d.alertes].filter((x) => x.recevoirOffres).length,
     participations: d.alertes.filter((x) => x.partagerParticipation).length,
     domainesOffres: domainesAcceptes(d.profil),
+    societes: d.societes.length,
   };
 }
 
@@ -46,7 +48,7 @@ export function exportLisible(d: Donnees, maintenant = new Date()) {
       ...(x.historique ? { historique: x.historique.map((h) => (h.pv ? { ...h, pv: lisible(h.pv) } : h)) } : {}),
     };
   };
-  const groupe = (g: Donnees['equipe']) => (g ? { nom: g.nom, membres: g.membres, monNom: g.pseudo, services: g.services } : null);
+  const groupe = (g: EquipeLocale | null) => (g ? { nom: g.nom, membres: g.membres, monNom: g.pseudo, services: g.services } : null);
   return JSON.stringify(
     {
       format: 'mon-agenda-export',
@@ -58,7 +60,7 @@ export function exportLisible(d: Donnees, maintenant = new Date()) {
       contrats: d.contrats.map(sansAppareil),
       categoriesPerso: d.categoriesPerso,
       domainesPerso: d.domainesPerso,
-      equipe: groupe(d.equipe),
+      societes: d.societes.map((s) => ({ nom: s.nom, logo: s.logo ? lisible(s.logo) : null, equipe: groupe(s.equipe) })),
       famille: groupe(d.famille),
     },
     null,

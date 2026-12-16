@@ -11,6 +11,7 @@ import { useStore } from '@/lib/store';
 /** Option « Partager avec l'équipe » (fiches Pro) ou « avec la famille » (fiches Perso). */
 export function PartageEquipe({
   espace,
+  societeId,
   valeur,
   onChange,
   auteur,
@@ -20,6 +21,8 @@ export function PartageEquipe({
   onResponsable,
 }: {
   espace: Espace;
+  /** Société de la fiche (Pro) : chaque société a sa propre équipe. */
+  societeId?: string;
   valeur: boolean;
   onChange: (v: boolean) => void;
   auteur?: string;
@@ -28,7 +31,8 @@ export function PartageEquipe({
   responsable: string;
   onResponsable: (r: string) => void;
 }) {
-  const { equipe, famille } = useStore();
+  const { equipeDe, famille, societeActive, changerSociete } = useStore();
+  const equipe = equipeDe(societeId);
   if (espace !== 'pro') {
     if (!famille) {
       return (
@@ -64,7 +68,12 @@ export function PartageEquipe({
   }
   if (!equipe) {
     return (
-      <Pressable onPress={() => router.push('/equipe')} style={[styles.ligne, { paddingHorizontal: 4 }]}>
+      <Pressable
+        onPress={() => {
+          if (societeId && societeId !== societeActive) void changerSociete(societeId).then(() => router.push('/equipe'));
+          else router.push('/equipe');
+        }}
+        style={[styles.ligne, { paddingHorizontal: 4 }]}>
         <Ionicons name="people-outline" size={18} color={couleurs.primaire} />
         <Text style={{ color: couleurs.primaire, flex: 1 }}>{t('Partager avec vos collègues : créer ou rejoindre une équipe')}</Text>
       </Pressable>

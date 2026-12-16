@@ -5,6 +5,7 @@ import { Platform, Text } from 'react-native';
 
 import { ChampDate } from '@/components/ChampDate';
 import { ChoixCategorie } from '@/components/ChoixCategorie';
+import { ChoixSociete } from '@/components/LogoSociete';
 import { BandeauEspace } from '@/components/SelecteurEspace';
 import { Documents } from '@/components/Documents';
 import { PartageEquipe } from '@/components/PartageEquipe';
@@ -30,9 +31,18 @@ function dateParDefaut() {
 
 export default function FormulaireRendezVous() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { tout, espaceActif, equipe, brouillon: b, setBrouillon, enregistrerRendezVous, supprimerRendezVous } = useStore();
+  const { tout, espaceActif, societeActive, societes, equipeDe, brouillon: b, setBrouillon, enregistrerRendezVous, supprimerRendezVous } = useStore();
   const existant = tout.rendezVous.find((r) => r.id === id);
   const espace = existant?.espace ?? espaceActif;
+  const [societeId, setSocieteId] = useState(existant?.societeId ?? societeActive ?? societes[0]?.id);
+  const equipe = espace === 'pro' ? equipeDe(societeId) : null;
+  const changerSocieteFiche = (id: string) => {
+    setSocieteId(id);
+    const e = equipeDe(id);
+    if (!existant) setPartage(!!e);
+    setService(e?.mesServices[0] ?? '');
+    setResponsable(e?.pseudo ?? '');
+  };
   const [partage, setPartage] = useState(existant?.partage ?? (espace === 'pro' && !!equipe));
   const [service, setService] = useState(existant?.service ?? equipe?.mesServices[0] ?? '');
   const [responsable, setResponsable] = useState(existant?.responsable ?? equipe?.pseudo ?? '');
@@ -65,6 +75,7 @@ export default function FormulaireRendezVous() {
       categorie,
       documents,
       espace,
+      societeId: espace === 'pro' ? societeId : undefined,
       partage,
       service: partage ? service || undefined : undefined,
       responsable: partage ? responsable || undefined : undefined,
@@ -107,6 +118,7 @@ export default function FormulaireRendezVous() {
     <Formulaire>
       <Stack.Screen options={{ title: existant ? t('Modifier le rendez-vous') : t('Nouveau rendez-vous') }} />
       <BandeauEspace espace={espace} />
+      {espace === 'pro' && <ChoixSociete valeur={societeId} onChange={changerSocieteFiche} />}
       <Champ label={t('Titre *')} value={titre} onChangeText={setTitre} placeholder={t('Ex. Visite client Dupont')} autoFocus={!existant && !brouillon} />
       <ChoixCategorie valeur={categorie} onChange={setCategorie} />
       <ChampDate label={t('Date et heure')} valeur={date} onChange={setDate} />
@@ -139,6 +151,7 @@ export default function FormulaireRendezVous() {
       <Champ label={t('Notes')} value={notes} onChangeText={setNotes} multiline placeholder={t('Ordre du jour, documents à apporter…')} />
       <PartageEquipe
         espace={espace}
+        societeId={societeId}
         valeur={partage}
         onChange={setPartage}
         auteur={existant?.auteur}

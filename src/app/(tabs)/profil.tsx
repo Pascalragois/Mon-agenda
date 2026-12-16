@@ -15,7 +15,7 @@ import { useStore } from '@/lib/store';
 import type { TypeCompte } from '@/lib/types';
 
 export default function Profil() {
-  const { profil, tout, espaces, equipe, famille, sauvegarde, enregistrerProfil, enregistrerContrat, enregistrerAlerte } = useStore();
+  const { profil, tout, espaces, equipe, societes, famille, sauvegarde, enregistrerProfil, enregistrerContrat, enregistrerAlerte } = useStore();
   const contrats = tout.contrats;
   const [typeCompte, setTypeCompte] = useState<TypeCompte>(profil.typeCompte ?? 'particulier');
   const [prenom, setPrenom] = useState(profil.prenom);
@@ -133,7 +133,12 @@ export default function Profil() {
 
       {espaces.includes('pro') && (
         <>
-          <Titre>{t('Équipe Pro')}</Titre>
+          <Titre>{t('Sociétés et équipe Pro')}</Titre>
+          <Bouton
+            label={societes.length > 1 ? t('Mes sociétés ({n})', { n: societes.length }) : t('Ma société, logo, ajouter une société')}
+            variante="secondaire"
+            onPress={() => router.push('/societes')}
+          />
           <Bouton
             label={equipe ? t('Mon équipe : {nom} ({n})', { nom: equipe.nom, n: equipe.membres.length }) : t('Partager avec des collègues')}
             variante="secondaire"

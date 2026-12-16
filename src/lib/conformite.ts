@@ -46,7 +46,7 @@ export type GroupeService = { service: string; contrats: Contrat[]; controles: A
 export const libelleTaux = (b: Bilan) => (b.taux == null ? t('Aucun contrôle') : t('{taux} % à jour', { taux: b.taux }));
 
 /** Registre imprimable (PDF) : synthèse, puis contrôles et contrats par service, avec l'historique des contrôles. */
-export function pageRegistre(o: { entreprise: string; filtre: string; groupes: GroupeService[]; maintenant?: Date }) {
+export function pageRegistre(o: { entreprise: string; filtre: string; groupes: GroupeService[]; maintenant?: Date; /** Logo(s) en data URI, en tête du registre. */ logos?: string[] }) {
   const maintenant = o.maintenant ?? new Date();
   const d = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString(locale()) : '—');
   const tous = o.groupes.flatMap((g) => g.controles);
@@ -90,7 +90,7 @@ ${g.contrats
 
   return pageA4(
     titre,
-    `<h1>${html(titre)}</h1>
+    `${o.logos?.length ? `<div style="display:flex;gap:10px;margin-bottom:8px">${o.logos.map((l) => `<img src="${html(l)}" alt="" style="height:48px;max-width:140px;object-fit:contain">`).join('')}</div>` : ''}<h1>${html(titre)}</h1>
 <p class="doux">${html(t('Édité le {date} à {heure}', { date: maintenant.toLocaleDateString(locale()), heure: maintenant.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) }))} · ${html(o.filtre)} · ${global.retard ? `<span class="retard">${html(t('{n} contrôle(s) en retard', { n: global.retard }))}</span>` : html(t('aucun contrôle en retard'))}</p>
 <h2>${t('Synthèse')}</h2>${synthese}${sections}`,
   );

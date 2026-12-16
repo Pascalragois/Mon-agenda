@@ -19,6 +19,8 @@ export type Partageable = {
   aEnvoyer?: boolean; // modification locale pas encore envoyée au serveur
   service?: string; // service de l'entreprise (Achats, RH…)
   responsable?: string; // collègue qui suit la fiche (reçoit le rappel)
+  /** Espace Pro : société du groupe à laquelle appartient la fiche (identifiant propre à cet appareil). */
+  societeId?: string;
 };
 
 export type RendezVous = Partageable & {
@@ -154,6 +156,17 @@ export type EquipeLocale = {
   recevoirRetards?: boolean;
 };
 
+/** Société de l'espace Pro. Un groupe peut en gérer plusieurs, chacune avec son logo et son équipe. */
+export type Societe = {
+  id: string;
+  nom: string;
+  /** Logo (image) gardé sur l'appareil ; à défaut, les initiales sur la couleur. */
+  logo?: DocumentJoint | null;
+  couleur: string;
+  /** Équipe Pro de cette société (collègues, services). */
+  equipe: EquipeLocale | null;
+};
+
 export type Donnees = {
   rendezVous: RendezVous[];
   alertes: Alerte[];
@@ -162,7 +175,10 @@ export type Donnees = {
   domainesPerso: Domaine[];
   categoriesPerso: Categorie[];
   espaceActif: Espace;
-  equipe: EquipeLocale | null;
+  /** Sociétés de l'espace Pro (au moins une dès que le compte a l'espace Pro). */
+  societes: Societe[];
+  /** Société sur laquelle on travaille ; null = « Tout le groupe ». */
+  societeActive: string | null;
   /** Famille (espace Perso) : même mécanisme de partage que l'équipe Pro, sans services. */
   famille: EquipeLocale | null;
 };

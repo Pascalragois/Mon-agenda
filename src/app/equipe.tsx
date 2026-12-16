@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Pressable, Share, Text, View } from 'react-native';
 
 import { confirmer } from '@/components/confirmer';
+import { LogoSociete } from '@/components/LogoSociete';
 import { couleurs } from '@/components/theme';
 import { Bouton, Carte, Champ, Formulaire, Interrupteur, styles, Titre } from '@/components/ui';
 import { formatDateHeure } from '@/lib/dates';
@@ -15,16 +16,16 @@ const formatCode = (c: string) => `${c.slice(0, 4)}-${c.slice(4)}`;
 
 /** Équipe de l'espace Pro : partager rendez-vous, alertes et contrats avec des collègues. */
 export default function Equipe() {
-  const { equipe, profil, tout, installerEquipe, quitterEquipe, synchroniserEquipe, changerServices, changerRecevoirRetards } = useStore();
+  const { equipe, societe, societes, changerSociete, profil, tout, installerEquipe, quitterEquipe, synchroniserEquipe, changerServices, changerRecevoirRetards } = useStore();
   const [nouveauService, setNouveauService] = useState('');
-  const [nomEquipe, setNomEquipe] = useState(profil.entreprise);
+  const [nomEquipe, setNomEquipe] = useState(societe?.nom ?? profil.entreprise);
   const [pseudo, setPseudo] = useState([profil.prenom, profil.nom].filter(Boolean).join(' ') || profil.pseudo);
   const [code, setCode] = useState('');
   const [partagerExistants, setPartagerExistants] = useState(true);
   const [message, setMessage] = useState<string | null>(null);
   const [enCours, setEnCours] = useState(false);
 
-  const nbPro = [...tout.rendezVous, ...tout.alertes, ...tout.contrats].filter((x) => x.espace === 'pro').length;
+  const nbPro = [...tout.rendezVous, ...tout.alertes, ...tout.contrats].filter((x) => x.espace === 'pro' && x.societeId === societe?.id).length;
 
   const agir = async (action: () => Promise<void>) => {
     setEnCours(true);
@@ -38,9 +39,38 @@ export default function Equipe() {
     }
   };
 
+  // Vue « Tout le groupe » : chaque société a sa propre équipe, on choisit d'abord laquelle.
+  if (!societe) {
+    return (
+      <Formulaire>
+        <Text style={[styles.carteSousTitre, { fontSize: 15 }]}>{t('Chaque société a sa propre équipe. Choisissez la société :')}</Text>
+        {societes.map((s) => (
+          <Carte key={s.id} onPress={() => changerSociete(s.id)}>
+            <View style={styles.ligne}>
+              <LogoSociete societe={s} taille={36} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.carteTitre}>{s.nom}</Text>
+                <Text style={styles.carteSousTitre}>{s.equipe ? t('Équipe : {n} membre(s)', { n: s.equipe.membres.length }) : t('Pas encore d’équipe')}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={couleurs.texteDoux} />
+            </View>
+          </Carte>
+        ))}
+      </Formulaire>
+    );
+  }
+
+  const enTete = (
+    <View style={[styles.ligne, { gap: 10 }]} accessibilityLabel={t('Équipe de {nom}', { nom: societe.nom })}>
+      <LogoSociete societe={societe} taille={36} />
+      <Text style={[styles.carteTitre, { fontSize: 18, flex: 1 }]}>{t('Équipe de {nom}', { nom: societe.nom })}</Text>
+    </View>
+  );
+
   if (!equipe) {
     return (
       <Formulaire>
+        {enTete}
         <Text style={[styles.carteSousTitre, { fontSize: 15 }]}>
           {t("Partagez les rendez-vous clients, échéances et contrats de l'espace Pro avec vos collègues : chacun les voit, peut les modifier et reçoit les rappels. L'espace Perso n'est jamais partagé.")}
         </Text>
@@ -74,6 +104,7 @@ export default function Equipe() {
 
   return (
     <Formulaire>
+      {enTete}
       <Carte accent="#0F766E">
         <View style={styles.ligne}>
           <Ionicons name="people" size={22} color="#0F766E" />

@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 
+import { SocieteSiGroupe } from '@/components/LogoSociete';
 import { couleurs } from '@/components/theme';
 import { PastilleCategorie } from '@/components/ChoixCategorie';
 import { Badge, BoutonAjout, BoutonScanner, Carte, Choix, FiltreDomaines, styles, Vide } from '@/components/ui';
@@ -78,6 +79,7 @@ export default function ListeAlertes() {
                   />
                 </Pressable>
                 <View style={{ flex: 1, gap: 2 }}>
+                  <SocieteSiGroupe societeId={item.societeId} />
                   <PastilleCategorie code={item.categorie} />
                   <Text
                     style={[

@@ -73,10 +73,15 @@ const fiches = (d: Donnees) => [...d.rendezVous, ...d.alertes, ...d.contrats];
 
 /** Données + documents joints (les plus récents d'abord, dans la limite du budget). */
 export async function construireContenu(d: Donnees) {
-  const docs = fiches(d)
-    .flatMap((f) => f.documents ?? [])
-    .filter((doc) => doc.type !== 'texte' && doc.uri)
-    .sort((a, b) => b.ajouteLe.localeCompare(a.ajouteLe));
+  // Logos des sociétés d'abord (petits, et affichés partout), puis les documents les plus récents
+  const logos = (d.societes ?? []).flatMap((s) => (s.logo?.uri ? [s.logo] : []));
+  const docs = [
+    ...logos,
+    ...fiches(d)
+      .flatMap((f) => f.documents ?? [])
+      .filter((doc) => doc.type !== 'texte' && doc.uri)
+      .sort((a, b) => b.ajouteLe.localeCompare(a.ajouteLe)),
+  ];
   const fichiers: Record<string, Fichier> = {};
   let total = 0;
   let nonInclus = 0;
@@ -135,7 +140,8 @@ export function restaurerDocuments(c: Contenu): Donnees {
       ? { ...a, historique: a.historique.map((h) => (h.pv ? { ...h, pv: { ...h.pv, uri: uris.get(h.pv.id) ?? undefined } } : h)) }
       : a,
   );
-  return { ...d, rendezVous: relier(d.rendezVous), alertes, contrats: relier(d.contrats) };
+  const societes = (d.societes ?? []).map((s) => (s.logo ? { ...s, logo: { ...s.logo, uri: uris.get(s.logo.id) ?? undefined } } : s));
+  return { ...d, societes, rendezVous: relier(d.rendezVous), alertes, contrats: relier(d.contrats) };
 }
 
 /* ---------- Serveur ---------- */

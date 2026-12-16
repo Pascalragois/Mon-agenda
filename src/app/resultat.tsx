@@ -44,7 +44,7 @@ function texteDate(categorie: string | undefined, nature: string | undefined, da
 }
 
 export default function Resultat() {
-  const { tout, brouillon, setBrouillon, setAnnonce, espaceActif, equipe, espaces, profil, enregistrerContrat, enregistrerAlerte, enregistrerRendezVous } = useStore();
+  const { tout, brouillon, setBrouillon, setAnnonce, espaceActif, equipeDe, societeActive, societes, espaces, profil, enregistrerContrat, enregistrerAlerte, enregistrerRendezVous } = useStore();
   const versFormulaire = useRef(false);
   const [enCours, setEnCours] = useState(false);
   // Date du rappel choisie par l'utilisateur (null = proposée par l'app)
@@ -63,7 +63,8 @@ export default function Resultat() {
   const e = brouillon.extraction;
   const nomDomaine = t(domaine(e.categorie).libelle);
   // Espace Pro avec une équipe : la fiche est partagée avec les collègues
-  const partage = espaceActif === 'pro' && !!equipe;
+  const equipe = espaceActif === 'pro' ? equipeDe(societeActive ?? societes[0]?.id) : null;
+  const partage = !!equipe;
   // Rattachée à mon premier service, suivie par moi (modifiable avec « Modifier »)
   const affectation = partage ? { partage, service: equipe!.mesServices[0], responsable: equipe!.pseudo } : { partage };
 

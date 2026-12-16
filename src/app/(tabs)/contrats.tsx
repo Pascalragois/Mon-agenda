@@ -3,6 +3,7 @@ import { useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { FlatList, Pressable, Text, TextInput, View } from 'react-native';
 
+import { SocieteSiGroupe } from '@/components/LogoSociete';
 import { couleurs } from '@/components/theme';
 import { PastilleCategorie } from '@/components/ChoixCategorie';
 import { Badge, BoutonAjout, BoutonScanner, Carte, FiltreDomaines, styles, Vide } from '@/components/ui';
@@ -92,6 +93,7 @@ export default function ListeContrats() {
               <Text style={[styles.carteTitre, { flex: 1 }]}>{c.nom}</Text>
               <Badge texte={t(LIBELLES_STATUT[statut])} couleur={COULEURS_STATUT[statut]} />
             </View>
+            <SocieteSiGroupe societeId={c.societeId} />
             <PastilleCategorie code={c.categorie} />
             {!!c.partenaire && <Text style={styles.carteSousTitre}>{c.partenaire}</Text>}
             {!!(c.service || c.responsable) && (
