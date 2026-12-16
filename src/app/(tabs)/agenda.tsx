@@ -5,6 +5,7 @@ import { Pressable, SectionList, Text, View } from 'react-native';
 
 import { PastilleCategorie } from '@/components/ChoixCategorie';
 import { SocieteSiGroupe } from '@/components/LogoSociete';
+import { LienExport } from '@/components/LienExport';
 import { couleurs } from '@/components/theme';
 import { BoutonAjout, BoutonScanner, Carte, Choix, FiltreDomaines, styles, Titre, Vide } from '@/components/ui';
 import { elementsAgenda, type ElementAgenda } from '@/lib/agenda';
@@ -82,6 +83,7 @@ export default function Agenda() {
                 <Text style={{ color: couleurs.primaire, fontWeight: '600' }}>{t('Exporter vers Outlook / Google Agenda (.ics)')}</Text>
               </Pressable>
             )}
+            {tous.length > 0 && <LienExport types={['rendezVous', 'alertes']} />}
           </View>
         }
         renderSectionHeader={({ section }) => <Titre>{section.title}</Titre>}

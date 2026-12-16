@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, Share, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 
 import { LogoSociete } from '@/components/LogoSociete';
 import { couleurs } from '@/components/theme';
@@ -11,7 +11,9 @@ import { t } from '@/lib/i18n';
 import { categorie as infoCategorie } from '@/lib/nomenclature';
 import { bilan, COULEURS_ETAT, etatControle, LIBELLES_ETAT, libelleTaux, pageRegistre } from '@/lib/conformite';
 import { partagerPdf } from '@/lib/impression';
-import { lireBase64 } from '@/lib/documents';
+import { partagerFichierOctets } from '@/lib/fichier';
+import { classeurXlsx, MIME_XLSX, type Feuille } from '@/lib/xlsx';
+import { logosDataUri } from '@/lib/logo';
 import { useStore } from '@/lib/store';
 import { estControle, libellePeriodicite } from '@/lib/controles';
 import type { Alerte, Contrat } from '@/lib/types';
@@ -66,16 +68,7 @@ export default function Echeancier() {
   const libelleFiltre =
     filtre === 'moi' ? t('Suivis par {nom}', { nom: equipe?.pseudo ?? t('moi') }) : filtre === 'mes_services' ? t('Mes services') : t('Toute l’entreprise');
   const exporterPdf = async () => {
-    // Logos en data URI : la page PDF ne peut pas lire les fichiers de l'appli.
-    const logos: string[] = [];
-    for (const soc of concernees) {
-      if (!soc.logo?.uri) continue;
-      if (soc.logo.uri.startsWith('data:')) logos.push(soc.logo.uri);
-      else {
-        const b64 = await lireBase64(soc.logo.uri).catch(() => '');
-        if (b64) logos.push(`data:${/\.jpe?g$/i.test(soc.logo.uri) ? 'image/jpeg' : 'image/png'};base64,${b64}`);
-      }
-    }
+    const logos = await logosDataUri(concernees);
     return partagerPdf(
       pageRegistre({
         entreprise: societe ? societe.nom : plusieurs ? t('Groupe : {noms}', { noms: concernees.map((x) => x.nom).join(', ') }) : (concernees[0]?.nom ?? profil.entreprise),
@@ -94,41 +87,66 @@ export default function Echeancier() {
 
   const nomSociete = (id?: string) => societes.find((x) => x.id === id)?.nom ?? '';
   const exporter = () => {
-    const q = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const lignes = [
-      [...(plusieurs ? [t('Société')] : []), t('Type'), t('Service'), t('Contrat / contrôle'), t('Catégorie'), t('Fournisseur / organisme'), t('Référence / équipement'), t('Montant'), t('Périodicité'), t('Coût annuel'), t('Échéance'), t('Résilier avant'), t('Suivi par')],
-      ...contrats.map((c) => [
-        ...(plusieurs ? [nomSociete(c.societeId)] : []),
-        t('Contrat'),
-        c.service ?? '',
-        c.nom,
-        t(infoCategorie(c.categorie).libelle),
-        c.partenaire,
-        c.reference,
-        c.montant ?? '',
-        c.periodicite,
-        coutAnnuel(c).toFixed(2),
-        c.dateFin?.slice(0, 10) ?? '',
-        limiteISO(c)?.slice(0, 10) ?? '',
-        c.responsable ?? '',
-      ]),
-      ...controles.map((a: Alerte) => [
-        ...(plusieurs ? [nomSociete(a.societeId)] : []),
-        t('Contrôle'),
-        a.service ?? '',
-        a.titre,
-        t(infoCategorie(a.categorie).libelle),
-        a.organisme ?? '',
-        a.equipement ?? '',
-        '',
-        libellePeriodicite(a.periodiciteMois),
-        '',
-        a.date.slice(0, 10),
-        '',
-        a.responsable ?? '',
-      ]),
-    ];
-    Share.share({ title: t('Registre des contrats et contrôles'), message: lignes.map((l) => l.map(q).join(';')).join('\n') }).catch(() => undefined);
+    const d = (iso?: string | null) => (iso ? new Date(iso) : null);
+    const feuille: Feuille = {
+      nom: t('Registre'),
+      colonnes: [
+        ...(plusieurs ? [{ titre: t('Société'), largeur: 18 }] : []),
+        { titre: t('Type'), largeur: 10 },
+        { titre: t('Service'), largeur: 14 },
+        { titre: t('Contrat / contrôle'), largeur: 32 },
+        { titre: t('Catégorie'), largeur: 24 },
+        { titre: t('Fournisseur / organisme'), largeur: 20 },
+        { titre: t('Référence / équipement'), largeur: 24 },
+        { titre: t('Montant'), largeur: 12, type: 'montant' },
+        { titre: t('Périodicité'), largeur: 14 },
+        { titre: t('Coût annuel'), largeur: 13, type: 'montant' },
+        { titre: t('Échéance'), largeur: 13, type: 'date' },
+        { titre: t('Résilier avant'), largeur: 13, type: 'date' },
+        { titre: t('État'), largeur: 14 },
+        { titre: t('Suivi par'), largeur: 14 },
+      ],
+      lignes: [
+        ...contrats.map((c) => [
+          ...(plusieurs ? [nomSociete(c.societeId)] : []),
+          t('Contrat'),
+          c.service ?? '',
+          c.nom,
+          t(infoCategorie(c.categorie).libelle),
+          c.partenaire,
+          c.reference,
+          c.montant,
+          c.periodicite,
+          c.montant != null ? Math.round(coutAnnuel(c) * 100) / 100 : null,
+          d(c.dateFin),
+          dateLimiteResiliation(c),
+          LIBELLES_STATUT[statutContrat(c)],
+          c.responsable ?? '',
+        ]),
+        ...controles.map((a: Alerte) => [
+          ...(plusieurs ? [nomSociete(a.societeId)] : []),
+          t('Contrôle'),
+          a.service ?? '',
+          a.titre,
+          t(infoCategorie(a.categorie).libelle),
+          a.organisme ?? '',
+          a.equipement ?? '',
+          null,
+          libellePeriodicite(a.periodiciteMois),
+          null,
+          d(a.date),
+          null,
+          LIBELLES_ETAT[etatControle(a)],
+          a.responsable ?? '',
+        ]),
+      ],
+    };
+    const nom = `registre-${new Date().toISOString().slice(0, 10)}.xlsx`;
+    partagerFichierOctets(classeurXlsx([feuille], { titre: t('Registre des contrats et contrôles') }), nom, {
+      mime: MIME_XLSX,
+      uti: 'org.openxmlformats.spreadsheetml.sheet',
+      titre: t('Registre des contrats et contrôles'),
+    }).catch(() => undefined);
   };
 
   return (
@@ -241,7 +259,7 @@ export default function Echeancier() {
       {contrats.length + controles.length > 0 && (
         <>
           <Bouton label={t('Registre en PDF (impression, envoi)')} onPress={exporterPdf} />
-          <Bouton label={t('Exporter le registre (CSV, tableur)')} variante="secondaire" onPress={exporter} />
+          <Bouton label={t('Registre en Excel')} variante="secondaire" onPress={exporter} />
         </>
       )}
     </ScrollView>

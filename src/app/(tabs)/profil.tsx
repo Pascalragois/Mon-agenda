@@ -188,6 +188,11 @@ export default function Profil() {
 
       <Titre>{t('Rangement')}</Titre>
       <Bouton label={t('Mes catégories (créer, renommer, supprimer)')} variante="secondaire" onPress={() => router.push('/categories')} />
+      <Bouton
+        label={t('Exporter mes fiches (Excel, PDF)')}
+        variante="secondaire"
+        onPress={() => router.push({ pathname: '/exporter', params: { types: 'alertes,rendezVous,contrats' } })}
+      />
 
       <Titre>{t('Offres commerciales')}</Titre>
       <Carte>

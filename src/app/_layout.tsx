@@ -56,6 +56,7 @@ function Navigation() {
         <Stack.Screen name="famille" options={{ title: t('Famille') }} />
         <Stack.Screen name="donnees" options={{ title: t('Vos données') }} />
         <Stack.Screen name="echeancier" options={{ title: t('Échéances par service') }} />
+        <Stack.Screen name="exporter" options={{ title: t('Exporter (Excel, PDF)') }} />
         <Stack.Screen name="resiliation/[id]" options={{ title: t('Lettre de résiliation') }} />
         <Stack.Screen name="sauvegarde" options={{ title: t('Sauvegarde') }} />
         <Stack.Screen name="abonnements" options={{ title: t('Mes abonnements') }} />
