@@ -720,7 +720,7 @@ const en: Record<string, string> = {
   "Partager aussi mes {n} fiche(s) Pro existante(s)": "Also share my {n} existing Pro item(s)",
   "Partager avec des collègues": "Share with colleagues",
   "Partager avec l'équipe « {nom} »": "Share with the “{nom}” team",
-  "Partager avec la famille « {nom} »": "Share with the “{nom}” family",
+  "Partager avec la famille « {nom} »": "Share with family “{nom}”",
   "Partager avec ma famille": "Share with my family",
   "Partager avec vos collègues : créer ou rejoindre une équipe": "Share with your colleagues: create or join a team",
   "Partager avec votre famille : créer ou rejoindre l'espace Famille": "Share with your family: create or join the Family space",
