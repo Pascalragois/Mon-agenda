@@ -143,3 +143,23 @@ export function rendezVousDepuisBrouillon(brouillon: Brouillon | null, espace: E
     espace,
   };
 }
+
+/** Fiche vide pré-réglée sur une catégorie (papier du dossier à ajouter) : les règles de la catégorie s'appliquent (rappel, périodicité). */
+export function brouillonCategorie(categorie: string, titre: string): Brouillon {
+  return {
+    document: null,
+    extraction: {
+      nature: 'rappel',
+      categorie,
+      titre,
+      resume: '',
+      date: null,
+      lieu: null,
+      organisateurs: [],
+      date_limite_reponse: null,
+      contrat: null,
+      points_a_verifier: [],
+      fournisseur: null,
+    },
+  };
+}

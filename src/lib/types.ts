@@ -224,6 +224,8 @@ export type Donnees = {
   categoriesPerso: Categorie[];
   /** Domaines et catégories masqués (absent = réglage par défaut, voir MASQUES_PAR_DEFAUT). */
   masques?: string[];
+  /** Papiers du dossier que l'utilisateur n'a pas (pas de voiture…) : exclus du pourcentage. */
+  dossierSansObjet?: string[];
   espaceActif: Espace;
   /** Sociétés de l'espace Pro (au moins une dès que le compte a l'espace Pro). */
   societes: Societe[];

@@ -16,6 +16,8 @@ import { domaine, ESPACES } from '@/lib/nomenclature';
 import { phraseResume, resumeJour, resumeVide } from '@/lib/resume';
 import { useStore } from '@/lib/store';
 import { bilanAnnee, bilanVide } from '@/lib/enjeu';
+import { etatDossier, lienPapier, type EtatDossier } from '@/lib/dossier';
+import { BarreProgression } from '@/components/BarreProgression';
 import { formatMontant } from '@/lib/contrats';
 
 /** duJour : élément d'aujourd'hui, seule l'heure est utile. */
@@ -75,9 +77,43 @@ function CarteNouveaute({ e, rappel, misAJour, onFermer }: { e: ElementAgenda; r
   );
 }
 
+/** Premier lancement : 3 papiers à ajouter ; ensuite, le pourcentage du dossier et le prochain papier. */
+function CarteDossier({ d }: { d: EtatDossier }) {
+  const debut = d.presents === 0;
+  const suivants = d.manquants.slice(0, debut ? 3 : 1);
+  return (
+    <Carte accent={couleurs.primaire} onPress={() => router.push('/dossier')}>
+      <View style={{ gap: 8 }} accessibilityLabel={t('Mon dossier')}>
+        <View style={styles.ligne}>
+          <Ionicons name={debut ? 'timer-outline' : 'folder-open-outline'} size={22} color={couleurs.primaire} />
+          <Text style={[styles.carteTitre, { flex: 1 }]}>
+            {debut ? t('3 papiers en 3 minutes') : t('Mon dossier est complet à {pourcentage} %', { pourcentage: d.pourcentage })}
+          </Text>
+          <Ionicons name="chevron-forward" size={18} color={couleurs.texteDoux} />
+        </View>
+        {debut ? (
+          <Text style={styles.carteSousTitre}>{t('Photographiez-les avec le bouton ci-dessus, ou touchez-en un pour le saisir. Reminder vous préviendra avant chaque échéance.')}</Text>
+        ) : (
+          <BarreProgression pourcentage={d.pourcentage} />
+        )}
+        {suivants.map((p) => (
+          <Pressable key={p.id} onPress={() => router.push(lienPapier(p))} accessibilityRole="button" accessibilityLabel={t('Ajouter : {papier}', { papier: t(p.libelle) })} style={[styles.ligne, { paddingVertical: 4 }]}>
+            <Ionicons name={p.icone as keyof typeof Ionicons.glyphMap} size={18} color={couleurs.attention} />
+            <Text style={{ flex: 1, color: couleurs.texte }}>
+              {debut ? t(p.libelle) : t('Prochain : {papier}', { papier: t(p.libelle) })}
+              <Text style={{ color: couleurs.texteDoux }}>{' · ' + t(p.aide)}</Text>
+            </Text>
+            <Ionicons name="add-circle-outline" size={20} color={couleurs.primaire} />
+          </Pressable>
+        ))}
+      </View>
+    </Carte>
+  );
+}
+
 /** Accueil épuré : coller / scanner / photos, puis les 3 prochaines échéances. */
 export default function Accueil() {
-  const { rendezVous, alertes, contrats, espaceActif, profil, annonce, setAnnonce, nouveaute, setNouveaute, societe, societes } = useStore();
+  const { rendezVous, alertes, contrats, espaceActif, dossierSansObjet, profil, annonce, setAnnonce, nouveaute, setNouveaute, societe, societes } = useStore();
   const maintenant = new Date();
   const demain = new Date(maintenant.getFullYear(), maintenant.getMonth(), maintenant.getDate() + 1).toISOString();
   const jour = resumeJour(rendezVous, alertes, contrats, maintenant);
@@ -94,6 +130,7 @@ export default function Accueil() {
   const avecResume = aVenir.length > 0 || !resumeVide(jour);
   const offres = domainesAcceptes(profil);
   const bilan = bilanAnnee(contrats, alertes, maintenant);
+  const dossier = etatDossier(espaceActif, alertes, contrats, dossierSansObjet);
 
   useEffect(() => {
     if (!annonce) return;
@@ -183,6 +220,8 @@ export default function Accueil() {
           )}
         </View>
       )}
+
+      {dossier && dossier.pourcentage < 100 && <CarteDossier d={dossier} />}
 
       {aVenir.length > 0 && (
         <View style={{ gap: 8, marginTop: 8 }}>

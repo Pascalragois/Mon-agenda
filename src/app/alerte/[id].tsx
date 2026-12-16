@@ -21,7 +21,7 @@ import { Bouton, Carte, Champ, Choix, Formulaire, Interrupteur, styles, Titre } 
 import { chargerOffres, partagerParticipation, retirerLeads, type Offre } from '@/lib/api';
 import { domainesAcceptes, offresAcceptees, profilComplet, texteConsentement } from '@/lib/consentement';
 import { changerDomainesOffres, synchroniserLeadControle } from '@/lib/offres';
-import { alerteDepuisBrouillon } from '@/lib/brouillon';
+import { brouillonCategorie, alerteDepuisBrouillon } from '@/lib/brouillon';
 import { joursRestants } from '@/lib/conformite';
 import { rappelPapierMinutes, reglePapier } from '@/lib/papiers';
 import { demandeDevis, estControle, libellePeriodicite, numeroAppel, PERIODICITES_CONTROLE, regleControle } from '@/lib/controles';
@@ -40,7 +40,7 @@ import { useStore } from '@/lib/store';
 import type { Alerte, DocumentJoint, Priorite } from '@/lib/types';
 
 export default function FormulaireAlerte() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, categorie: categorieDemandee } = useLocalSearchParams<{ id: string; categorie?: string }>();
   const { tout, espaceActif, societeActive, societes, equipeDe, profil, brouillon, setBrouillon, setAnnonce, enregistrerAlerte, supprimerAlerte, effectuerControle, setNouveaute, enregistrerProfil, enregistrerContrat } = useStore();
   const existant = tout.alertes.find((a) => a.id === id);
   const espace = existant?.espace ?? espaceActif;
@@ -56,7 +56,7 @@ export default function FormulaireAlerte() {
   const [partage, setPartage] = useState(existant?.partage ?? (espace === 'pro' && !!equipe));
   const [service, setService] = useState(existant?.service ?? equipe?.mesServices[0] ?? '');
   const [responsable, setResponsable] = useState(existant?.responsable ?? equipe?.pseudo ?? '');
-  const depart = existant ?? alerteDepuisBrouillon(id === 'nouveau' ? brouillon : null, espace);
+  const depart = existant ?? alerteDepuisBrouillon(id === 'nouveau' ? (brouillon ?? (categorieDemandee ? brouillonCategorie(categorieDemandee, t(infoCategorie(categorieDemandee).libelle)) : null)) : null, espace);
   const [idNouveau] = useState(() => depart.id); // identifiant stable d'une nouvelle fiche
 
   const [titre, setTitre] = useState(depart.titre);

@@ -14,7 +14,7 @@ import { PartageEquipe } from '@/components/PartageEquipe';
 import { couleurs } from '@/components/theme';
 import { Badge, Bouton, Carte, Champ, Choix, Formulaire, Interrupteur, styles, Titre } from '@/components/ui';
 import { chargerOffres, retirerLeads, type Offre } from '@/lib/api';
-import { contratDepuisBrouillon } from '@/lib/brouillon';
+import { brouillonCategorie, contratDepuisBrouillon } from '@/lib/brouillon';
 import { ajouterAuCalendrier, lienEtNotes } from '@/lib/calendrier';
 import { domainesAcceptes, offresAcceptees, profilComplet, texteConsentement } from '@/lib/consentement';
 import { enjeuContrat } from '@/lib/enjeu';
@@ -39,7 +39,7 @@ function dansUnAn(d: Date) {
 }
 
 export default function FormulaireContrat() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, categorie: categorieDemandee } = useLocalSearchParams<{ id: string; categorie?: string }>();
   const { tout, espaceActif, societeActive, societes, equipeDe, profil, brouillon, setBrouillon, enregistrerContrat, supprimerContrat, setNouveaute, enregistrerProfil, enregistrerAlerte } = useStore();
   const existant = tout.contrats.find((c) => c.id === id);
   const espace = existant?.espace ?? espaceActif;
@@ -55,7 +55,7 @@ export default function FormulaireContrat() {
   const [partage, setPartage] = useState(existant?.partage ?? (espace === 'pro' && !!equipe));
   const [service, setService] = useState(existant?.service ?? equipe?.mesServices[0] ?? '');
   const [responsable, setResponsable] = useState(existant?.responsable ?? equipe?.pseudo ?? '');
-  const depart = existant ?? contratDepuisBrouillon(id === 'nouveau' ? brouillon : null, espace, true);
+  const depart = existant ?? contratDepuisBrouillon(id === 'nouveau' ? (brouillon ?? (categorieDemandee ? brouillonCategorie(categorieDemandee, t(infoCategorie(categorieDemandee).libelle)) : null)) : null, espace, true);
   const [idNouveau] = useState(() => depart.id); // identifiant stable d'une nouvelle fiche
 
   const [nom, setNom] = useState(depart.nom);

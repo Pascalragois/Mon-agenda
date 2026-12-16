@@ -61,6 +61,7 @@ function Navigation() {
         <Stack.Screen name="resiliation/[id]" options={{ title: t('Lettre de résiliation') }} />
         <Stack.Screen name="sauvegarde" options={{ title: t('Sauvegarde') }} />
         <Stack.Screen name="abonnements" options={{ title: t('Mes abonnements') }} />
+        <Stack.Screen name="dossier" options={{ title: t('Mon dossier') }} />
         <Stack.Screen name="expo-sharing" options={{ headerShown: false }} />
         <Stack.Screen name="partage" options={{ title: t('Ajouter à Reminder'), presentation: 'modal' }} />
         <Stack.Screen name="societes" options={{ title: t('Mes sociétés'), presentation: 'modal' }} />

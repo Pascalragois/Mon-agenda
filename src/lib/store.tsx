@@ -159,6 +159,8 @@ type Store = Donnees & {
   enregistrerNomenclature: (domaines: Domaine[], categories: Categorie[]) => Promise<void>;
   /** Masque ou réaffiche un domaine ou une catégorie. */
   basculerMasque: (code: string) => Promise<void>;
+  dossierSansObjet: string[];
+  basculerSansObjet: (id: string) => Promise<void>;
   changerEspace: (e: Espace) => Promise<void>;
   enregistrerRendezVous: (rdv: RendezVous) => Promise<void>;
   supprimerRendezVous: (id: string) => Promise<void>;
@@ -932,6 +934,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [sauver],
   );
 
+  const basculerSansObjet = useCallback(
+    async (id: string) => {
+      const actuels = ref.current.dossierSansObjet ?? [];
+      await sauver({ ...ref.current, dossierSansObjet: actuels.includes(id) ? actuels.filter((x) => x !== id) : [...actuels, id] });
+    },
+    [sauver],
+  );
+
   const changerEspace = useCallback(
     async (espaceActif: Espace) => {
       await sauver({ ...ref.current, espaceActif: espaceAutorise(espaceActif, ref.current.profil) });
@@ -1156,6 +1166,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       enregistrerProfil,
       enregistrerNomenclature,
       basculerMasque,
+      dossierSansObjet: donnees.dossierSansObjet ?? [],
+      basculerSansObjet,
       changerEspace,
       enregistrerRendezVous,
       supprimerRendezVous,
@@ -1201,6 +1213,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       enregistrerProfil,
       enregistrerNomenclature,
       basculerMasque,
+      basculerSansObjet,
       changerEspace,
       enregistrerRendezVous,
       supprimerRendezVous,
