@@ -27,7 +27,7 @@ import {
   texteEvenement,
   type ActionMission,
 } from './missions';
-import { annuler, notifierMaintenant, planifierAlerte, planifierContrat, planifierRappelMission, planifierRendezVous, planifierResumes } from './notifications';
+import { annuler, idReport, notifierMaintenant, planifierAlerte, planifierContrat, planifierRappelMission, planifierRendezVous, planifierResumes } from './notifications';
 import { RESUME_PAR_DEFAUT } from './resume';
 import {
   chargerEtat,
@@ -644,6 +644,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const liste = ref.current[cle] as Fiche[];
       const ancien = liste.find((x) => x.id === fiche.id);
       await annuler(ancien?.notificationId);
+      await annuler(idReport(fiche.id));
       // Fiche Pro : société choisie, sinon la société active (ou la première en vue « Tout le groupe »)
       if (espaceDe(fiche) === 'pro' && !ref.current.societes.some((s) => s.id === fiche.societeId)) {
         fiche = { ...fiche, societeId: ref.current.societeActive ?? ref.current.societes[0]?.id };
@@ -673,6 +674,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const liste = ref.current[cle] as Fiche[];
       const fiche = liste.find((x) => x.id === id);
       await annuler(fiche?.notificationId);
+      await annuler(idReport(id));
       const g = cleGroupe(fiche ?? {});
       let groupe = lireGroupe(ref.current, g);
       if (groupe && fiche?.partage) {

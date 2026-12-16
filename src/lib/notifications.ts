@@ -9,6 +9,7 @@ import { formatDate, formatHeure } from './dates';
 import { t } from './i18n';
 import { JOURS_SUIVI_RESILIATION } from './resiliation';
 import { JOURS_RESUMES, notificationResume, resumeJour, type ReglageResume } from './resume';
+import { ACTIONS, CATEGORIES, type DonneesNotification } from './actionsNotification';
 import type { Alerte, Contrat, RendezVous } from './types';
 
 const SUPPORTE = Platform.OS !== 'web';
@@ -36,11 +37,32 @@ export async function initialiserNotifications() {
   }
 }
 
-async function planifier(titre: string, corps: string, quand: Date): Promise<string | null> {
+/** Boutons des notifications, dans la langue choisie (appelé au démarrage et à chaque changement de langue). */
+export async function definirBoutons() {
+  if (!SUPPORTE) return;
+  const fait = { identifier: ACTIONS.fait, buttonTitle: t('C’est fait'), options: { opensAppToForeground: true } };
+  const semaine = { identifier: ACTIONS.semaine, buttonTitle: t('Dans 1 semaine'), options: { opensAppToForeground: true } };
+  try {
+    await Notifications.setNotificationCategoryAsync(CATEGORIES.alerte, [fait, semaine]);
+    await Notifications.setNotificationCategoryAsync(CATEGORIES.controle, [{ ...fait, buttonTitle: t('Contrôle effectué') }, semaine]);
+    await Notifications.setNotificationCategoryAsync(CATEGORIES.contrat, [
+      { identifier: ACTIONS.lettre, buttonTitle: t('Préparer la lettre'), options: { opensAppToForeground: true } },
+      { ...semaine, buttonTitle: t('Plus tard') },
+    ]);
+  } catch (e) {
+    console.warn('Boutons de notification non définis', e);
+  }
+}
+
+type Lien = DonneesNotification & { boutons?: (typeof CATEGORIES)[keyof typeof CATEGORIES] };
+
+async function planifier(titre: string, corps: string, quand: Date, lien: Lien = {}, identifier?: string): Promise<string | null> {
   if (!SUPPORTE || quand.getTime() <= Date.now()) return null;
+  const { boutons, ...data } = lien;
   try {
     return await Notifications.scheduleNotificationAsync({
-      content: { title: titre, body: corps, sound: true },
+      identifier,
+      content: { title: titre, body: corps, sound: true, data, categoryIdentifier: boutons },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
         date: quand,
@@ -65,6 +87,16 @@ export async function annuler(id?: string | null) {
   }
 }
 
+/** Notification « Dans 1 semaine » : identifiant fixe par fiche, annulé dès que la fiche change. */
+export const idReport = (ficheId: string) => `report-${ficheId}`;
+
+export async function reporter(contenu: Notifications.NotificationContent, jours: number) {
+  const data = (contenu.data ?? {}) as DonneesNotification;
+  const quand = new Date(Date.now() + jours * 86_400_000);
+  quand.setHours(9, 0, 0, 0);
+  return planifier(contenu.title ?? '', contenu.body ?? '', quand, { ...data, boutons: (contenu.categoryIdentifier || undefined) as Lien['boutons'] }, data.id ? idReport(data.id) : undefined);
+}
+
 /** Plusieurs notifications pour une même fiche : identifiants regroupés (null si aucune). */
 async function plusieurs(envois: Promise<string | null>[]) {
   const ids = (await Promise.all(envois)).filter((x): x is string => !!x);
@@ -86,7 +118,7 @@ export function planifierRendezVous(rdv: RendezVous) {
   const quand = new Date(new Date(rdv.date).getTime() - rdv.rappelMinutes * 60 * 1000);
   const heure = formatHeure(rdv.date);
   const corps = rdv.lieu ? t('Rendez-vous à {heure} — {lieu}', { heure, lieu: rdv.lieu }) : t('Rendez-vous à {heure}', { heure });
-  return planifier(`${rdv.espace === 'pro' ? '💼 ' : ''}📅 ${rdv.titre}`, corps, quand);
+  return planifier(`${rdv.espace === 'pro' ? '💼 ' : ''}📅 ${rdv.titre}`, corps, quand, { type: 'rdv', id: rdv.id });
 }
 
 /**
@@ -105,13 +137,16 @@ export function planifierAlerte(a: Alerte, mode: 'normal' | 'escalade' = 'normal
         ? t('Pas fait depuis {n} jours ({qui}). Échéance : {date}.', { n: JOURS_ESCALADE, qui, date })
         : t('Pas fait depuis {n} jours. Échéance : {date}.', { n: JOURS_ESCALADE, date }),
       apres(a.date, JOURS_ESCALADE),
+      { type: 'alerte', id: a.id },
     );
   }
   const avant = a.rappelMinutes ?? 0;
   const quand = new Date(new Date(a.date).getTime() - avant * 60 * 1000);
   const corps = avant > 0 ? t('Échéance : {date} à {heure}', { date: formatDate(a.date), heure: formatHeure(a.date) }) : a.notes.split('\n')[0] || t('Alerte');
-  const rappel = planifier(`${a.espace === 'pro' ? '💼 ' : ''}🔔 ${a.titre}`, corps, quand);
-  if (!estControle(a.categorie)) return rappel;
+  const ctl = estControle(a.categorie);
+  const lien: Lien = { type: 'alerte', id: a.id, boutons: ctl ? CATEGORIES.controle : CATEGORIES.alerte };
+  const rappel = planifier(`${a.espace === 'pro' ? '💼 ' : ''}🔔 ${a.titre}`, corps, quand, lien);
+  if (!ctl) return rappel;
   return plusieurs([
     rappel,
     ...RELANCES_CONTROLE.map((j) =>
@@ -121,6 +156,7 @@ export function planifierAlerte(a: Alerte, mode: 'normal' | 'escalade' = 'normal
           : t('⚠️ Toujours en retard ({n} jours) : {titre}', { n: j, titre: a.titre }),
         t("L'échéance était le {date}. Une fois fait, touchez « Contrôle effectué ».", { date: formatDate(a.date) }),
         apres(a.date, j),
+        lien,
       ),
     ),
   ]);
@@ -138,6 +174,7 @@ export function planifierContrat(c: Contrat) {
         ? t('Avez-vous reçu la confirmation de {fournisseur} ?', { fournisseur: c.partenaire })
         : t('Avez-vous reçu la confirmation de votre fournisseur ?'),
       suivi,
+      { type: 'contrat', id: c.id },
     );
   }
   const limite = dateLimiteResiliation(c);
@@ -147,6 +184,7 @@ export function planifierContrat(c: Contrat) {
     `${c.espace === 'pro' ? '💼 ' : ''}${t('📄 Contrat « {nom} »', { nom: c.nom })}`,
     t('Date limite de résiliation le {date}', { date: formatDate(limite.toISOString()) }),
     quand,
+    { type: 'contrat', id: c.id, boutons: CATEGORIES.contrat },
   );
 }
 
@@ -171,7 +209,7 @@ export async function planifierResumes(
       if (quand.getTime() <= maintenant.getTime()) continue;
       const contenu = notificationResume(resumeJour(fiches.rendezVous, fiches.alertes, fiches.contrats, quand));
       if (!contenu) continue;
-      const id = await planifier(contenu.titre, contenu.corps, quand);
+      const id = await planifier(contenu.titre, contenu.corps, quand, { type: 'resume' });
       if (id) ids.push(id);
     }
   }
@@ -200,5 +238,6 @@ export function planifierRappelMission(a: Alerte, pour: string, dateLimite: stri
     t('Action confiée à {pour}', { pour }),
     t('« {titre} » n’est pas encore terminée (avant le {date}). Ouvrez la fiche pour relancer.', { titre: a.titre, date: formatDate(dateLimite) }),
     quand,
+    { type: 'mission', id: a.id },
   );
 }

@@ -4,6 +4,7 @@ import { Stack } from 'expo-router/stack';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useSyncExternalStore } from 'react';
 
+import { EcouteNotifications } from '@/components/EcouteNotifications';
 import { RecepteurPartage } from '@/components/RecepteurPartage';
 import { couleurs } from '@/components/theme';
 import { initialiserNotifications } from '@/lib/notifications';
@@ -35,6 +36,7 @@ function Navigation() {
     <>
       <StatusBar style="dark" />
       <RecepteurPartage />
+      <EcouteNotifications />
       <Stack
         key={l}
         screenOptions={{
