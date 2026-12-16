@@ -1006,6 +1006,7 @@ const en: Record<string, string> = {
   "Tout voir": "See all",
   "Toute l’entreprise": "Whole company",
   "Toute la famille": "The whole family",
+  "Toute la journée": "All day",
   "Train / avion": "Train / flight",
   "Trimestriel": "Quarterly",
   "TV / streaming": "TV / streaming",

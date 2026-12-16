@@ -9,13 +9,14 @@ import { couleurs } from '@/components/theme';
 import { Carte, styles } from '@/components/ui';
 import { elementsAgenda, type ElementAgenda } from '@/lib/agenda';
 import { domainesAcceptes, libellesDomaines } from '@/lib/consentement';
-import { formatDate, formatDateHeure } from '@/lib/dates';
+import { formatDate, formatDateHeure, formatHeure } from '@/lib/dates';
 import { locale, t } from '@/lib/i18n';
 import { domaine, ESPACES } from '@/lib/nomenclature';
 import { phraseResume, resumeJour, resumeVide } from '@/lib/resume';
 import { useStore } from '@/lib/store';
 
-function LigneAgenda({ e }: { e: ElementAgenda }) {
+/** duJour : élément d'aujourd'hui, seule l'heure est utile. */
+function LigneAgenda({ e, duJour = false }: { e: ElementAgenda; duJour?: boolean }) {
   return (
     <Carte accent={domaine(e.categorie).couleur} onPress={() => router.push(e.route)}>
       <View style={styles.ligne}>
@@ -28,7 +29,9 @@ function LigneAgenda({ e }: { e: ElementAgenda }) {
       </View>
       <View style={[styles.ligne, { justifyContent: 'space-between' }]}>
         <PastilleCategorie code={e.categorie} />
-        <Text style={styles.carteSousTitre}>{e.journeeEntiere ? formatDate(e.date) : formatDateHeure(e.date)}</Text>
+        <Text style={styles.carteSousTitre}>
+          {duJour ? (e.journeeEntiere ? t('Toute la journée') : formatHeure(e.date)) : e.journeeEntiere ? formatDate(e.date) : formatDateHeure(e.date)}
+        </Text>
       </View>
     </Carte>
   );
@@ -79,7 +82,7 @@ export default function Accueil() {
             <Text style={[styles.carteSousTitre, { marginTop: 2 }]}>{phraseResume({ ...jour, enRetard: [] })}</Text>
           </View>
           {jour.aujourdhui.map((x) => (
-            <LigneAgenda key={x.cle} e={x} />
+            <LigneAgenda key={x.cle} e={x} duJour />
           ))}
           {enRetard > 0 && (
             <Pressable onPress={() => router.push('/alertes')} accessibilityRole="button">
