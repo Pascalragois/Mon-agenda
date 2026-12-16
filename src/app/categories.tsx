@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, Switch, Text, TextInput, View } from 'react-native';
 
 import { ChoixCategorie } from '@/components/ChoixCategorie';
 import { confirmer } from '@/components/confirmer';
@@ -8,7 +8,7 @@ import { BandeauEspace } from '@/components/SelecteurEspace';
 import { couleurs } from '@/components/theme';
 import { Carte, Formulaire, styles, Titre } from '@/components/ui';
 import { t } from '@/lib/i18n';
-import { dansEspace, domaine, tousLesDomaines } from '@/lib/nomenclature';
+import { categoriesDuDomaine, dansEspace, domaine, domainesDeLEspace, estMasque, tousLesDomaines, type Espace } from '@/lib/nomenclature';
 import { useStore } from '@/lib/store';
 
 type Icone = keyof typeof Ionicons.glyphMap;
@@ -30,8 +30,57 @@ function LigneEditable({ libelle, onRenommer, onSupprimer }: { libelle: string; 
   );
 }
 
+/** Rubriques de base : masquer ce qui ne sert pas allège les choix ; les fiches existantes ne bougent pas. */
+function RubriquesAffichees({ espace, basculer }: { espace: Espace; basculer: (code: string) => void }) {
+  const domaines = domainesDeLEspace(espace, true).filter((d) => !d.perso && d.code !== 'DIV');
+  return (
+    <Carte>
+      {domaines.map((d) => {
+        const visible = !estMasque(d.code);
+        return (
+          <View key={d.code} style={{ paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: couleurs.bordure }}>
+            <Pressable
+              accessibilityRole="switch"
+              accessibilityState={{ checked: visible }}
+              accessibilityLabel={t('Afficher {nom}', { nom: t(d.libelle) })}
+              onPress={() => basculer(d.code)}
+              style={[styles.ligne, { gap: 8 }]}
+            >
+              <Ionicons name={d.icone as Icone} size={18} color={visible ? d.couleur : couleurs.texteDoux} />
+              <Text style={[styles.carteTitre, { flex: 1, fontSize: 15 }, !visible && { color: couleurs.texteDoux }]}>{t(d.libelle)}</Text>
+              <Switch value={visible} onValueChange={() => basculer(d.code)} />
+            </Pressable>
+            {visible && (
+              <View style={[styles.choix, { marginTop: 6, paddingLeft: 26 }]}>
+                {categoriesDuDomaine(d.code, espace, true)
+                  .filter((c) => !c.perso)
+                  .map((c) => {
+                    const cachee = estMasque(c.code);
+                    return (
+                      <Pressable
+                        key={c.code}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: !cachee }}
+                        accessibilityLabel={t('Afficher {nom}', { nom: t(c.libelle) })}
+                        onPress={() => basculer(c.code)}
+                        style={[styles.pastille, styles.ligne, { gap: 4 }, !cachee && { backgroundColor: couleurs.primaireClair }]}
+                      >
+                        <Ionicons name={cachee ? 'eye-off-outline' : 'checkmark'} size={13} color={cachee ? couleurs.texteDoux : couleurs.primaire} />
+                        <Text style={[styles.pastilleTexte, cachee && { color: couleurs.texteDoux, textDecorationLine: 'line-through' }]}>{t(c.libelle)}</Text>
+                      </Pressable>
+                    );
+                  })}
+              </View>
+            )}
+          </View>
+        );
+      })}
+    </Carte>
+  );
+}
+
 export default function MesCategories() {
-  const { domainesPerso, categoriesPerso, tout, espaceActif, enregistrerNomenclature } = useStore();
+  const { domainesPerso, categoriesPerso, tout, espaceActif, enregistrerNomenclature, basculerMasque } = useStore();
   const { alertes, contrats, rendezVous } = tout;
   const [essai, setEssai] = useState('DIV-AUT');
 
@@ -67,6 +116,11 @@ export default function MesCategories() {
       <Text style={[styles.carteSousTitre, { paddingHorizontal: 4 }]}>
         {t('La nomenclature proposée couvre les cas courants. Ajoutez vos propres domaines et catégories : ils sont aussi utilisés par la lecture automatique des documents.')}
       </Text>
+      <Titre>{t('Rubriques affichées')}</Titre>
+      <Text style={[styles.carteSousTitre, { paddingHorizontal: 4 }]}>
+        {t('Masquez ce dont vous ne vous servez pas : les choix sont plus courts. Vos fiches déjà rangées ne changent pas, et vous pouvez tout réafficher ici.')}
+      </Text>
+      <RubriquesAffichees espace={espaceActif} basculer={basculerMasque} />
       <Titre>{t('Créer')}</Titre>
       <ChoixCategorie valeur={essai} onChange={setEssai} />
 

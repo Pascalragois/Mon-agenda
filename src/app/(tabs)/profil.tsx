@@ -200,7 +200,7 @@ export default function Profil() {
       <Bouton label={t('Vos données : ce qui est gardé, partagé, effacer')} variante="secondaire" onPress={() => router.push('/donnees')} />
 
       <Titre>{t('Rangement')}</Titre>
-      <Bouton label={t('Mes catégories (créer, renommer, supprimer)')} variante="secondaire" onPress={() => router.push('/categories')} />
+      <Bouton label={t('Mes catégories (masquer, créer, renommer)')} variante="secondaire" onPress={() => router.push('/categories')} />
       <Bouton
         label={t('Exporter mes fiches (Excel, PDF)')}
         variante="secondaire"

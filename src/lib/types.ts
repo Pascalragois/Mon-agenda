@@ -222,6 +222,8 @@ export type Donnees = {
   profil: Profil;
   domainesPerso: Domaine[];
   categoriesPerso: Categorie[];
+  /** Domaines et catégories masqués (absent = réglage par défaut, voir MASQUES_PAR_DEFAUT). */
+  masques?: string[];
   espaceActif: Espace;
   /** Sociétés de l'espace Pro (au moins une dès que le compte a l'espace Pro). */
   societes: Societe[];

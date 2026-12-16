@@ -12,6 +12,7 @@ import {
   nouveauDomaine,
   nouvelleCategorie,
   domainesDeLEspace,
+  estMasque,
   type Domaine,
 } from '@/lib/nomenclature';
 import { useStore } from '@/lib/store';
@@ -46,8 +47,12 @@ export function ChoixCategorie({ valeur, onChange, natures }: Props) {
   const [couleur, setCouleur] = useState(COULEURS_PERSO[0]);
   const [icone, setIcone] = useState(ICONES_PERSO[0]);
 
-  const domaines = domainesDeLEspace(espaceActif).filter((d) => d.perso || !natures || natures.includes(d.nature));
   const domaineActif = domaineDe(valeur).code;
+  // Les rubriques masquées ne sont plus proposées, sauf celle de la fiche ouverte
+  const domaines = domainesDeLEspace(espaceActif, true).filter(
+    (d) => (!estMasque(d.code) || d.code === domaineActif) && (d.perso || !natures || natures.includes(d.nature)),
+  );
+  const categoriesVisibles = categoriesDuDomaine(domaineActif, espaceActif, true).filter((c) => !estMasque(c.code) || c.code === valeur);
 
   const fermer = () => {
     setCreation(null);
@@ -92,7 +97,7 @@ export function ChoixCategorie({ valeur, onChange, natures }: Props) {
         <PastilleAjout libelle={t('Nouveau domaine')} onPress={() => setCreation('domaine')} />
       </View>
       <View style={[styles.choix, { marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: couleurs.bordure }]}>
-        {categoriesDuDomaine(domaineActif, espaceActif).map((c) => {
+        {categoriesVisibles.map((c) => {
           const actif = c.code === valeur;
           return (
             <Pressable key={c.code} onPress={() => onChange(c.code)} style={[styles.pastille, actif && styles.pastilleActive]}>

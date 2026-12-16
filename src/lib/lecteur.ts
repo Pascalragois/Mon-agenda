@@ -140,7 +140,7 @@ function categorieDe(nature: Extraction['nature'], bas: string, espace: Espace):
         );
   }
   if (nature === 'rendez_vous') {
-    return pro ? 'DIV-AUT' : premier(bas, [[/docteur|\bdr\b|medecin|dentiste|consultation/, 'SAN-RDV']], 'DIV-AUT');
+    return pro ? premier(bas, [[/client|prospect/, 'CLI-RDV']], 'PRJ-REU') : premier(bas, [[/docteur|\bdr\b|medecin|dentiste|consultation/, 'SAN-RDV']], 'DIV-AUT');
   }
   if (nature === 'rappel') {
     return pro
@@ -148,8 +148,13 @@ function categorieDe(nature: Extraction['nature'], bas: string, espace: Espace):
           bas,
           [
             [/note de frais/, 'RHA-FRA'],
+            [/devis|relance/, 'CLI-DEV'],
             [/formation/, 'RHA-FOR'],
             [/conges|absence/, 'RHA-CON'],
+            [/facture.*(payer|regler)|a payer/, 'FOU-FAC'],
+            [/facture/, 'CLI-FAC'],
+            [/livrable/, 'PRJ-LIV'],
+            [/reunion/, 'PRJ-REU'],
           ],
           'DIV-AUT',
         )

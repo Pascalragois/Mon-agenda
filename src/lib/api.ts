@@ -3,7 +3,7 @@ import { consentementAJour } from './consentement';
 import { lireTexte } from './lecteur';
 import { lectureSurAppareilDisponible, lireImageSurAppareil, lirePdfSurAppareil } from './ocr';
 import { dateLimiteResiliation } from './contrats';
-import { dansEspace, domaine, toutesLesCategories, type Espace } from './nomenclature';
+import { dansEspace, domaine, estMasque, toutesLesCategories, type Espace } from './nomenclature';
 import { controleVehicule } from './controles';
 import { t } from './i18n';
 import type { Alerte, Contrat, Extraction, Profil } from './types';
@@ -98,6 +98,8 @@ async function analyserEnLigne(source: SourceAnalyse, espace: Espace) {
         .map((c) => ({ code: c.code, libelle: c.libelle, domaine: domaine(c.code).libelle })),
     }),
   });
+  // Rubrique masquée par l'utilisateur : la fiche va dans Divers (il pourra la ranger autrement)
+  if (estMasque(extraction.categorie)) return { ...extraction, categorie: 'DIV-AUT' };
   return extraction;
 }
 

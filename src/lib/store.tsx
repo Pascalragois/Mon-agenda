@@ -50,7 +50,7 @@ import { oublierParticipations, retirerLeads } from './api';
 import { genererCle } from './chiffrement';
 import { supprimerFichier } from './documents';
 import { definirLangue, t } from './i18n';
-import { definirPersonnalisees, espacesDuCompte, type Categorie, type Domaine, type Espace } from './nomenclature';
+import { definirMasques, definirPersonnalisees, MASQUES_PAR_DEFAUT, espacesDuCompte, type Categorie, type Domaine, type Espace } from './nomenclature';
 import type { Alerte, Brouillon, Contrat, DocumentJoint, Societe, Donnees, EquipeLocale, EtatMission, MissionLocale, Profil, RendezVous, TypeFiche } from './types';
 
 const CLE = 'mon-agenda/donnees/v1';
@@ -116,6 +116,7 @@ function normaliser(brut: Partial<Donnees>): Donnees {
   donnees.contrats = ranger(donnees.contrats);
   if (donnees.famille) donnees.famille = AVEC_SERVICES(donnees.famille);
   definirPersonnalisees(donnees.domainesPerso, donnees.categoriesPerso);
+  definirMasques(donnees.masques);
   return donnees;
 }
 
@@ -156,6 +157,8 @@ type Store = Donnees & {
   setNouveaute: (n: Nouveaute | null) => void;
   enregistrerProfil: (p: Profil) => Promise<void>;
   enregistrerNomenclature: (domaines: Domaine[], categories: Categorie[]) => Promise<void>;
+  /** Masque ou réaffiche un domaine ou une catégorie. */
+  basculerMasque: (code: string) => Promise<void>;
   changerEspace: (e: Espace) => Promise<void>;
   enregistrerRendezVous: (rdv: RendezVous) => Promise<void>;
   supprimerRendezVous: (id: string) => Promise<void>;
@@ -385,6 +388,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const sauver = useCallback(async (suivant: Donnees) => {
     ref.current = suivant;
     definirPersonnalisees(suivant.domainesPerso, suivant.categoriesPerso);
+    definirMasques(suivant.masques);
     setDonnees(suivant);
     await AsyncStorage.setItem(CLE, JSON.stringify(suivant));
     if (etatSauvegarde.current) {
@@ -920,6 +924,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [sauver],
   );
 
+  const basculerMasque = useCallback(
+    async (code: string) => {
+      const actuels = ref.current.masques ?? MASQUES_PAR_DEFAUT;
+      await sauver({ ...ref.current, masques: actuels.includes(code) ? actuels.filter((x) => x !== code) : [...actuels, code] });
+    },
+    [sauver],
+  );
+
   const changerEspace = useCallback(
     async (espaceActif: Espace) => {
       await sauver({ ...ref.current, espaceActif: espaceAutorise(espaceActif, ref.current.profil) });
@@ -1104,6 +1116,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       await AsyncStorage.removeItem(CLE);
       ref.current = normaliser({});
       definirPersonnalisees([], []);
+      definirMasques(null);
       setDonnees(ref.current);
       return problemes;
     },
@@ -1142,6 +1155,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setNouveaute,
       enregistrerProfil,
       enregistrerNomenclature,
+      basculerMasque,
       changerEspace,
       enregistrerRendezVous,
       supprimerRendezVous,
@@ -1186,6 +1200,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       nouveaute,
       enregistrerProfil,
       enregistrerNomenclature,
+      basculerMasque,
       changerEspace,
       enregistrerRendezVous,
       supprimerRendezVous,

@@ -62,10 +62,9 @@ const DOMAINES_BASE: Domaine[] = [
   { code: 'ACH', libelle: tx('Achats & garanties'), icone: 'receipt-outline', couleur: '#9333EA', nature: 'rappel' },
   { code: 'ADM', libelle: tx('Administratif'), icone: 'folder-open-outline', couleur: '#64748B', nature: 'rappel', espaces: ['perso'] },
   // Espace professionnel
-  // Clients et projets : le logiciel métier de l'entreprise s'en charge. Plus proposés (espaces vides),
-  // gardés pour afficher les fiches déjà enregistrées.
-  { code: 'CLI', libelle: tx('Clients & prospects'), icone: 'people-outline', couleur: '#0F766E', nature: 'rappel', espaces: [] },
-  { code: 'PRJ', libelle: tx('Projets & tâches'), icone: 'checkbox-outline', couleur: '#4F46E5', nature: 'rappel', espaces: [] },
+  // Clients et projets : le logiciel métier de l'entreprise s'en charge souvent : masqués par défaut (MASQUES_PAR_DEFAUT)
+  { code: 'CLI', libelle: tx('Clients & prospects'), icone: 'people-outline', couleur: '#0F766E', nature: 'rappel', espaces: ['pro'] },
+  { code: 'PRJ', libelle: tx('Projets & tâches'), icone: 'checkbox-outline', couleur: '#4F46E5', nature: 'rappel', espaces: ['pro'] },
   { code: 'EVP', libelle: tx('Événements pro'), icone: 'mic-outline', couleur: '#BE185D', nature: 'evenement', espaces: ['pro'] },
   { code: 'RHA', libelle: tx('RH & administratif'), icone: 'id-card-outline', couleur: '#B45309', nature: 'rappel', espaces: ['pro'] },
   { code: 'DEP', libelle: tx('Déplacements'), icone: 'airplane-outline', couleur: '#0369A1', nature: 'rappel', espaces: ['pro'] },
@@ -173,7 +172,7 @@ const CATEGORIES_BASE: Categorie[] = [
   c('FOU-MAT', tx('Maintenance / matériel'), true),
   c('FOU-LOC', tx('Location / leasing matériel'), true),
   c('FOU-PRE', tx('Prestataire / sous-traitant')),
-  { ...c('FOU-FAC', tx('Facture fournisseur à payer')), espaces: [] },
+  c('FOU-FAC', tx('Facture fournisseur à payer')),
 
   c('SAN-RDV', tx('Rendez-vous médical')),
   c('SAN-VAC', tx('Vaccin / suivi')),
@@ -212,13 +211,29 @@ export function domainesAvecOffres(espaces: Espace[]): Domaine[] {
   ).map(traduit);
 }
 
+/**
+ * Domaines et catégories masqués par l'utilisateur pour alléger les choix (les fiches existantes restent intactes).
+ * Sans réglage enregistré : ce que le logiciel métier d'une entreprise gère déjà (clients, projets, factures).
+ */
+export const MASQUES_PAR_DEFAUT = ['CLI', 'PRJ', 'FOU-FAC'];
+let masques: string[] = MASQUES_PAR_DEFAUT;
+
+export function definirMasques(m?: string[] | null) {
+  masques = m ?? MASQUES_PAR_DEFAUT;
+}
+
+/** Domaine (code DOM) ou catégorie (code DOM-CAT) masqué, directement ou par son domaine. */
+export function estMasque(code: string) {
+  return masques.includes(code) || masques.includes(code.split('-')[0]);
+}
+
 /** Codes de base (stables) : utilisés par le serveur pour valider les leads. */
 export const CODES_CATEGORIES = CATEGORIES_BASE.map((x) => x.code) as [string, ...string[]];
 
 /** Codes de base proposés dans un espace (pour la lecture automatique). */
 export function codesDeLEspace(espace: Espace) {
   const domaines = DOMAINES_BASE.filter((d) => dansEspace(d, espace)).map((d) => d.code);
-  return CATEGORIES_BASE.filter((c) => domaines.includes(c.domaine) && categorieDansEspace(c, espace)).map((c) => c.code) as [string, ...string[]];
+  return CATEGORIES_BASE.filter((c) => domaines.includes(c.domaine) && categorieDansEspace(c, espace) && !estMasque(c.code)).map((c) => c.code) as [string, ...string[]];
 }
 
 /** La catégorie est-elle proposée dans cet espace ? */
@@ -240,8 +255,9 @@ export function dansEspace(d: Domaine, espace: Espace) {
   return !d.espaces || d.espaces.includes(espace);
 }
 
-export function domainesDeLEspace(espace: Espace): Domaine[] {
-  return tousLesDomaines().filter((d) => dansEspace(d, espace));
+/** Domaines proposés dans l'espace ; avecMasques : y compris ceux que l'utilisateur a masqués. */
+export function domainesDeLEspace(espace: Espace, avecMasques = false): Domaine[] {
+  return tousLesDomaines().filter((d) => dansEspace(d, espace) && (avecMasques || !estMasque(d.code)));
 }
 
 export function tousLesDomaines(): Domaine[] {
@@ -262,8 +278,10 @@ export function domaine(code?: string | null): Domaine {
   return traduit([...DOMAINES_BASE, ...domainesPerso].find((x) => x.code === d) ?? DOMAINES_BASE[DOMAINES_BASE.length - 1]);
 }
 
-export function categoriesDuDomaine(codeDomaine: string, espace?: Espace) {
-  return toutesLesCategories().filter((x) => x.domaine === codeDomaine && (!espace || categorieDansEspace(x, espace)));
+export function categoriesDuDomaine(codeDomaine: string, espace?: Espace, avecMasques = false) {
+  return toutesLesCategories().filter(
+    (x) => x.domaine === codeDomaine && (!espace || categorieDansEspace(x, espace)) && (avecMasques || !masques.includes(x.code)),
+  );
 }
 
 const sansAccents = (s: string) =>
@@ -311,7 +329,7 @@ export const ICONES_PERSO = [
 
 /** Texte compact injecté dans le prompt d'extraction (toujours en français, langue du prompt). */
 export function nomenclatureTexte(espace?: Espace) {
-  const propose = (x: { espaces?: Espace[] }) => (espace ? !x.espaces || x.espaces.includes(espace) : x.espaces?.length !== 0);
+  const propose = (x: { code: string; espaces?: Espace[] }) => (!espace || !x.espaces || x.espaces.includes(espace)) && !estMasque(x.code);
   return DOMAINES_BASE.filter(propose).map(
     (d) => `${d.code} ${d.libelle}: ` + CATEGORIES_BASE.filter((x) => x.domaine === d.code && propose(x)).map((x) => `${x.code} (${x.libelle})`).join(', '),
   ).join('\n');
