@@ -22,7 +22,7 @@ import { domainesAcceptes, offresAcceptees, profilComplet, texteConsentement } f
 import { changerDomainesOffres, synchroniserLeadControle } from '@/lib/offres';
 import { alerteDepuisBrouillon } from '@/lib/brouillon';
 import { joursRestants } from '@/lib/conformite';
-import { reglePapier } from '@/lib/papiers';
+import { rappelPapierMinutes, reglePapier } from '@/lib/papiers';
 import { demandeDevis, estControle, libellePeriodicite, numeroAppel, PERIODICITES_CONTROLE, regleControle } from '@/lib/controles';
 import { ajouterAuCalendrier, lienEtNotes } from '@/lib/calendrier';
 import { formatDate } from '@/lib/dates';
@@ -57,7 +57,13 @@ export default function FormulaireAlerte() {
   const [idNouveau] = useState(() => depart.id); // identifiant stable d'une nouvelle fiche
 
   const [titre, setTitre] = useState(depart.titre);
-  const [date, setDate] = useState(new Date(depart.date));
+  const [date, setDateBrute] = useState(new Date(depart.date));
+  // Document non lu : la date proposée (demain) n'est qu'un exemple tant qu'on ne l'a pas changée
+  const [dateALire, setDateALire] = useState(!existant && brouillon?.extraction.moteur === 'aucun');
+  const setDate = (d: Date) => {
+    setDateBrute(d);
+    setDateALire(false);
+  };
   const [priorite, setPriorite] = useState<Priorite>(depart.priorite);
   const [rappel, setRappel] = useState(depart.rappelMinutes ?? 0);
   const [notes, setNotes] = useState(depart.notes);
@@ -108,6 +114,9 @@ export default function FormulaireAlerte() {
     const r = regleControle(code);
     if (r && (!periodicite || regleControle(categorie)?.periodiciteMois === periodicite)) setPeriodicite(r.periodiciteMois);
     if (!r) setPeriodicite(null);
+    // Papier d'identité, garantie : prévenir assez tôt (6 mois avant pour un passeport…)
+    const p = reglePapier(code);
+    if (p && !existant) setRappel(rappelPapierMinutes(p, date));
   };
 
   const construire = (): Alerte => ({
@@ -321,6 +330,13 @@ export default function FormulaireAlerte() {
         valeur={date}
         onChange={setDate}
       />
+      {dateALire && (
+        <Text style={{ color: couleurs.danger, paddingHorizontal: 4, marginTop: -8 }}>
+          {papier?.categorie.startsWith('ADM')
+            ? t('Date non lue sur le document : recopiez la date d’expiration (en bas de la page photo du passeport, ou au dos de la carte).')
+            : t('Date non lue sur le document : indiquez-la.')}
+        </Text>
+      )}
       <ChoixRappel
         echeance={date}
         valeur={new Date(date.getTime() - rappel * 60000)}

@@ -65,6 +65,10 @@ export function trouverDates(texte: string, aujourdhui: Date): DateTrouvee[] {
   for (const m of bas.matchAll(/\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})\b/g)) {
     ajouter(m.index!, m.index! + m[0].length, +m[1], +m[2] - 1, +m[3]);
   }
+  // Passeport, carte d'identité : « 17 11 2035 »
+  for (const m of bas.matchAll(/(?<!\d ?)(\d{2}) (\d{2}) ((?:19|20)\d{2})\b/g)) {
+    ajouter(m.index!, m.index! + m[0].length, +m[1], +m[2] - 1, +m[3]);
+  }
   const mois = MOIS.join('|');
   for (const m of bas.matchAll(new RegExp(`\\b(1er|\\d{1,2})\\s+(${mois})\\b(?:\\s+(\\d{4}))?`, 'g'))) {
     ajouter(m.index!, m.index! + m[0].length, m[1] === '1er' ? 1 : +m[1], MOIS.indexOf(m[2]), m[3] ? +m[3] : null);
@@ -340,6 +344,23 @@ function lireControle(texte: string, bas: string, aujourdhui: Date, aujourdhuiIS
 }
 
 /**
+ * Bande lisible par machine (MRZ) au bas d'un passeport ou d'une carte d'identité récente :
+ * … AAMMJJ (naissance) + clé + sexe + AAMMJJ (expiration) + clé. Plus fiable que la zone visuelle.
+ */
+export function expirationMrz(texte: string): Date | null {
+  const lignes = texte.toUpperCase().replace(/[ \t]/g, '').replace(/«/g, '<<').split(/\n/);
+  for (const l of lignes) {
+    // Passeport (TD3) : numéro (9) clé, pays (3), naissance, clé, sexe, expiration, clé ; carte (TD1) : naissance, clé, sexe, expiration
+    const m = l.match(/[A-Z0-9<]{9}\d[A-Z<]{3}(\d{6})\d[MFX<](\d{6})\d/) ?? l.match(/^(\d{6})\d[MFX<](\d{6})\d[A-Z<]{3}/);
+    if (!m) continue;
+    const [aa, mm, jj] = [+m[2].slice(0, 2), +m[2].slice(2, 4), +m[2].slice(4, 6)];
+    if (mm < 1 || mm > 12 || jj < 1 || jj > 31) continue;
+    return new Date(2000 + aa, mm - 1, jj, 9, 0, 0, 0);
+  }
+  return null;
+}
+
+/**
  * Papier d'identité (date d'expiration) ou achat (fin de garantie, fin du délai de rétractation).
  * Si seule la date de délivrance ou d'achat figure, l'expiration est calculée avec la durée habituelle.
  */
@@ -360,7 +381,7 @@ function lirePapier(texte: string, bas: string, aujourdhui: Date, espace: Espace
   const utiles = dates.filter((d) => d.role !== 'naissance');
   const lue = (r: string) => utiles.find((d) => d.role === r)?.date ?? null;
   let depart = lue('depart');
-  let expiration = lue('expiration');
+  let expiration = lue('expiration') ?? expirationMrz(texte);
   // Une seule date sans indice : dans le futur, c'est l'expiration ; dans le passé, la délivrance ou l'achat
   const autre = utiles.find((d) => d.role === 'autre')?.date ?? null;
   if (!expiration && !depart && autre) {
@@ -457,7 +478,7 @@ export function lireTexte(texte: string, aujourdhuiISO: string, espace: Espace =
   const bas = sansAccents(texte).toLowerCase();
   const ctl = reconnaitreControle(bas);
   if (ctl) return lireControle(texte, bas, aujourdhui, aujourdhuiISO, ctl);
-  const papier = reconnaitrePapier(bas);
+  const papier = reconnaitrePapier(bas) ?? (/^p<[a-z<]{3}/m.test(bas.replace(/[ \t]/g, '')) && expirationMrz(texte) ? reconnaitrePapier('passeport') : null);
   if (papier) return lirePapier(texte, bas, aujourdhui, espace, papier);
   const fournisseur = reconnaitreFournisseur(texte);
   let nature = natureDe(bas, !!fournisseur);

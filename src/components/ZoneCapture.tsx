@@ -4,7 +4,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, AppState, Platform, Pressable, Text, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { couleurs } from '@/components/theme';
 import { analyserDocument, type SourceAnalyse } from '@/lib/api';
@@ -70,6 +70,8 @@ export function ZoneCapture({
   const arreter = useRef<(() => void) | null>(null);
   const champ = useRef<React.ComponentRef<typeof TextInput>>(null);
   const couleur = ESPACES[espaceActif].couleur;
+  // Écran étroit : l'exemple du champ vide tient sur 3 lignes
+  const etroit = useWindowDimensions().width < 600;
 
   const lire = async (source: SourceAnalyse, document: DocumentJoint | null) => {
     setEnCours(true);
@@ -199,12 +201,12 @@ export function ZoneCapture({
       champ.current?.focus();
       setAstuce(
         Platform.OS === 'web'
-          ? t('Ce navigateur ne propose pas la dictée : tapez votre phrase, par exemple « Dentiste mardi à 15h ».')
-          : t('Touchez le micro 🎤 du clavier et dites par exemple « Dentiste mardi à 15h ».'),
+          ? t('Ce navigateur ne propose pas la dictée : tapez votre phrase, par exemple « Forfait mobile Free jusqu’au 15 mars ».')
+          : t('Touchez le micro 🎤 du clavier et dites par exemple « Assurance auto à résilier avant le 1er mars ».'),
       );
       return;
     }
-    setAstuce(t('Parlez : « Dentiste mardi à 15h », « rappelle-moi de payer la cantine demain »…'));
+    setAstuce(t('Parlez : « Assurance auto à résilier avant le 1er mars », « passeport valable jusqu’au 17 novembre 2035 »…'));
     setEcoute(true);
     arreter.current = ecouter({
       partiel: setTexte,
@@ -248,10 +250,10 @@ export function ZoneCapture({
           accessibilityLabel={t('Texte du document')}
           value={texte}
           onChangeText={setTexte}
-          placeholder={t('Collez un document ou tapez « Dentiste mardi 15h »')}
+          placeholder={t('Collez un contrat, un e-mail… ou tapez « Forfait mobile Free jusqu’au 15 mars »')}
           placeholderTextColor={couleurs.texteDoux}
           multiline
-          style={{ flex: 1, fontSize: 16, color: couleurs.texte, minHeight: 40, maxHeight: 140, paddingVertical: 9 }}
+          style={{ flex: 1, fontSize: 16, color: couleurs.texte, minHeight: texte || !etroit ? 40 : 84, maxHeight: 140, paddingVertical: 9 }}
           onSubmitEditing={() => lireTexte(texte)}
         />
         <Pressable

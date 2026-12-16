@@ -1,5 +1,5 @@
 import { t } from './i18n';
-import { reglePapier, rappelPapierMinutes } from './papiers';
+import { reconnaitrePapier, reglePapier, rappelPapierMinutes } from './papiers';
 import { ajouterMois, estControle, regleControle } from './controles';
 import { depuisDateExtraite, joursAvant, nouvelId } from './dates';
 import type { Alerte, Brouillon, Contrat, Espace, Extraction, RendezVous } from './types';
@@ -10,9 +10,11 @@ import type { Alerte, Brouillon, Contrat, Espace, Extraction, RendezVous } from 
  */
 export function extractionACompleter(nomFichier: string, raison: string, espace: Espace): Extraction {
   const nom = nomFichier.replace(/\.[a-z0-9]{2,4}$/i, '').trim();
+  // « passeport pascal.jpeg », « permis.pdf » : le nom du fichier suffit à choisir la catégorie
+  const papier = reconnaitrePapier(nom.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
   return {
     nature: 'rappel',
-    categorie: espace === 'pro' ? 'PRJ-TAC' : 'DIV-AUT',
+    categorie: papier?.categorie ?? (espace === 'pro' ? 'PRJ-TAC' : 'DIV-AUT'),
     // Les noms génériques des photos (IMG_1234, Photo) ne font pas un bon titre
     titre: /^(img|image|photo|scan|dsc|pxl)[\s_-]?\d*$/i.test(nom) ? '' : nom,
     resume: '',
@@ -100,7 +102,7 @@ export function alerteDepuisBrouillon(brouillon: Brouillon | null, espace: Espac
     // Contrôle : prévenir 1 mois avant pour prendre rendez-vous ; autre document scanné : la veille ;
     // alerte saisie à la main : à l'heure indiquée
     // Papier d'identité, garantie : assez tôt pour faire la démarche (6 mois avant pour un passeport…)
-    rappelMinutes: ctl ? rappelUnMoisAvant(date) : papier && e?.date ? rappelPapierMinutes(papier, date) : e ? 1440 : 0,
+    rappelMinutes: ctl ? rappelUnMoisAvant(date) : papier && e ? rappelPapierMinutes(papier, date) : e ? 1440 : 0,
     ...(e && estControle(e.categorie)
       ? {
           periodiciteMois: ctl?.periodicite_mois ?? regleControle(e.categorie)?.periodiciteMois ?? 12,
