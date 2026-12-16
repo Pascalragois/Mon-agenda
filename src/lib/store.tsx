@@ -136,6 +136,8 @@ function espaceAutorise(e: Espace, p: Profil): Espace {
 }
 
 /** Éléments de l'espace (les données d'avant les espaces sont rangées en Perso). */
+export type Nouveaute = { route: string; misAJour?: boolean };
+
 export const espaceDe = (x: { espace?: Espace }): Espace => x.espace ?? 'perso';
 
 type Store = Donnees & {
@@ -149,9 +151,9 @@ type Store = Donnees & {
   /** Message bref affiché sur l'accueil après un enregistrement (« ajouté à votre agenda »). */
   annonce: string | null;
   setAnnonce: (a: string | null) => void;
-  /** Adresse de la dernière fiche créée (/alerte/…), montrée en haut de l'accueil. */
-  nouveaute: string | null;
-  setNouveaute: (n: string | null) => void;
+  /** Dernière fiche créée ou mise à jour (/alerte/…), montrée en haut de l'accueil. */
+  nouveaute: Nouveaute | null;
+  setNouveaute: (n: Nouveaute | null) => void;
   enregistrerProfil: (p: Profil) => Promise<void>;
   enregistrerNomenclature: (domaines: Domaine[], categories: Categorie[]) => Promise<void>;
   changerEspace: (e: Espace) => Promise<void>;
@@ -339,7 +341,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [pret, setPret] = useState(false);
   const [brouillon, setBrouillon] = useState<Brouillon | null>(null);
   const [annonce, setAnnonce] = useState<string | null>(null);
-  const [nouveaute, setNouveaute] = useState<string | null>(null);
+  const [nouveaute, setNouveaute] = useState<Nouveaute | null>(null);
   // Copie synchrone des données, pour enchaîner les mises à jour sans attendre un rendu
   const ref = useRef(VIDE);
   const synchroEnCours = useRef(false);
@@ -681,7 +683,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     async (r: RendezVous) => {
       const neuve = !ref.current.rendezVous.some((x) => x.id === r.id);
       await enregistrerFiche('rdv', r);
-      if (neuve) setNouveaute(`/rendez-vous/${r.id}`);
+      if (neuve) setNouveaute({ route: `/rendez-vous/${r.id}` });
     },
     [enregistrerFiche],
   );
@@ -690,7 +692,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     async (a: Alerte) => {
       const neuve = !ref.current.alertes.some((x) => x.id === a.id);
       await enregistrerFiche('alerte', a);
-      if (neuve) setNouveaute(`/alerte/${a.id}`);
+      if (neuve) setNouveaute({ route: `/alerte/${a.id}` });
     },
     [enregistrerFiche],
   );
@@ -699,7 +701,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     async (c: Contrat) => {
       const neuve = !ref.current.contrats.some((x) => x.id === c.id);
       await enregistrerFiche('contrat', c);
-      if (neuve) setNouveaute(`/contrat/${c.id}`);
+      if (neuve) setNouveaute({ route: `/contrat/${c.id}` });
     },
     [enregistrerFiche],
   );

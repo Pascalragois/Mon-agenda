@@ -42,12 +42,12 @@ function LigneAgenda({ e, duJour = false }: { e: ElementAgenda; duJour?: boolean
 }
 
 /** La fiche qu'on vient d'ajouter, en haut de l'accueil : on voit tout de suite l'échéance et le rappel. */
-function CarteNouveaute({ e, rappel, onFermer }: { e: ElementAgenda; rappel: string | null; onFermer: () => void }) {
+function CarteNouveaute({ e, rappel, misAJour, onFermer }: { e: ElementAgenda; rappel: string | null; misAJour?: boolean; onFermer: () => void }) {
   return (
     <Carte accent={couleurs.succes} onPress={() => router.push(e.route)}>
       <View style={styles.ligne}>
         <Ionicons name="checkmark-circle" size={22} color={couleurs.succes} />
-        <Text style={[styles.carteSousTitre, { flex: 1, color: couleurs.succes, fontWeight: '700' }]}>{t('Ajouté à vos rappels')}</Text>
+        <Text style={[styles.carteSousTitre, { flex: 1, color: couleurs.succes, fontWeight: '700' }]}>{misAJour ? t('Rappel mis à jour') : t('Ajouté à vos rappels')}</Text>
         <Pressable onPress={onFermer} hitSlop={12} accessibilityRole="button" accessibilityLabel={t('Fermer')}>
           <Ionicons name="close" size={20} color={couleurs.texteDoux} />
         </Pressable>
@@ -85,7 +85,7 @@ export default function Accueil() {
     .slice(0, 3);
   const enRetard = jour.enRetard.length;
   // Dernière fiche ajoutée (dans l'espace affiché) et le moment du rappel
-  const nouvelle = nouveaute ? elementsAgenda(rendezVous, alertes, contrats).find((x) => x.route === nouveaute) : undefined;
+  const nouvelle = nouveaute ? elementsAgenda(rendezVous, alertes, contrats).find((x) => x.route === nouveaute.route) : undefined;
   const source = nouvelle && (nouvelle.type === 'alerte' ? alertes : nouvelle.type === 'rdv' ? rendezVous : []).find((x) => nouvelle.route.endsWith(`/${x.id}`));
   const quand = source && 'rappelMinutes' in source && source.rappelMinutes != null ? new Date(new Date(source.date).getTime() - source.rappelMinutes * 60000) : null;
   const rappelNouvelle = quand && quand > maintenant ? formatDateHeure(quand.toISOString()) : null;
@@ -120,7 +120,7 @@ export default function Accueil() {
       )}
       <ZoneCapture />
 
-      {nouvelle && <CarteNouveaute e={nouvelle} rappel={rappelNouvelle} onFermer={() => setNouveaute(null)} />}
+      {nouvelle && <CarteNouveaute e={nouvelle} rappel={rappelNouvelle} misAJour={nouveaute?.misAJour} onFermer={() => setNouveaute(null)} />}
 
       {annonce && !nouvelle && (
         <Carte accent={couleurs.succes}>

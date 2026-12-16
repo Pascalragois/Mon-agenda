@@ -4,6 +4,7 @@ import { Redirect, router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 
+import { AvertissementDoublons } from '@/components/Doublons';
 import { PastilleCategorie } from '@/components/ChoixCategorie';
 import { ChoixRappel, PRESETS_ALERTE, PRESETS_CONTRAT, PRESETS_CONTROLE, rappelContratParDefaut } from '@/components/ChoixRappel';
 import { BandeauEspace } from '@/components/SelecteurEspace';
@@ -18,6 +19,7 @@ import { t, tx } from '@/lib/i18n';
 import { categorie as infoCategorie, domaine } from '@/lib/nomenclature';
 import { synchroniserLead, synchroniserLeadControle } from '@/lib/offres';
 import { retour } from '@/lib/navigation';
+import { alertesSemblables, contratsSemblables, fusionner, rendezVousSemblables } from '@/lib/doublons';
 import { useStore } from '@/lib/store';
 
 type Icone = keyof typeof Ionicons.glyphMap;
@@ -44,7 +46,7 @@ function texteDate(categorie: string | undefined, nature: string | undefined, da
 }
 
 export default function Resultat() {
-  const { tout, brouillon, setBrouillon, setAnnonce, espaceActif, equipeDe, societeActive, societes, espaces, profil, enregistrerContrat, enregistrerAlerte, enregistrerRendezVous } = useStore();
+  const { tout, brouillon, setBrouillon, setAnnonce, espaceActif, equipeDe, societeActive, societes, espaces, profil, enregistrerContrat, enregistrerAlerte, enregistrerRendezVous, supprimerAlerte, supprimerContrat, supprimerRendezVous, setNouveaute } = useStore();
   const versFormulaire = useRef(false);
   const [enCours, setEnCours] = useState(false);
   // Date du rappel choisie par l'utilisateur (null = proposée par l'app)
@@ -72,6 +74,10 @@ export default function Resultat() {
   let choixRappel: { echeance: Date; valeur: Date; presets: typeof PRESETS_CONTRAT; libelle: string } | null = null;
   let enregistrer: () => Promise<void>;
   let cible: '/contrat/nouveau' | '/alerte/nouveau' | '/rendez-vous/nouveau';
+  // Fiches déjà enregistrées qui semblent être la même (passeport lu deux fois…)
+  let doublons: { titre: string; date: string | null }[] = [];
+  let mettreAJour: (() => Promise<string>) | null = null;
+  let libelleMaj = '';
 
   if (e.nature === 'contrat') {
     const c = { ...contratDepuisBrouillon(brouillon, espaceActif, true), ...affectation };
@@ -95,6 +101,19 @@ export default function Resultat() {
       await enregistrerContrat(c);
       await synchroniserLead(c, undefined, profil);
     };
+    const semblables = contratsSemblables(c, tout.contrats);
+    if (semblables.length) {
+      doublons = semblables.map((x) => ({ titre: x.nom, date: x.dateFin }));
+      libelleMaj = t('Mettre à jour le contrat existant');
+      mettreAJour = async () => {
+        const [garde, ...autres] = semblables;
+        const maj = fusionner(autres.reduce((acc, x) => fusionner(acc, x), garde), c);
+        await enregistrerContrat(maj);
+        await synchroniserLead(maj, garde, profil);
+        for (const x of autres) await supprimerContrat(x.id);
+        return `/contrat/${maj.id}`;
+      };
+    }
   } else if (e.nature === 'rendez_vous') {
     const r = { ...rendezVousDepuisBrouillon(brouillon, espaceActif), ...affectation };
     cible = '/rendez-vous/nouveau';
@@ -104,6 +123,18 @@ export default function Resultat() {
       { icone: 'notifications-outline', texte: t('Rappel 30 minutes avant') },
     ];
     enregistrer = () => enregistrerRendezVous(r);
+    const semblables = rendezVousSemblables(r, tout.rendezVous);
+    if (semblables.length) {
+      doublons = semblables.map((x) => ({ titre: x.titre, date: x.date }));
+      libelleMaj = t('Mettre à jour le rendez-vous existant');
+      mettreAJour = async () => {
+        const [garde, ...autres] = semblables;
+        const maj = fusionner(autres.reduce((acc, x) => fusionner(acc, x), garde), r);
+        await enregistrerRendezVous(maj);
+        for (const x of autres) await supprimerRendezVous(x.id);
+        return `/rendez-vous/${maj.id}`;
+      };
+    }
   } else {
     const a = { ...alerteDepuisBrouillon(brouillon, espaceActif), ...affectation };
     const echeance = new Date(a.date);
@@ -124,6 +155,18 @@ export default function Resultat() {
       { icone: 'notifications-outline', texte: t('Je vous préviens le {date}', { date: formatDateHeure(quand.toISOString()) }) },
     ];
     enregistrer = () => enregistrerAlerte(a);
+    const semblables = alertesSemblables(a, tout.alertes);
+    if (semblables.length) {
+      doublons = semblables.map((x) => ({ titre: x.titre, date: x.date }));
+      libelleMaj = t("Mettre à jour l'alerte existante");
+      mettreAJour = async () => {
+        const [garde, ...autres] = semblables;
+        const maj = fusionner(autres.reduce((acc, x) => fusionner(acc, x), garde), a);
+        await enregistrerAlerte(maj);
+        for (const x of autres) await supprimerAlerte(x.id);
+        return `/alerte/${maj.id}`;
+      };
+    }
     if (controle) {
       // Offres d'organismes concurrents si l'utilisateur les accepte pour ce domaine
       a.recevoirOffres = infoCategorie(a.categorie).comparable && offresAcceptees(profil, a.categorie);
@@ -205,6 +248,15 @@ export default function Resultat() {
     retour();
   };
 
+  const validerMaj = async () => {
+    if (!mettreAJour) return;
+    setEnCours(true);
+    const route = await mettreAJour();
+    setBrouillon(null);
+    setNouveaute({ route, misAJour: true });
+    retour();
+  };
+
   return (
     <ScrollView style={styles.ecran} contentContainerStyle={styles.liste}>
       {espaces.length > 1 && <BandeauEspace espace={espaceActif} />}
@@ -250,7 +302,14 @@ export default function Resultat() {
           ))}
         </Carte>
       )}
-      <Bouton label={enCours ? t('Enregistrement…') : t('Enregistrer et me prévenir')} onPress={valider} desactive={enCours} />
+      <AvertissementDoublons doublons={doublons} />
+      {mettreAJour && <Bouton label={enCours ? t('Enregistrement…') : libelleMaj} onPress={validerMaj} desactive={enCours} />}
+      <Bouton
+        label={enCours ? t('Enregistrement…') : doublons.length ? t('Enregistrer quand même') : t('Enregistrer et me prévenir')}
+        variante={doublons.length ? 'secondaire' : undefined}
+        onPress={valider}
+        desactive={enCours}
+      />
       <Bouton
         label={t("Modifier avant d'enregistrer")}
         variante="secondaire"

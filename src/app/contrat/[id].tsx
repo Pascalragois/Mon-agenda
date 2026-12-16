@@ -26,6 +26,8 @@ import { changerDomainesOffres, synchroniserLead } from '@/lib/offres';
 import { ExportAgenda } from '@/components/ExportAgenda';
 import { evenementContrat } from '@/lib/ics';
 import { retour } from '@/lib/navigation';
+import { AvertissementDoublons } from '@/components/Doublons';
+import { contratsSemblables, fusionner } from '@/lib/doublons';
 import { useStore } from '@/lib/store';
 import type { Contrat, DocumentJoint, Periodicite } from '@/lib/types';
 
@@ -37,7 +39,7 @@ function dansUnAn(d: Date) {
 
 export default function FormulaireContrat() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { tout, espaceActif, societeActive, societes, equipeDe, profil, brouillon, setBrouillon, enregistrerContrat, supprimerContrat, enregistrerProfil, enregistrerAlerte } = useStore();
+  const { tout, espaceActif, societeActive, societes, equipeDe, profil, brouillon, setBrouillon, enregistrerContrat, supprimerContrat, setNouveaute, enregistrerProfil, enregistrerAlerte } = useStore();
   const existant = tout.contrats.find((c) => c.id === id);
   const espace = existant?.espace ?? espaceActif;
   const [societeId, setSocieteId] = useState(existant?.societeId ?? societeActive ?? societes[0]?.id);
@@ -121,6 +123,18 @@ export default function FormulaireContrat() {
   };
   const limite = dateLimiteResiliation(brouillonContrat);
   const rappelEffectif = rappel ?? (limite ? rappelContratParDefaut(limite) : null);
+
+  // Nouveau contrat qui ressemble à un contrat déjà enregistré (même fournisseur…)
+  const semblables = existant || !nom.trim() ? [] : contratsSemblables(brouillonContrat, tout.contrats);
+  const mettreAJour = async () => {
+    const [garde, ...autres] = semblables;
+    const maj = fusionner(autres.reduce((acc, x) => fusionner(acc, x), garde), brouillonContrat);
+    await enregistrerContrat(maj);
+    await synchroniserLead(maj, garde, profil);
+    for (const x of autres) await supprimerContrat(x.id);
+    setNouveaute({ route: `/contrat/${maj.id}`, misAJour: true });
+    retour();
+  };
 
   const enregistrer = async () => {
     await enregistrerContrat(brouillonContrat);
@@ -308,7 +322,14 @@ export default function FormulaireContrat() {
           />
         </>
       )}
-      <Bouton label={t('Enregistrer')} onPress={enregistrer} desactive={!nom.trim() || !montantValide} />
+      <AvertissementDoublons doublons={semblables.map((x) => ({ titre: x.nom, date: x.dateFin }))} />
+      {semblables.length > 0 && <Bouton label={t('Mettre à jour le contrat existant')} onPress={mettreAJour} desactive={!montantValide} />}
+      <Bouton
+        label={semblables.length ? t('Enregistrer quand même') : t('Enregistrer')}
+        variante={semblables.length ? 'secondaire' : undefined}
+        onPress={enregistrer}
+        desactive={!nom.trim() || !montantValide}
+      />
       {existant && <Bouton label={t('Supprimer')} variante="danger" onPress={supprimer} />}
     </Formulaire>
   );

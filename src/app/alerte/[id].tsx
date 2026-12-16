@@ -33,12 +33,14 @@ import { categorie as infoCategorie, domaine } from '@/lib/nomenclature';
 import { ExportAgenda } from '@/components/ExportAgenda';
 import { evenementAlerte } from '@/lib/ics';
 import { retour } from '@/lib/navigation';
+import { AvertissementDoublons } from '@/components/Doublons';
+import { alertesSemblables, fusionner } from '@/lib/doublons';
 import { useStore } from '@/lib/store';
 import type { Alerte, DocumentJoint, Priorite } from '@/lib/types';
 
 export default function FormulaireAlerte() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { tout, espaceActif, societeActive, societes, equipeDe, profil, brouillon, setBrouillon, setAnnonce, enregistrerAlerte, supprimerAlerte, effectuerControle, enregistrerProfil, enregistrerContrat } = useStore();
+  const { tout, espaceActif, societeActive, societes, equipeDe, profil, brouillon, setBrouillon, setAnnonce, enregistrerAlerte, supprimerAlerte, effectuerControle, setNouveaute, enregistrerProfil, enregistrerContrat } = useStore();
   const existant = tout.alertes.find((a) => a.id === id);
   const espace = existant?.espace ?? espaceActif;
   const [societeId, setSocieteId] = useState(existant?.societeId ?? societeActive ?? societes[0]?.id);
@@ -187,6 +189,18 @@ export default function FormulaireAlerte() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Nouvelle fiche qui ressemble à une alerte déjà enregistrée (même passeport…)
+  const semblables = existant || !titre.trim() ? [] : alertesSemblables(construire(), tout.alertes);
+  const mettreAJour = async () => {
+    const [garde, ...autres] = semblables;
+    const maj = fusionner(autres.reduce((acc, x) => fusionner(acc, x), garde), construire());
+    await enregistrerAlerte(maj);
+    await synchroniserLeadControle(maj, garde, profil);
+    for (const x of autres) await supprimerAlerte(x.id);
+    setNouveaute({ route: `/alerte/${maj.id}`, misAJour: true });
+    retour();
+  };
 
   const enregistrer = async () => {
     const alerte = construire();
@@ -543,7 +557,14 @@ export default function FormulaireAlerte() {
         existant && <Interrupteur label={t('Terminée')} valeur={terminee} onChange={setTerminee} />
       )}
       {message && <Text style={{ color: couleurs.texteDoux, paddingHorizontal: 4 }}>{message}</Text>}
-      <Bouton label={t('Enregistrer')} onPress={enregistrer} desactive={!titre.trim()} />
+      <AvertissementDoublons doublons={semblables.map((x) => ({ titre: x.titre, date: x.date }))} />
+      {semblables.length > 0 && <Bouton label={t("Mettre à jour l'alerte existante")} onPress={mettreAJour} />}
+      <Bouton
+        label={semblables.length ? t('Enregistrer quand même') : t('Enregistrer')}
+        variante={semblables.length ? 'secondaire' : undefined}
+        onPress={enregistrer}
+        desactive={!titre.trim()}
+      />
       {Platform.OS !== 'web' && <Bouton label={t("Ajouter à l'agenda du téléphone (avec le document)")} variante="secondaire" onPress={versCalendrier} />}
       {!!titre.trim() && !terminee && <ExportAgenda evenement={evenementAlerte(construire())} />}
       {existant && <Bouton label={t('Supprimer')} variante="danger" onPress={supprimer} />}
