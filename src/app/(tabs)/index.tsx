@@ -78,7 +78,7 @@ export default function Accueil() {
         </Pressable>
       ) : (
         <Text style={{ fontSize: 34, fontWeight: '800', color: ESPACES[espaceActif].couleur, textAlign: 'center', letterSpacing: -0.5 }}>
-          Mon Agenda
+          Reminder
         </Text>
       )}
       <ZoneCapture />

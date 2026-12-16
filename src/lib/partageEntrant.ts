@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 import { depuisPayloads, type PartageRecu } from './partageRecu';
 
 /**
- * Ce qu'une autre app (WhatsApp, Mail, Fichiers…) a partagé avec Mon Agenda, via le menu « Partager ».
+ * Ce qu'une autre app (WhatsApp, Mail, Fichiers…) a partagé avec Reminder, via le menu « Partager ».
  * Nécessite l'application installée (pas Expo Go) : sinon, rien n'est reçu et rien ne plante.
  */
 export function partagesEnAttente(): boolean {

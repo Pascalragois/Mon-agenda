@@ -36,7 +36,7 @@ export default function VersionPro() {
         <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: VERT, alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name="briefcase" size={32} color="#fff" />
         </View>
-        <Text style={{ fontSize: 26, fontWeight: '800', color: VERT }}>{t('Mon Agenda Pro')}</Text>
+        <Text style={{ fontSize: 26, fontWeight: '800', color: VERT }}>{t('Reminder Pro')}</Text>
         <Text style={[styles.carteSousTitre, { textAlign: 'center', fontSize: 16 }]}>
           {t('Vous avez aussi une entreprise ? La version Pro gère tout ce qui a une échéance au travail.')}
         </Text>

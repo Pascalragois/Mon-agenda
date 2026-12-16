@@ -5,7 +5,7 @@ import { AppState, Platform } from 'react-native';
 import { partagesEnAttente } from '@/lib/partageEntrant';
 
 /**
- * Android : « Partager › Mon Agenda » ouvre l'application sans adresse précise.
+ * Android : « Partager › Reminder » ouvre l'application sans adresse précise.
  * Au démarrage et au retour dans l'app, s'il y a quelque chose de reçu, on ouvre l'écran de lecture.
  */
 export function RecepteurPartage() {

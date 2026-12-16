@@ -108,7 +108,7 @@ export default function Famille() {
           label={t('Envoyer le code')}
           onPress={() =>
             Share.share({
-              message: t('Rejoins « {nom} » sur Mon Agenda : Profil › Famille › Rejoindre, code {code}', { nom: famille.nom, code: formatCode(famille.code) }),
+              message: t('Rejoins « {nom} » sur Reminder : Profil › Famille › Rejoindre, code {code}', { nom: famille.nom, code: formatCode(famille.code) }),
             }).catch(() => undefined)
           }
         />

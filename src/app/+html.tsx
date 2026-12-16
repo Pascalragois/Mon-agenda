@@ -18,7 +18,7 @@ export default function Racine({ children }: PropsWithChildren) {
         {/* Ajout à l'écran d'accueil (iPhone, iPad, Android), y compris sur les appareils anciens */}
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="mobile-web-app-capable" content="yes" />
-        <meta name="apple-mobile-web-app-title" content="Mon Agenda" />
+        <meta name="apple-mobile-web-app-title" content="Reminder" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="theme-color" content="#2563EB" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />

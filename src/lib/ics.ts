@@ -56,8 +56,8 @@ function alarme(minutes: number) {
   return ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${texte(t('Rappel'))}`, `TRIGGER:${duree === '-P' ? '-PT0M' : duree}`, 'END:VALARM'];
 }
 
-export function calendrierIcs(evenements: EvenementIcs[], nom = 'Mon Agenda', maintenant = new Date()) {
-  const lignes = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Mon Agenda//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${texte(nom)}`];
+export function calendrierIcs(evenements: EvenementIcs[], nom = 'Reminder', maintenant = new Date()) {
+  const lignes = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Reminder//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${texte(nom)}`];
   for (const e of evenements) {
     const fin = e.fin ?? (e.journee ? lendemain(e.debut) : new Date(e.debut.getTime() + 3_600_000));
     lignes.push(

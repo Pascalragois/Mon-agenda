@@ -37,7 +37,7 @@ function fichierWeb(): Promise<LectureWeb> {
 }
 
 /**
- * Reçoit ce qu'une autre app partage (« Partager › Mon Agenda ») et le lit aussitôt :
+ * Reçoit ce qu'une autre app partage (« Partager › Reminder ») et le lit aussitôt :
  * - application installée (iPhone, iPad, Android) : PDF, photos et textes de WhatsApp, Mail, Fichiers… ;
  * - application web installée sur Android : idem (share_target du manifeste) ;
  * - iPhone / iPad sans l'appli : raccourci « Ouvrir l'URL » /partage?texte=….

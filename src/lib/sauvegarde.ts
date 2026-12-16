@@ -196,7 +196,7 @@ type FichierSauvegarde = { format: 'mon-agenda-sauvegarde'; version: 1; creeLe: 
 export async function exporterFichier(cle: CleDerivee, contenu: Contenu) {
   const fichier: FichierSauvegarde = { format: 'mon-agenda-sauvegarde', version: 1, creeLe: contenu.creeLe, contenu: chiffrer(cle, contenu) };
   const texte = JSON.stringify(fichier);
-  const nom = `mon-agenda-sauvegarde-${contenu.creeLe.slice(0, 10)}.json`;
+  const nom = `reminder-sauvegarde-${contenu.creeLe.slice(0, 10)}.json`;
   await partagerFichierTexte(texte, nom, { mime: 'application/json', uti: 'public.json', titre: t('Enregistrer la sauvegarde') });
 }
 
@@ -213,9 +213,9 @@ export function lireFichier(cle: CleDerivee, texte: string): Contenu {
   try {
     f = JSON.parse(texte);
   } catch {
-    throw new ErreurSauvegarde(t('Ce fichier n’est pas une sauvegarde Mon Agenda.'));
+    throw new ErreurSauvegarde(t('Ce fichier n’est pas une sauvegarde Reminder.'));
   }
-  if (f?.format !== 'mon-agenda-sauvegarde' || typeof f.contenu !== 'string') throw new ErreurSauvegarde(t('Ce fichier n’est pas une sauvegarde Mon Agenda.'));
+  if (f?.format !== 'mon-agenda-sauvegarde' || typeof f.contenu !== 'string') throw new ErreurSauvegarde(t('Ce fichier n’est pas une sauvegarde Reminder.'));
   return verifier(dechiffrer<Contenu>(cle, f.contenu));
 }
 

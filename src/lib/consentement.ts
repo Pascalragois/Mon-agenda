@@ -15,12 +15,12 @@ export function libellesDomaines(codes: string[]) {
 export function texteConsentement(domaines: string[]) {
   // Le texte est traduit ; la version (VERSION_CONSENTEMENT) reste la même dans toutes les langues.
   return (
-    t("J'accepte de recevoir des offres commerciales de partenaires de Mon Agenda pour : {domaines}.", {
+    t("J'accepte de recevoir des offres commerciales de partenaires de Reminder pour : {domaines}.", {
       domaines: libellesDomaines(domaines) || t('(aucun domaine)'),
     }) +
     ' ' +
     t(
-      "Pour mes contrats et contrôles obligatoires de ces domaines, Mon Agenda peut leur transmettre mes coordonnées (prénom, nom, e-mail, téléphone, code postal ; nom de l'entreprise et coordonnées professionnelles pour l'espace Pro) et leurs caractéristiques (contrat : type, fournisseur actuel, montant, date d'échéance ; contrôle : type, organisme actuel, équipement contrôlé hors immatriculation, date du prochain contrôle), afin qu'ils me proposent une offre de remplacement ou un devis.",
+      "Pour mes contrats et contrôles obligatoires de ces domaines, Reminder peut leur transmettre mes coordonnées (prénom, nom, e-mail, téléphone, code postal ; nom de l'entreprise et coordonnées professionnelles pour l'espace Pro) et leurs caractéristiques (contrat : type, fournisseur actuel, montant, date d'échéance ; contrôle : type, organisme actuel, équipement contrôlé hors immatriculation, date du prochain contrôle), afin qu'ils me proposent une offre de remplacement ou un devis.",
     ) +
     ' ' +
     t(

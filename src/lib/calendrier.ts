@@ -6,13 +6,13 @@ import { t } from './i18n';
 import type { DocumentJoint } from './types';
 
 /**
- * Lien qui rouvre la fiche dans Mon Agenda (avec ses documents) depuis l'événement du calendrier,
+ * Lien qui rouvre la fiche dans Reminder (avec ses documents) depuis l'événement du calendrier,
  * et notes complétées par la liste des documents joints.
  */
 export function lienEtNotes(chemin: string, notes: string, documents: DocumentJoint[] = []) {
   const url = Linking.createURL(chemin);
   const docs = documents.length ? `\n\n${t('📎 Document(s) : {noms}', { noms: documents.map((d) => d.nom).join(', ') })}` : '';
-  return { url, notes: `${notes}${docs}\n\n${t('Ouvrir dans Mon Agenda : {url}', { url })}`.trim() };
+  return { url, notes: `${notes}${docs}\n\n${t('Ouvrir dans Reminder : {url}', { url })}`.trim() };
 }
 
 /** Ajoute un événement dans le calendrier du téléphone. Renvoie false si impossible. */

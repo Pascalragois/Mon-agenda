@@ -119,7 +119,7 @@ export default function Sauvegarde() {
 
   const envoyerCle = () =>
     agir(async () => {
-      await Share.share({ message: t('Ma clé de sauvegarde Mon Agenda (à garder secrète) : {cle}', { cle: sauvegarde!.cle }) });
+      await Share.share({ message: t('Ma clé de sauvegarde Reminder (à garder secrète) : {cle}', { cle: sauvegarde!.cle }) });
     });
 
   const desactiver = () =>

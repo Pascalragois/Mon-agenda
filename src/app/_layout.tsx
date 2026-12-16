@@ -62,7 +62,7 @@ function Navigation() {
         <Stack.Screen name="sauvegarde" options={{ title: t('Sauvegarde') }} />
         <Stack.Screen name="abonnements" options={{ title: t('Mes abonnements') }} />
         <Stack.Screen name="expo-sharing" options={{ headerShown: false }} />
-        <Stack.Screen name="partage" options={{ title: t('Ajouter à Mon Agenda'), presentation: 'modal' }} />
+        <Stack.Screen name="partage" options={{ title: t('Ajouter à Reminder'), presentation: 'modal' }} />
         <Stack.Screen name="societes" options={{ title: t('Mes sociétés'), presentation: 'modal' }} />
         <Stack.Screen name="societe/[id]" options={{ title: t('Société'), presentation: 'modal' }} />
         <Stack.Screen name="confier/[id]" options={{ title: t('Confier à quelqu’un'), presentation: 'modal' }} />

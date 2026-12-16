@@ -245,7 +245,7 @@ export default function PageMission() {
         </Text>
       ))}
       <Text style={[styles.carteSousTitre, { paddingHorizontal: 4, fontSize: 12, marginTop: 8 }]}>
-        {t('Mon Agenda · Ce lien ne donne accès qu’à cette action. Les informations sont effacées 60 jours après la fin.')}
+        {t('Reminder · Ce lien ne donne accès qu’à cette action. Les informations sont effacées 60 jours après la fin.')}
       </Text>
     </Formulaire>
   );

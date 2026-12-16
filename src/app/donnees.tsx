@@ -37,7 +37,7 @@ export default function VosDonnees() {
   const ACTIF = couleurs.succes;
 
   const telecharger = () =>
-    partagerFichierTexte(exportLisible({ ...store, ...tout }), `mon-agenda-mes-donnees-${new Date().toISOString().slice(0, 10)}.json`, {
+    partagerFichierTexte(exportLisible({ ...store, ...tout }), `reminder-mes-donnees-${new Date().toISOString().slice(0, 10)}.json`, {
       mime: 'application/json',
       uti: 'public.json',
       titre: t('Mes données'),
@@ -100,7 +100,7 @@ export default function VosDonnees() {
 
       <Titre>{t('Ce qui sort du téléphone')}</Titre>
       <Ligne icone="scan-outline" titre={t('Lecture des documents')} etat={t('À chaque lecture')}>
-        {t('Une photo, un PDF ou un long texte que vous faites lire est envoyé à notre serveur et, si la lecture intelligente est activée, au service Claude (Anthropic) pour en extraire les dates. Mon Agenda ne le conserve pas (un document partagé depuis une autre app vers la version web y attend au plus 10 minutes, puis il est effacé). Les phrases courtes (« Dentiste mardi 15h ») sont lues sur le téléphone.')}
+        {t('Une photo, un PDF ou un long texte que vous faites lire est envoyé à notre serveur et, si la lecture intelligente est activée, au service Claude (Anthropic) pour en extraire les dates. Reminder ne le conserve pas (un document partagé depuis une autre app vers la version web y attend au plus 10 minutes, puis il est effacé). Les phrases courtes (« Dentiste mardi 15h ») sont lues sur le téléphone.')}
       </Ligne>
       <Ligne icone="cloud-upload-outline" titre={t('Sauvegarde')} etat={sauvegarde ? t('Activée') : t('Désactivée')} couleur={sauvegarde ? ACTIF : undefined}>
         {sauvegarde

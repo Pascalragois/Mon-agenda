@@ -301,9 +301,9 @@ ${blocAlertes}${blocRdv}${blocContrats}`,
     .replace('font-size: 11.5pt;', 'font-size: 10.5pt;');
 }
 
-/** Nom de fichier lisible : mon-agenda-alertes-2026-12-16.xlsx */
+/** Nom de fichier lisible : reminder-alertes-2026-12-16.xlsx */
 export function nomFichierExport(choix: ChoixExport, ext: 'xlsx' | 'pdf', maintenant = new Date()) {
   const quoi = choix.types.length === 1 ? { alertes: 'alertes', rendezVous: 'rendez-vous', contrats: 'contrats' }[choix.types[0]] : 'fiches';
   const jour = `${maintenant.getFullYear()}-${String(maintenant.getMonth() + 1).padStart(2, '0')}-${String(maintenant.getDate()).padStart(2, '0')}`;
-  return `mon-agenda-${quoi}-${jour}.${ext}`;
+  return `reminder-${quoi}-${jour}.${ext}`;
 }

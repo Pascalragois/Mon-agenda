@@ -194,7 +194,7 @@ export default function Equipe() {
           label={t('Envoyer le code')}
           onPress={() =>
             Share.share({
-              message: t("Rejoins l'équipe « {nom} » sur Mon Agenda : Profil › Mon équipe › Rejoindre, code {code}", { nom: equipe.nom, code: formatCode(equipe.code) }),
+              message: t("Rejoins l'équipe « {nom} » sur Reminder : Profil › Mon équipe › Rejoindre, code {code}", { nom: equipe.nom, code: formatCode(equipe.code) }),
             }).catch(() => undefined)
           }
         />

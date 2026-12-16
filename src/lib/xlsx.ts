@@ -155,7 +155,7 @@ export function classeurXlsx(feuilles: Feuille[], o: { titre?: string; auteur?: 
     {
       nom: 'docProps/core.xml',
       contenu: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${xml(o.titre ?? '')}</dc:title><dc:creator>${xml(o.auteur ?? 'Mon Agenda')}</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${maintenant}</dcterms:created></cp:coreProperties>`,
+<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${xml(o.titre ?? '')}</dc:title><dc:creator>${xml(o.auteur ?? 'Reminder')}</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${maintenant}</dcterms:created></cp:coreProperties>`,
     },
     {
       nom: 'xl/workbook.xml',

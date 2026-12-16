@@ -76,7 +76,7 @@ export default function Agenda() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t('Exporter vers Outlook ou Google Agenda')}
-                onPress={() => void exporterIcs(evenementsAgenda({ rendezVous, alertes, contrats }), 'mon-agenda.ics')}
+                onPress={() => void exporterIcs(evenementsAgenda({ rendezVous, alertes, contrats }), 'reminder.ics')}
                 style={[styles.ligne, { alignSelf: 'flex-start', paddingHorizontal: 4 }]}
               >
                 <Ionicons name="download-outline" size={16} color={couleurs.primaire} />

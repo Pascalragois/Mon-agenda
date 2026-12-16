@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Mon Agenda",
+    "name": "Reminder",
     "slug": "gestion-agenda",
     "version": "1.0.0",
     "orientation": "default",
@@ -68,13 +68,13 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "Mon Agenda utilise l’appareil photo pour lire vos invitations et contrats."
+          "cameraPermission": "Reminder utilise l’appareil photo pour lire vos invitations et contrats."
         }
       ],
       [
         "expo-calendar",
         {
-          "calendarPermission": "Mon Agenda ajoute les dates importantes (résiliation, événements) à votre calendrier."
+          "calendarPermission": "Reminder ajoute les dates importantes (résiliation, événements) à votre calendrier."
         }
       ]
     ],

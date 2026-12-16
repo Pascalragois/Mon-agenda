@@ -69,7 +69,7 @@ export default function Bienvenue() {
             </Pressable>
           ))}
         </View>
-        <Text style={{ fontSize: 34, fontWeight: '800', color: couleurs.primaire, textAlign: 'center' }}>Mon Agenda</Text>
+        <Text style={{ fontSize: 34, fontWeight: '800', color: couleurs.primaire, textAlign: 'center' }}>Reminder</Text>
         <Text style={[styles.carteSousTitre, { textAlign: 'center', fontSize: 16, marginBottom: 16 }]}>
           {t("Scannez ou collez un document : l'app trouve les dates et vous prévient à temps.")}
         </Text>
@@ -97,7 +97,7 @@ export default function Bienvenue() {
           style={[styles.ligne, { alignSelf: 'center', gap: 6, marginTop: 12, padding: 8 }]}
         >
           <Ionicons name="cloud-download-outline" size={18} color={couleurs.primaire} />
-          <Text style={{ color: couleurs.primaire, fontSize: 15, fontWeight: '600' }}>{t("J'ai déjà utilisé Mon Agenda : récupérer mes données")}</Text>
+          <Text style={{ color: couleurs.primaire, fontSize: 15, fontWeight: '600' }}>{t("J'ai déjà utilisé Reminder : récupérer mes données")}</Text>
         </Pressable>
       </ScrollView>
     );

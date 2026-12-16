@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { effacerFichier, ecrireFichier, lireFichier, modifier } from './stockage';
 
 /**
- * Fichiers partagés vers l'application web installée (Android : « Partager › Mon Agenda »).
+ * Fichiers partagés vers l'application web installée (Android : « Partager › Reminder »).
  * Le navigateur les envoie au serveur ; ils sont gardés 10 minutes au plus,
  * le temps que la page les reprenne, et effacés dès la première lecture.
  */
