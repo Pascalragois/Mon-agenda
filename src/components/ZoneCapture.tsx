@@ -56,11 +56,14 @@ export function ZoneCapture({
   remplacer = false,
   initial,
   fichier,
+  texteSecours,
 }: {
   remplacer?: boolean;
   /** Texte reçu (partage) : lu dès l'ouverture. */
   initial?: string;
   fichier?: FichierRecu | null;
+  /** Texte qui accompagne le fichier (corps d'un e-mail) : lu si le fichier ne peut pas l'être (scan). */
+  texteSecours?: string;
 }) {
   const { setBrouillon, espaceActif } = useStore();
   const [texte, setTexte] = useState(initial ?? '');
@@ -86,6 +89,10 @@ export function ZoneCapture({
       else router.push('/resultat');
     } catch (e) {
       const raison = e instanceof Error ? e.message : t('Lecture impossible.');
+      if (source.type !== 'texte' && document && texteSecours && texteSecours.trim().length >= 20) {
+        // Pièce jointe illisible : le texte de l'e-mail est lu, le document reste joint
+        return await lire({ type: 'texte', texte: texteSecours.trim() }, document);
+      }
       if (source.type === 'texte' || !document) {
         setErreur(raison);
       } else {

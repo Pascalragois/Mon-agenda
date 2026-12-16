@@ -3,6 +3,7 @@ import { useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Platform, Text, View } from 'react-native';
 
+import { AdresseCourriel } from '@/components/AdresseCourriel';
 import { confirmer } from '@/components/confirmer';
 import { ChoixDomainesOffres } from '@/components/ChoixDomainesOffres';
 import { couleurs } from '@/components/theme';
@@ -179,6 +180,8 @@ export default function Profil() {
             : t('Si vous perdez ou changez de téléphone, vos données seraient perdues. Toucher pour activer la sauvegarde chiffrée.')}
         </Text>
       </Carte>
+
+      <AdresseCourriel />
 
       <Titre>{t('Résumé du matin')}</Titre>
       <Carte>

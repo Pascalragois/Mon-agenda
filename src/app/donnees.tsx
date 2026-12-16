@@ -108,6 +108,13 @@ export default function VosDonnees() {
             (sauvegarde.derniereLe ? ' ' + t('Dernière le {date}.', { date: formatDate(sauvegarde.derniereLe) }) : '')
           : t('Rien n’est envoyé.')}
       </Ligne>
+      {store.profil.adresseCourriel && (
+        <Ligne icone="mail-outline" titre={t('Adresse Reminder')} etat={t('Activée')} couleur={ACTIF}>
+          {t('Les e-mails transférés à {adresse} attendent sur notre serveur (30 jours au plus) que l’application les relève, puis ils y sont effacés.', {
+            adresse: `${store.profil.adresseCourriel.jeton}@${store.profil.adresseCourriel.domaine}`,
+          })}
+        </Ligne>
+      )}
       {(equipe || inv.partageesEquipe > 0) && (
         <Ligne icone="people-outline" titre={t('Équipe Pro')} etat={t('{n} fiche(s)', { n: inv.partageesEquipe })} couleur={equipe ? ACTIF : undefined}>
           {equipe

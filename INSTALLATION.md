@@ -109,6 +109,26 @@ Le document est lu aussitôt et la fiche est préparée (contrat, invitation, PV
   4. Ensuite, dans n'importe quelle app : sélectionnez un texte › **Partager** › **Mon Agenda**.
 - **Partout** : copiez le texte puis touchez **Coller** dans Mon Agenda. Dans l'application, un rappel « Vous avez copié un texte » s'affiche au retour.
 
+## Transfert d'e-mails vers Reminder (facultatif, à brancher)
+
+Chaque utilisateur peut avoir une adresse du type `k3m9…@recu.votre-domaine.fr` : il y transfère une facture,
+un contrat ou un rapport de contrôle, et Reminder le lit comme un document partagé. Tant que ce n'est pas
+configuré, rien n'apparaît dans l'application.
+
+1. Choisir un sous-domaine (ex. `recu.votre-domaine.fr`) et un service de réception d'e-mails
+   (Postmark Inbound, Mailgun Routes, SendGrid Inbound Parse, Cloudflare Email Workers…), puis faire pointer
+   l'enregistrement MX du sous-domaine vers ce service.
+2. Dans le service, envoyer chaque e-mail reçu en **JSON** vers `https://votre-site/api/courriel`,
+   avec l'en-tête `x-reminder-secret: <secret>` (ou `?secret=<secret>` dans l'adresse).
+   Les champs Postmark (`To`, `From`, `Subject`, `TextBody`, `Attachments[].Name/ContentType/Content`)
+   et les noms génériques (`to`, `from`, `subject`, `text`, `attachments[].filename/contentType/content`) sont compris.
+3. Sur le serveur, définir :
+   `COURRIEL_DOMAINE=recu.votre-domaine.fr` et `COURRIEL_SECRET=<un long secret aléatoire>`.
+
+Seules les adresses créées depuis l'application reçoivent du courrier ; le premier PDF (ou la première photo)
+est gardé, avec l'objet et le texte. Les e-mails sont effacés du serveur dès que l'application les relève,
+et au plus tard après 30 jours.
+
 ## Appareils compatibles (depuis 2016)
 
 | Appareil | Application (Expo Go ou App Store) | Version web (Safari / Chrome) |

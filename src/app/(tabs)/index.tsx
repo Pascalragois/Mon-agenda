@@ -15,6 +15,7 @@ import { locale, t } from '@/lib/i18n';
 import { domaine, ESPACES } from '@/lib/nomenclature';
 import { phraseResume, resumeJour, resumeVide } from '@/lib/resume';
 import { useStore } from '@/lib/store';
+import { useCourrielsRecus } from '@/lib/courriels';
 import { bilanAnnee, bilanVide } from '@/lib/enjeu';
 import { etatDossier, lienPapier, type EtatDossier } from '@/lib/dossier';
 import { BarreProgression } from '@/components/BarreProgression';
@@ -130,6 +131,7 @@ export default function Accueil() {
   const avecResume = aVenir.length > 0 || !resumeVide(jour);
   const offres = domainesAcceptes(profil);
   const bilan = bilanAnnee(contrats, alertes, maintenant);
+  const courriels = useCourrielsRecus();
   const dossier = etatDossier(espaceActif, alertes, contrats, dossierSansObjet);
 
   useEffect(() => {
@@ -161,6 +163,23 @@ export default function Accueil() {
       <ZoneCapture />
 
       {nouvelle && <CarteNouveaute e={nouvelle} rappel={rappelNouvelle} misAJour={nouveaute?.misAJour} onFermer={() => setNouveaute(null)} />}
+
+      {courriels.length > 0 && (
+        <Carte accent={couleurs.primaire} onPress={() => router.push({ pathname: '/partage', params: { courriel: courriels[0].id } })}>
+          <View style={styles.ligne}>
+            <Ionicons name="mail-unread-outline" size={22} color={couleurs.primaire} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.carteTitre}>
+                {courriels.length > 1 ? t('{n} e-mails reçus à ajouter', { n: courriels.length }) : t('1 e-mail reçu à ajouter')}
+              </Text>
+              <Text style={styles.carteSousTitre} numberOfLines={1}>
+                {courriels[0].objet || courriels[0].piece?.nom || courriels[0].de}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={couleurs.texteDoux} />
+          </View>
+        </Carte>
+      )}
 
       {annonce && !nouvelle && (
         <Carte accent={couleurs.succes}>

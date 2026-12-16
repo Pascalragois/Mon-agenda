@@ -6,6 +6,7 @@ import { BandeauEspace } from '@/components/SelecteurEspace';
 import { ZoneCapture, type FichierRecu } from '@/components/ZoneCapture';
 import { couleurs } from '@/components/theme';
 import { Formulaire, styles } from '@/components/ui';
+import { courrielEnAttente, oublierCourriel, partageDepuisCourriel } from '@/lib/courriels';
 import { t } from '@/lib/i18n';
 import { texteDuPartage } from '@/lib/partage';
 import { lirePartages, oublierPartages, type PartageRecu } from '@/lib/partageEntrant';
@@ -43,7 +44,7 @@ function fichierWeb(): Promise<LectureWeb> {
  * - iPhone / iPad sans l'appli : raccourci « Ouvrir l'URL » /partage?texte=….
  */
 export default function Partage() {
-  const params = useLocalSearchParams<{ title?: string; text?: string; url?: string; texte?: string; erreur?: string }>();
+  const params = useLocalSearchParams<{ title?: string; text?: string; url?: string; texte?: string; erreur?: string; courriel?: string }>();
   const { espaceActif, espaces } = useStore();
   const monte = useSyncExternalStore(sansAbonnement, () => true, () => false);
   const [recu, setRecu] = useState<(PartageRecu & { erreur: string | null }) | null>(null);
@@ -51,8 +52,11 @@ export default function Partage() {
   useEffect(() => {
     if (!monte) return;
     let annule = false;
-    const lecture =
-      Platform.OS === 'web'
+    const courriel = params.courriel ? courrielEnAttente(params.courriel) : null;
+    if (courriel) void oublierCourriel(courriel.id);
+    const lecture = courriel
+      ? Promise.resolve({ ...partageDepuisCourriel(courriel), erreur: null })
+      : Platform.OS === 'web'
         ? fichierWeb().then(({ fichier, erreur }) => ({ texte: '', fichier, autresFichiers: 0, erreur }))
         : lirePartages().then((r) => ({ ...r, erreur: null }));
     lecture.then(
@@ -62,7 +66,7 @@ export default function Partage() {
     return () => {
       annule = true;
     };
-  }, [monte]);
+  }, [monte, params.courriel]);
 
   // En quittant l'écran, les copies temporaires du partage sont effacées (le document lu est déjà copié)
   useEffect(() => () => oublierPartages(), []);
@@ -97,7 +101,7 @@ export default function Partage() {
         </Text>
       )}
       {erreur && <Text style={{ color: couleurs.danger, paddingHorizontal: 4 }}>{erreur}</Text>}
-      <ZoneCapture remplacer initial={recu.fichier ? undefined : texte} fichier={recu.fichier} />
+      <ZoneCapture remplacer initial={recu.fichier ? undefined : texte} fichier={recu.fichier} texteSecours={recu.fichier ? texte : undefined} />
     </Formulaire>
   );
 }
