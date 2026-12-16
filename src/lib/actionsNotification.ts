@@ -7,7 +7,7 @@ export const ACTIONS = { fait: 'fait', semaine: 'semaine', lettre: 'lettre' } as
 /** Jeux de boutons : rappel simple, contrôle obligatoire, contrat à résilier. */
 export const CATEGORIES = { alerte: 'reminder-alerte', controle: 'reminder-controle', contrat: 'reminder-contrat' } as const;
 
-export type TypeNotification = 'alerte' | 'contrat' | 'rdv' | 'resume' | 'mission';
+export type TypeNotification = 'alerte' | 'contrat' | 'rdv' | 'resume' | 'mission' | 'point';
 export type DonneesNotification = { type?: TypeNotification; id?: string };
 
 export type Decision =
@@ -20,6 +20,7 @@ export type Decision =
 export const JOURS_REPORT = 7;
 
 export function routeNotification(d: DonneesNotification) {
+  if (d.type === 'point') return '/point';
   if (!d.id) return '/';
   if (d.type === 'alerte' || d.type === 'mission') return `/alerte/${d.id}`;
   if (d.type === 'contrat') return `/contrat/${d.id}`;

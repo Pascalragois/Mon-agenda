@@ -8,9 +8,10 @@ import { estControle } from './controles';
 import { formatDate, formatHeure } from './dates';
 import { t } from './i18n';
 import { JOURS_SUIVI_RESILIATION } from './resiliation';
+import { notificationPoint, pointDuMois, prochainPoint } from './pointDuMois';
 import { JOURS_RESUMES, notificationResume, resumeJour, type ReglageResume } from './resume';
 import { ACTIONS, CATEGORIES, type DonneesNotification } from './actionsNotification';
-import type { Alerte, Contrat, RendezVous } from './types';
+import type { Alerte, Contrat, Espace, RendezVous } from './types';
 
 const SUPPORTE = Platform.OS !== 'web';
 const CANAL = 'rappels';
@@ -214,6 +215,23 @@ export async function planifierResumes(
     }
   }
   await AsyncStorage.setItem(CLE_RESUMES, JSON.stringify(ids));
+}
+
+const ID_POINT = 'point-du-mois';
+
+/** Point du mois : le 1er à 10 h, les échéances des 3 mois suivants, le dossier et les économies. Replanifié à chaque changement. */
+export async function planifierPointDuMois(
+  fiches: { rendezVous: RendezVous[]; alertes: Alerte[]; contrats: Contrat[] },
+  espace: Espace,
+  sansObjet: string[],
+  actif: boolean,
+) {
+  if (!SUPPORTE) return;
+  await annuler(ID_POINT);
+  if (!actif) return;
+  const quand = prochainPoint();
+  const contenu = notificationPoint(pointDuMois(fiches, espace, sansObjet, quand));
+  await planifier(contenu.titre, contenu.corps, quand, { type: 'point' }, ID_POINT);
 }
 
 /** Nouvelle avancée d'une action confiée (étape cochée, PV joint…) : notification immédiate. */

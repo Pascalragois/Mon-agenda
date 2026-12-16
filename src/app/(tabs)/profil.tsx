@@ -6,7 +6,7 @@ import { Platform, Text, View } from 'react-native';
 import { confirmer } from '@/components/confirmer';
 import { ChoixDomainesOffres } from '@/components/ChoixDomainesOffres';
 import { couleurs } from '@/components/theme';
-import { Bouton, Carte, Champ, Choix, Formulaire, styles, Titre } from '@/components/ui';
+import { Bouton, Carte, Champ, Choix, Formulaire, Interrupteur, styles, Titre } from '@/components/ui';
 import { consentementAJour, domainesAcceptes, profilComplet } from '@/lib/consentement';
 import { formatDate } from '@/lib/dates';
 import { changerDomainesOffres } from '@/lib/offres';
@@ -191,6 +191,12 @@ export default function Profil() {
           onChange={(h) => void enregistrerProfil({ ...profil, resumeMatin: h < 0 ? { ...resume, actif: false } : { actif: true, heure: h } })}
           options={[...HEURES_RESUME.map((h) => ({ valeur: h, libelle: libelleHeure(h) })), { valeur: -1, libelle: t('Désactivé') }]}
         />
+        <Interrupteur
+          label={t('Point du mois (le 1er, à 10 h)')}
+          valeur={profil.pointDuMois ?? true}
+          onChange={(v) => void enregistrerProfil({ ...profil, pointDuMois: v })}
+        />
+        <Bouton label={t('Voir le point du mois')} variante="secondaire" onPress={() => router.push('/point')} />
         {Platform.OS === 'web' && (
           <Text style={styles.carteSousTitre}>{t('Les notifications arrivent sur l’application installée (iPhone, iPad, Android).')}</Text>
         )}

@@ -27,7 +27,7 @@ import {
   texteEvenement,
   type ActionMission,
 } from './missions';
-import { annuler, idReport, notifierMaintenant, planifierAlerte, planifierContrat, planifierRappelMission, planifierRendezVous, planifierResumes } from './notifications';
+import { annuler, idReport, notifierMaintenant, planifierAlerte, planifierContrat, planifierRappelMission, planifierPointDuMois, planifierRendezVous, planifierResumes } from './notifications';
 import { RESUME_PAR_DEFAUT } from './resume';
 import {
   chargerEtat,
@@ -544,11 +544,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   // Résumé du matin : replanifié (contenu de chaque journée) après chaque changement et au retour dans l'app
   const reglageResume = donnees.profil.resumeMatin ?? RESUME_PAR_DEFAUT;
   const { actif: resumeActif, heure: resumeHeure } = reglageResume;
+  const pointActif = donnees.profil.pointDuMois ?? true;
   useEffect(() => {
     if (!pret) return;
     const replanifier = () => {
       const d = ref.current;
       void planifierResumes(d, { actif: resumeActif, heure: resumeHeure }).catch((e) => console.warn('Résumé non planifié', e));
+      void planifierPointDuMois(d, d.espaceActif, d.dossierSansObjet ?? [], pointActif).catch((e) => console.warn('Point du mois non planifié', e));
     };
     const minuterie = setTimeout(replanifier, 2000);
     const abonnement = AppState.addEventListener('change', (etat) => etat === 'active' && replanifier());
@@ -556,7 +558,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       clearTimeout(minuterie);
       abonnement.remove();
     };
-  }, [pret, donnees.rendezVous, donnees.alertes, donnees.contrats, resumeActif, resumeHeure, donnees.profil.langue]);
+  }, [pret, donnees.rendezVous, donnees.alertes, donnees.contrats, resumeActif, resumeHeure, pointActif, donnees.dossierSansObjet, donnees.profil.langue]);
 
   // Sauvegarde : au démarrage s'il reste des changements, et dès que l'app passe en arrière-plan
   useEffect(() => {

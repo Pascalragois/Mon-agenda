@@ -180,6 +180,8 @@ export type Profil = {
   consentementOffres: Consentement | null;
   /** Notification du matin résumant la journée (absent = activée à 7 h 30). */
   resumeMatin?: { actif: boolean; heure: number };
+  /** Point du mois (notification le 1er), actif par défaut. */
+  pointDuMois?: boolean;
   /** Langue de l'application (absent = langue du téléphone). */
   langue?: 'fr' | 'en' | 'es';
 };

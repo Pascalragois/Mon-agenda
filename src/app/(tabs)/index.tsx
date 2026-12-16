@@ -221,6 +221,17 @@ export default function Accueil() {
         </View>
       )}
 
+      {maintenant.getDate() <= 7 && alertes.length + contrats.length > 0 && (
+        <Carte accent={ESPACES[espaceActif].couleur} onPress={() => router.push('/point')}>
+          <View style={styles.ligne}>
+            <Ionicons name="calendar-number-outline" size={22} color={ESPACES[espaceActif].couleur} />
+            <Text style={[styles.carteTitre, { flex: 1 }]}>
+              {t('Votre point de {mois} est prêt', { mois: maintenant.toLocaleDateString(locale(), { month: 'long' }) })}
+            </Text>
+            <Ionicons name="chevron-forward" size={18} color={couleurs.texteDoux} />
+          </View>
+        </Carte>
+      )}
       {dossier && dossier.pourcentage < 100 && <CarteDossier d={dossier} />}
 
       {aVenir.length > 0 && (
