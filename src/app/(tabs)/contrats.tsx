@@ -3,6 +3,7 @@ import { useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { FlatList, Pressable, Text, TextInput, View } from 'react-native';
 
+import { DoublonsExistants } from '@/components/Doublons';
 import { LienExport } from '@/components/LienExport';
 import { SocieteSiGroupe } from '@/components/LogoSociete';
 import { couleurs } from '@/components/theme';
@@ -57,6 +58,7 @@ export default function ListeContrats() {
           </View>
           <FiltreDomaines domaines={domainesPresents} valeur={filtreDomaine} onChange={setFiltreDomaine} />
           <LienExport types={['contrats']} />
+          <DoublonsExistants />
           {espaceActif === 'pro' && (
             <Pressable onPress={() => router.push('/echeancier')} style={[styles.carte, styles.ligne]}>
               <Ionicons name="business-outline" size={20} color="#0F766E" />

@@ -20,6 +20,9 @@ const jour = (iso: string) => {
 };
 
 type Rangee = { espace?: string; societeId?: string };
+type Distincte = { id: string; pasDoublonAvec?: string[] };
+/** L'utilisateur a dit « ce ne sont pas des doublons ». */
+const distinctes = (a: Distincte, b: Distincte) => !!a.pasDoublonAvec?.includes(b.id) || !!b.pasDoublonAvec?.includes(a.id);
 const memeRangement = (a: Rangee, b: Rangee) => (a.espace ?? 'perso') === (b.espace ?? 'perso') && (a.espace !== 'pro' || (a.societeId ?? null) === (b.societeId ?? null));
 
 /** Alertes en cours qui semblent être la même : même pièce d'identité, ou même titre / même jour dans la même catégorie. */
@@ -29,10 +32,11 @@ export function alertesSemblables(a: Alerte, alertes: Alerte[]): Alerte[] {
   const piece = !!reglePapier(a.categorie)?.categorie.startsWith('ADM');
   const titre = norm(a.titre);
   return alertes.filter((x) => {
-    if (x.id === a.id || x.terminee || !memeRangement(x, a)) return false;
+    if (x.id === a.id || x.terminee || !memeRangement(x, a) || distinctes(a, x)) return false;
     const memeTitre = !!titre && norm(x.titre) === titre;
     const memeJour = jour(x.date) === jour(a.date);
-    if (x.categorie === a.categorie) return piece || memeTitre || memeJour;
+    // Une seule pièce de chaque type par personne ; partagée en famille ou en équipe, il y en a une par membre
+    if (x.categorie === a.categorie) return (piece && !a.partage && !x.partage) || memeTitre || memeJour;
     return memeTitre && memeJour;
   });
 }
@@ -45,6 +49,7 @@ export function contratsSemblables(c: Contrat, contrats: Contrat[]): Contrat[] {
     (x) =>
       x.id !== c.id &&
       !x.resiliationEnvoyeeLe &&
+      !distinctes(c, x) &&
       memeRangement(x, c) &&
       x.categorie === c.categorie &&
       ((!!partenaire && norm(x.partenaire) === partenaire) || (!!nom && norm(x.nom) === nom)),
@@ -74,4 +79,29 @@ export function fusionner<T extends { id: string; documents?: DocumentJoint[]; n
     notes: nouvelle.notes?.trim() ? nouvelle.notes : (existante.notes ?? ''),
     documents: documents(existante.documents, nouvelle.documents),
   };
+}
+
+/** Groupes de fiches déjà enregistrées qui semblent en double (chaque fiche dans un seul groupe). */
+export function groupesDoublons<T extends { id: string }>(fiches: T[], semblables: (f: T, toutes: T[]) => T[]): T[][] {
+  const vues = new Set<string>();
+  const groupes: T[][] = [];
+  for (const f of fiches) {
+    if (vues.has(f.id)) continue;
+    const autres = semblables(f, fiches).filter((x) => !vues.has(x.id));
+    if (!autres.length) continue;
+    const groupe = [f, ...autres];
+    groupe.forEach((x) => vues.add(x.id));
+    groupes.push(groupe);
+  }
+  return groupes;
+}
+
+/** Garde une fiche du groupe, avec les documents de toutes. */
+export function reunir<T extends { id: string; documents?: DocumentJoint[] }>(garde: T, autres: T[]): T {
+  return { ...garde, documents: autres.reduce((docs, x) => documents(docs, x.documents), garde.documents) };
+}
+
+/** Marque les fiches d'un groupe comme distinctes les unes des autres. */
+export function declarerDistinctes<T extends Distincte>(groupe: T[]): T[] {
+  return groupe.map((f) => ({ ...f, pasDoublonAvec: [...new Set([...(f.pasDoublonAvec ?? []), ...groupe.filter((x) => x.id !== f.id).map((x) => x.id)])] }));
 }

@@ -5,6 +5,7 @@ import { Pressable, SectionList, Text, View } from 'react-native';
 
 import { PastilleCategorie } from '@/components/ChoixCategorie';
 import { SocieteSiGroupe } from '@/components/LogoSociete';
+import { DoublonsExistants } from '@/components/Doublons';
 import { LienExport } from '@/components/LienExport';
 import { couleurs } from '@/components/theme';
 import { BoutonAjout, BoutonScanner, Carte, Choix, FiltreDomaines, styles, Titre, Vide } from '@/components/ui';
@@ -84,6 +85,7 @@ export default function Agenda() {
               </Pressable>
             )}
             {tous.length > 0 && <LienExport types={['rendezVous', 'alertes']} />}
+            <DoublonsExistants />
           </View>
         }
         renderSectionHeader={({ section }) => <Titre>{section.title}</Titre>}

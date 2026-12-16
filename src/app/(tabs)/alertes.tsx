@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 
+import { DoublonsExistants } from '@/components/Doublons';
 import { LienExport } from '@/components/LienExport';
 import { SocieteSiGroupe } from '@/components/LogoSociete';
 import { couleurs } from '@/components/theme';
@@ -56,6 +57,7 @@ export default function ListeAlertes() {
           />
           <FiltreDomaines domaines={domainesPresents} valeur={filtreDomaine} onChange={setFiltreDomaine} />
           <LienExport types={['alertes']} />
+          <DoublonsExistants />
           {espaceActif === 'pro' && nbControles > 0 && (
             <Pressable onPress={() => router.push('/echeancier')} style={[styles.carte, styles.ligne]}>
               <Ionicons name="checkmark-done-circle-outline" size={20} color="#B91C1C" />

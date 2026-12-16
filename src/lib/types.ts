@@ -17,6 +17,7 @@ export type Partageable = {
   auteur?: string; // nom du collègue qui l'a créée ou modifiée en dernier
   majLe?: string; // ISO, dernière modification (le plus récent l'emporte)
   aEnvoyer?: boolean; // modification locale pas encore envoyée au serveur
+  pasDoublonAvec?: string[]; // fiches que l'utilisateur a déclarées distinctes (pas des doublons)
   service?: string; // service de l'entreprise (Achats, RH…)
   responsable?: string; // collègue qui suit la fiche (reçoit le rappel)
   /** Espace Pro : société du groupe à laquelle appartient la fiche (identifiant propre à cet appareil). */
