@@ -18,7 +18,7 @@ const COULEUR = '#9333EA';
  * Rien n'est partagé sans le choisir fiche par fiche ; chaque fiche peut être « pour » un membre, qui reçoit le rappel.
  */
 export default function Famille() {
-  const { famille, profil, tout, installerFamille, quitterFamille, synchroniserEquipe } = useStore();
+  const { famille, profil, tout, installerFamille, quitterFamille, synchroniserEquipe, espaces } = useStore();
   const [nom, setNom] = useState(profil.nom ? t('Famille {nom}', { nom: profil.nom }) : '');
   const [pseudo, setPseudo] = useState(profil.prenom || profil.pseudo);
   const [code, setCode] = useState('');
@@ -45,7 +45,7 @@ export default function Famille() {
         </Text>
         <Carte>
           <Text style={styles.carteSousTitre}>🔒 {t("Rien n'est partagé automatiquement : vous choisissez fiche par fiche (« Partager avec la famille »).")}</Text>
-          <Text style={styles.carteSousTitre}>💼 {t("Votre espace Pro n'est jamais visible par la famille.")}</Text>
+          {espaces.includes('pro') && <Text style={styles.carteSousTitre}>💼 {t("Votre espace Pro n'est jamais visible par la famille.")}</Text>}
         </Carte>
         <Champ label={t('Votre prénom (visible par la famille) *')} value={pseudo} onChangeText={setPseudo} placeholder={t('Ex. Marie')} />
 

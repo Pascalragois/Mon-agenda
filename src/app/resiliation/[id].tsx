@@ -17,7 +17,7 @@ import { useStore } from '@/lib/store';
 /** Lettre de résiliation prête à envoyer, à partir d'un contrat. */
 export default function Resiliation() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { tout, profil, enregistrerProfil, enregistrerContrat } = useStore();
+  const { tout, profil, enregistrerProfil, enregistrerContrat, espaces } = useStore();
   const contrat = tout.contrats.find((c) => c.id === id);
   const depart = coordonneesDuProfil(profil);
   const [motif, setMotif] = useState<Motif>(() => (contrat ? motifSuggere(contrat) : 'libre'));
@@ -94,7 +94,7 @@ export default function Resiliation() {
         </Text>
       </Carte>
 
-      <Choix<Motif> label={t('Type de résiliation')} valeur={motif} onChange={(m) => (setMotif(m), setTexteModifie(null))} options={MOTIFS.map((m) => ({ valeur: m.valeur, libelle: t(m.libelle) }))} />
+      <Choix<Motif> label={t('Type de résiliation')} valeur={motif} onChange={(m) => (setMotif(m), setTexteModifie(null))} options={MOTIFS.filter((m) => m.valeur !== 'pro' || espaces.includes('pro') || motif === 'pro').map((m) => ({ valeur: m.valeur, libelle: t(m.libelle) }))} />
       <Carte accent={couleurs.primaire}>
         <Text style={styles.carteSousTitre}>{t(conseil)}</Text>
       </Carte>

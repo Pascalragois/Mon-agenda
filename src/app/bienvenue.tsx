@@ -131,6 +131,14 @@ export default function Bienvenue() {
         </>
       )}
       <Bouton label={domaines.length ? t('Commencer sans offres') : t('Commencer')} variante={domaines.length ? 'secondaire' : 'primaire'} onPress={() => terminer(false)} />
+      {type === 'particulier' && (
+        <View style={[styles.ligne, { alignItems: 'flex-start', gap: 8, marginTop: 8 }]}>
+          <Ionicons name="briefcase-outline" size={18} color="#0F766E" />
+          <Text style={[styles.carteSousTitre, { flex: 1 }]}>
+            {t('L’application reste simple : seulement ce qui concerne votre vie personnelle. Vous avez aussi une entreprise ? Une version Pro gère tout ; activez-la quand vous voulez depuis votre profil.')}
+          </Text>
+        </View>
+      )}
     </ScrollView>
   );
 }

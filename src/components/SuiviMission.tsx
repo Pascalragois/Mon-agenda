@@ -17,7 +17,7 @@ import type { Alerte } from '@/lib/types';
 
 /** Dans la fiche : à qui l'action est confiée, où elle en est, et que faire ensuite. */
 export function SuiviMission({ alerte, onDate }: { alerte: Alerte; /** Le tiers propose une date : l'appliquer au formulaire. */ onDate: (d: Date) => void }) {
-  const { actualiserMissions, agirMission, retirerMission, validerMission, enregistrerAlerte } = useStore();
+  const { actualiserMissions, agirMission, retirerMission, validerMission, enregistrerAlerte, espaces } = useStore();
   const [message, setMessage] = useState<string | null>(null);
   const [relance, setRelance] = useState(false);
   const [toutVoir, setToutVoir] = useState(false);
@@ -31,6 +31,8 @@ export function SuiviMission({ alerte, onDate }: { alerte: Alerte; /** Le tiers 
 
   if (alerte.terminee && !m) return null;
   if (!m) {
+    // Compte particulier : pas d'actions confiées à un prestataire (fonction de l'espace Pro)
+    if (!espaces.includes('pro')) return null;
     return (
       <Pressable
         accessibilityRole="button"

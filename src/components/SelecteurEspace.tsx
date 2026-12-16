@@ -46,7 +46,9 @@ export function SelecteurEspace() {
 
 /** Rappel discret de l'espace dans lequel on enregistre (formulaires, scan). */
 export function BandeauEspace({ espace }: { espace: Espace }) {
+  const { espaces } = useStore();
   const { libelle, couleur, icone } = ESPACES[espace];
+  if (espaces.length < 2) return null;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, backgroundColor: couleur + '1A' }}>
       <Ionicons name={icone as keyof typeof Ionicons.glyphMap} size={14} color={couleur} />

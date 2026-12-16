@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Platform, Text } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Platform, Text, View } from 'react-native';
 
 import { confirmer } from '@/components/confirmer';
 import { ChoixDomainesOffres } from '@/components/ChoixDomainesOffres';
@@ -79,6 +80,18 @@ export default function Profil() {
         onChange={(l) => void enregistrerProfil({ ...profil, langue: l })}
         options={LANGUES.map((l) => ({ valeur: l.code, libelle: l.libelle }))}
       />
+      {profil.typeCompte === 'particulier' && (
+        <Carte accent="#0F766E" onPress={() => router.push('/version-pro')}>
+          <View style={styles.ligne}>
+            <Ionicons name="briefcase-outline" size={20} color="#0F766E" />
+            <Text style={[styles.carteTitre, { flex: 1, color: '#0F766E' }]}>{t('Il existe une version Pro qui gère tout')}</Text>
+            <Ionicons name="chevron-forward" size={18} color={couleurs.texteDoux} />
+          </View>
+          <Text style={styles.carteSousTitre}>
+            {t('Plusieurs sociétés, équipes, contrôles obligatoires, registre de conformité, actions confiées à un prestataire. Votre espace Perso reste séparé.')}
+          </Text>
+        </Carte>
+      )}
       <Choix<TypeCompte>
         label={t('Je suis')}
         valeur={typeCompte}

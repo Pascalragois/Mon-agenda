@@ -79,7 +79,7 @@ export function ChoixCategorie({ valeur, onChange, natures }: Props) {
             <Pressable
               key={d.code}
               onPress={() => {
-                const premiere = categoriesDuDomaine(d.code)[0];
+                const premiere = categoriesDuDomaine(d.code, espaceActif)[0];
                 if (premiere) onChange(premiere.code);
               }}
               style={[styles.pastille, styles.ligne, { gap: 4 }, actif && { backgroundColor: d.couleur }]}
@@ -92,7 +92,7 @@ export function ChoixCategorie({ valeur, onChange, natures }: Props) {
         <PastilleAjout libelle={t('Nouveau domaine')} onPress={() => setCreation('domaine')} />
       </View>
       <View style={[styles.choix, { marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: couleurs.bordure }]}>
-        {categoriesDuDomaine(domaineActif).map((c) => {
+        {categoriesDuDomaine(domaineActif, espaceActif).map((c) => {
           const actif = c.code === valeur;
           return (
             <Pressable key={c.code} onPress={() => onChange(c.code)} style={[styles.pastille, actif && styles.pastilleActive]}>

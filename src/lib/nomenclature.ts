@@ -43,6 +43,8 @@ export type Categorie = {
   libelle: string;
   comparable: boolean;
   perso?: boolean;
+  /** Réservée à certains espaces (absent = comme son domaine). */
+  espaces?: Espace[];
 };
 
 const DOMAINES_BASE: Domaine[] = [
@@ -69,6 +71,8 @@ const DOMAINES_BASE: Domaine[] = [
   { code: 'DIV', libelle: tx('Divers'), icone: 'ellipsis-horizontal-circle-outline', couleur: '#94A3B8', nature: 'rappel' },
 ];
 
+/** Catégorie réservée à l'espace Pro (contrôles des entreprises : un particulier ne les voit pas). */
+const pro = (x: Categorie): Categorie => ({ ...x, espaces: ['pro'] });
 const c = (code: string, libelle: string, comparable = false): Categorie => ({
   code,
   domaine: code.split('-')[0],
@@ -115,14 +119,14 @@ const CATEGORIES_BASE: Categorie[] = [
   c('VEH-ENT', tx('Entretien véhicule')),
 
   c('CTL-CTV', tx('Contrôle technique voiture / utilitaire'), true),
-  c('CTL-CTP', tx('Contrôle technique camion / poids lourd'), true),
-  c('CTL-POL', tx('Contrôle pollution (utilitaire)'), true),
-  c('CTL-TAC', tx('Chronotachygraphe'), true),
-  c('CTL-LEV', tx('Appareils de levage (VGP)'), true),
-  c('CTL-EXT', tx('Extincteurs / RIA'), true),
-  c('CTL-INC', tx('Alarme incendie / désenfumage'), true),
-  c('CTL-ELE', tx('Installations électriques'), true),
-  c('CTL-POR', tx('Portes et portails automatiques'), true),
+  pro(c('CTL-CTP', tx('Contrôle technique camion / poids lourd'), true)),
+  pro(c('CTL-POL', tx('Contrôle pollution (utilitaire)'), true)),
+  pro(c('CTL-TAC', tx('Chronotachygraphe'), true)),
+  pro(c('CTL-LEV', tx('Appareils de levage (VGP)'), true)),
+  pro(c('CTL-EXT', tx('Extincteurs / RIA'), true)),
+  pro(c('CTL-INC', tx('Alarme incendie / désenfumage'), true)),
+  pro(c('CTL-ELE', tx('Installations électriques'), true)),
+  pro(c('CTL-POR', tx('Portes et portails automatiques'), true)),
   c('CTL-CHA', tx('Chaudière / climatisation / ramonage'), true),
   c('CTL-AUT', tx('Autre contrôle périodique')),
 
@@ -209,7 +213,12 @@ export const CODES_CATEGORIES = CATEGORIES_BASE.map((x) => x.code) as [string, .
 /** Codes de base proposés dans un espace (pour la lecture automatique). */
 export function codesDeLEspace(espace: Espace) {
   const domaines = DOMAINES_BASE.filter((d) => dansEspace(d, espace)).map((d) => d.code);
-  return CATEGORIES_BASE.filter((c) => domaines.includes(c.domaine)).map((c) => c.code) as [string, ...string[]];
+  return CATEGORIES_BASE.filter((c) => domaines.includes(c.domaine) && categorieDansEspace(c, espace)).map((c) => c.code) as [string, ...string[]];
+}
+
+/** La catégorie est-elle proposée dans cet espace ? */
+export function categorieDansEspace(c: Pick<Categorie, 'espaces'>, espace: Espace) {
+  return !c.espaces || c.espaces.includes(espace);
 }
 
 // Domaines et catégories créés par l'utilisateur (mis à jour par le store)
@@ -248,8 +257,8 @@ export function domaine(code?: string | null): Domaine {
   return traduit([...DOMAINES_BASE, ...domainesPerso].find((x) => x.code === d) ?? DOMAINES_BASE[DOMAINES_BASE.length - 1]);
 }
 
-export function categoriesDuDomaine(codeDomaine: string) {
-  return toutesLesCategories().filter((x) => x.domaine === codeDomaine);
+export function categoriesDuDomaine(codeDomaine: string, espace?: Espace) {
+  return toutesLesCategories().filter((x) => x.domaine === codeDomaine && (!espace || categorieDansEspace(x, espace)));
 }
 
 const sansAccents = (s: string) =>
@@ -298,6 +307,6 @@ export const ICONES_PERSO = [
 /** Texte compact injecté dans le prompt d'extraction (toujours en français, langue du prompt). */
 export function nomenclatureTexte(espace?: Espace) {
   return DOMAINES_BASE.filter((d) => !espace || dansEspace(d, espace)).map(
-    (d) => `${d.code} ${d.libelle}: ` + CATEGORIES_BASE.filter((x) => x.domaine === d.code).map((x) => `${x.code} (${x.libelle})`).join(', '),
+    (d) => `${d.code} ${d.libelle}: ` + CATEGORIES_BASE.filter((x) => x.domaine === d.code && (!espace || categorieDansEspace(x, espace))).map((x) => `${x.code} (${x.libelle})`).join(', '),
   ).join('\n');
 }

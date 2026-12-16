@@ -5,6 +5,7 @@ import { couleurs } from '@/components/theme';
 import { styles } from '@/components/ui';
 import { partagerFichierTexte } from '@/lib/fichier';
 import { t } from '@/lib/i18n';
+import { useStore } from '@/lib/store';
 import { calendrierIcs, lienGoogle, lienOutlook, type EvenementIcs } from '@/lib/ics';
 
 const nomFichier = (titre: string) =>
@@ -24,6 +25,7 @@ function Pastille({ libelle, icone, onPress }: { libelle: string; icone: keyof t
 
 /** « Ajouter à… » Google Agenda, Outlook, ou fichier .ics (Calendrier Apple, Outlook de bureau, Thunderbird…). */
 export function ExportAgenda({ evenement }: { evenement: EvenementIcs | null }) {
+  const { espaces } = useStore();
   if (!evenement) return null;
   const ouvrir = (url: string) => void Linking.openURL(url);
   return (
@@ -32,7 +34,7 @@ export function ExportAgenda({ evenement }: { evenement: EvenementIcs | null }) 
       <View style={styles.choix}>
         <Pastille libelle={t('Google Agenda')} icone="logo-google" onPress={() => ouvrir(lienGoogle(evenement))} />
         <Pastille libelle="Outlook" icone="mail-outline" onPress={() => ouvrir(lienOutlook(evenement))} />
-        <Pastille libelle={t('Outlook pro (365)')} icone="business-outline" onPress={() => ouvrir(lienOutlook(evenement, true))} />
+        {espaces.includes('pro') && <Pastille libelle={t('Outlook pro (365)')} icone="business-outline" onPress={() => ouvrir(lienOutlook(evenement, true))} />}
         <Pastille libelle={t('Fichier .ics')} icone="download-outline" onPress={() => void exporterIcs([evenement], nomFichier(evenement.titre))} />
       </View>
     </View>

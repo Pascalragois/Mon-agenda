@@ -473,7 +473,8 @@ export function lireTexte(texte: string, aujourdhuiISO: string, espace: Espace =
     nature === 'contrat'
       ? (preciserCategorie(bas, fournisseur?.categorie ?? null) ?? categorieDe(nature, bas, espace))
       : categorieDe(nature, bas, espace);
-  if (!codesDeLEspace(espace).includes(categorie)) categorie = espace === 'pro' ? (nature === 'contrat' ? 'FOU-PRE' : 'PRJ-TAC') : 'DIV-AUT';
+  if (!codesDeLEspace(espace).includes(categorie))
+    categorie = espace === 'pro' ? (nature === 'contrat' ? 'FOU-PRE' : 'PRJ-TAC') : categorie.startsWith('CTL-') ? 'CTL-AUT' : 'DIV-AUT';
 
   const dates = trouverDates(texte, aujourdhui).map((d) => ({ ...d, role: roleDe(bas, d) }));
   if (dates.some((d) => d.anneeDeduite)) points.push(t("L'année n'est pas indiquée : vérifiez la date."));
