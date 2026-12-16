@@ -269,7 +269,7 @@ export function ZoneCapture({
           accessibilityLabel={t('Texte du document')}
           value={texte}
           onChangeText={setTexte}
-          placeholder={t('Collez un contrat, un e-mail… ou tapez « Forfait mobile Free jusqu’au 15 mars »')}
+          placeholder={t('Photographiez un carton d’invitation de mariage, collez un contrat ou un e-mail…')}
           placeholderTextColor={couleurs.texteDoux}
           multiline
           style={{ flex: 1, fontSize: 16, color: couleurs.texte, minHeight: texte || !etroit ? 40 : 84, maxHeight: 140, paddingVertical: 9 }}
