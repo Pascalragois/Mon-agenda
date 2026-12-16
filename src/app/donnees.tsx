@@ -7,6 +7,7 @@ import { confirmer } from '@/components/confirmer';
 import { couleurs } from '@/components/theme';
 import { Bouton, Carte, Formulaire, styles, Titre } from '@/components/ui';
 import { libellesDomaines } from '@/lib/consentement';
+import { texteAdresse } from '@/lib/courriels';
 import { formatDate } from '@/lib/dates';
 import { t } from '@/lib/i18n';
 import { partagerFichierTexte } from '@/lib/fichier';
@@ -111,7 +112,7 @@ export default function VosDonnees() {
       {store.profil.adresseCourriel && (
         <Ligne icone="mail-outline" titre={t('Adresse Reminder')} etat={t('Activée')} couleur={ACTIF}>
           {t('Les e-mails transférés à {adresse} attendent sur notre serveur (30 jours au plus) que l’application les relève, puis ils y sont effacés.', {
-            adresse: `${store.profil.adresseCourriel.jeton}@${store.profil.adresseCourriel.domaine}`,
+            adresse: texteAdresse(store.profil.adresseCourriel),
           })}
         </Ligne>
       )}

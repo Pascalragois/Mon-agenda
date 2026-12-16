@@ -3,14 +3,32 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { consulter, effacerFichier, lireFichier, ecrireFichier, modifier } from './stockage';
 
 /**
- * Transfert d'e-mails vers Reminder : chaque utilisateur a une adresse <jeton>@<domaine>.
+ * Transfert d'e-mails vers Reminder. Deux façons de donner une adresse à chaque utilisateur :
+ * - COURRIEL_DOMAINE=recu.exemple.fr : <jeton>@recu.exemple.fr (un sous-domaine dont le MX pointe vers le service) ;
+ * - COURRIEL_ADRESSE=abc123@inbound.postmarkapp.com : abc123+<jeton>@inbound.postmarkapp.com
+ *   (sous-adresse « + » d'une boîte de réception : aucun nom de domaine à configurer).
  * Le service de réception (Postmark, Mailgun, SendGrid, Cloudflare Email Workers…) appelle
  * POST /api/courriel avec le secret ; les e-mails sont gardés au plus 30 jours, jusqu'à ce que l'appli les relève.
  *
- * Inactif tant que COURRIEL_DOMAINE et COURRIEL_SECRET ne sont pas définis.
+ * Inactif tant que COURRIEL_SECRET et COURRIEL_DOMAINE (ou COURRIEL_ADRESSE) ne sont pas définis.
  */
 export const domaineCourriel = () => process.env.COURRIEL_DOMAINE?.trim().toLowerCase() || null;
-export const courrielActif = () => !!domaineCourriel() && !!process.env.COURRIEL_SECRET;
+/** Boîte de base du mode sous-adresse : { local: 'abc123', domaine: 'inbound.postmarkapp.com' }. */
+export function boiteCourriel() {
+  const m = process.env.COURRIEL_ADRESSE?.trim().toLowerCase().match(/^([a-z0-9._-]+)@([a-z0-9.-]+\.[a-z]{2,})$/);
+  return m ? { local: m[1], domaine: m[2] } : null;
+}
+export const courrielActif = () => (!!domaineCourriel() || !!boiteCourriel()) && !!process.env.COURRIEL_SECRET;
+
+/** Adresse à donner à l'utilisateur pour ce jeton. */
+export function adresseDe(jeton: string) {
+  const domaine = domaineCourriel();
+  if (domaine) return `${jeton}@${domaine}`;
+  const boite = boiteCourriel();
+  return boite ? `${boite.local}+${jeton}@${boite.domaine}` : null;
+}
+/** Domaine affiché (mode domaine ou domaine de la boîte de base). */
+export const domaineAffiche = () => domaineCourriel() ?? boiteCourriel()?.domaine ?? null;
 
 const REGISTRE = 'courriels-adresses';
 const DOSSIER = 'courriels';
@@ -41,11 +59,25 @@ export function secretValide(fourni: string | null) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-/** Trouve le jeton dans les destinataires (« <jeton>@domaine », « Reminder <jeton@domaine> »). */
-export function jetonDesDestinataires(destinataires: string, domaine: string) {
-  const echappe = domaine.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const m = destinataires.toLowerCase().match(new RegExp(`([a-z0-9]{20})@${echappe}`));
-  return m?.[1] ?? null;
+const echapper = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Trouve le jeton dans les destinataires (« <jeton>@domaine », « Reminder <boite+jeton@domaine> »)
+ * ou dans la sous-adresse déjà extraite par le service (MailboxHash de Postmark).
+ */
+export function jetonDesDestinataires(destinataires: string, domaine: string | null, sousAdresse = '', boite = boiteCourriel()) {
+  const d = destinataires.toLowerCase();
+  if (domaine) {
+    const m = d.match(new RegExp(`(?:^|[^a-z0-9.+_-])([a-z0-9]{20})@${echapper(domaine)}`));
+    if (m) return m[1];
+  }
+  if (boite) {
+    const m = d.match(new RegExp(`${echapper(boite.local)}\\+([a-z0-9]{20})@${echapper(boite.domaine)}`));
+    if (m) return m[1];
+    const h = sousAdresse.trim().toLowerCase();
+    if (FORMAT_JETON.test(h)) return h;
+  }
+  return null;
 }
 
 const lireBoite = async (h: string) => JSON.parse((await lireFichier(DOSSIER, h)) ?? '[]') as Courriel[];
@@ -91,7 +123,8 @@ export function normaliserCourriel(corps: Record<string, unknown>) {
     // Les PDF passent avant les images (logo de signature)
     .sort((a, b) => Number(b.mimeType === 'application/pdf') - Number(a.mimeType === 'application/pdf'));
   return {
-    destinataires: s('to', 'To', 'recipient', 'OriginalRecipient', 'envelope_to'),
+    destinataires: [s('to', 'To'), s('recipient', 'OriginalRecipient', 'envelope_to')].filter(Boolean).join(', '),
+    sousAdresse: s('MailboxHash'),
     courriel: {
       de: s('from', 'From', 'sender').slice(0, 200),
       objet: s('subject', 'Subject').slice(0, 300),
@@ -100,4 +133,21 @@ export function normaliserCourriel(corps: Record<string, unknown>) {
       autresPieces: Math.max(0, pieces.length - 1),
     },
   };
+}
+
+/** Mailgun et SendGrid envoient un formulaire (multipart) : on le ramène au format JSON générique. */
+type Valeur = string | { name?: string; type?: string; size: number; arrayBuffer(): Promise<ArrayBuffer> };
+export async function corpsDuFormulaire(form: unknown): Promise<Record<string, unknown>> {
+  const entrees = (form as { entries(): Iterable<[string, Valeur]> }).entries();
+  const corps: Record<string, unknown> = {};
+  const attachments: { filename: string; contentType: string; content: string }[] = [];
+  for (const [cle, valeur] of entrees) {
+    if (typeof valeur === 'string') {
+      if (!(cle in corps)) corps[cle] = valeur;
+    } else if (valeur.size <= TAILLE_MAX_PIECE) {
+      attachments.push({ filename: valeur.name || 'document', contentType: valeur.type || 'application/octet-stream', content: Buffer.from(await valeur.arrayBuffer()).toString('base64') });
+    }
+  }
+  corps.attachments = attachments;
+  return corps;
 }

@@ -2,7 +2,10 @@ import { z } from 'zod';
 
 import { tx } from '@/lib/i18n';
 import {
+  adresseDe,
+  corpsDuFormulaire,
   courrielActif,
+  domaineAffiche,
   creerAdresse,
   deposerCourriel,
   domaineCourriel,
@@ -16,11 +19,12 @@ import {
 /**
  * Transfert d'e-mails.
  * - GET : { actif, domaine } ;
- * - POST { action: 'creer' } : nouvelle adresse ; { action: 'relever', jeton } : e-mails reçus (rendus une fois) ;
- * - POST avec le secret (en-tête x-reminder-secret ou ?secret=) : appel du service de réception.
+ * - POST { action: 'creer' } : nouvelle adresse ({ jeton, domaine, adresse }) ; { action: 'relever', jeton } : e-mails reçus (rendus une fois) ;
+ * - POST avec le secret (en-tête x-reminder-secret ou ?secret=) : appel du service de réception,
+ *   en JSON (Postmark, Cloudflare Email Worker, générique) ou en formulaire (Mailgun, SendGrid).
  */
 export function GET() {
-  return Response.json({ actif: courrielActif(), domaine: courrielActif() ? domaineCourriel() : null });
+  return Response.json({ actif: courrielActif(), domaine: courrielActif() ? domaineAffiche() : null });
 }
 
 const Requete = z.discriminatedUnion('action', [
@@ -32,14 +36,18 @@ export async function POST(request: Request) {
   if (!courrielActif()) return Response.json({ erreur: tx('Le transfert d’e-mails n’est pas activé.') }, { status: 404 });
   const url = new URL(request.url);
   const secret = request.headers.get('x-reminder-secret') ?? url.searchParams.get('secret');
-  const corps = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  const type = request.headers.get('content-type') ?? '';
+  const formulaire = type.includes('multipart/form-data') || type.includes('application/x-www-form-urlencoded');
+  const corps = formulaire
+    ? await request.formData().then(corpsDuFormulaire, () => null)
+    : ((await request.json().catch(() => null)) as Record<string, unknown> | null);
   if (!corps) return Response.json({ erreur: tx('Requête invalide.') }, { status: 400 });
 
   if (secret !== null) {
     // Service de réception
     if (!secretValide(secret)) return Response.json({ erreur: 'secret' }, { status: 401 });
-    const { destinataires, courriel } = normaliserCourriel(corps);
-    const jeton = jetonDesDestinataires(destinataires, domaineCourriel()!);
+    const { destinataires, sousAdresse, courriel } = normaliserCourriel(corps);
+    const jeton = jetonDesDestinataires(destinataires, domaineCourriel(), sousAdresse);
     // Adresse inconnue : accepté sans rien garder (le service ne doit pas réessayer)
     if (jeton) await deposerCourriel(jeton, courriel);
     return Response.json({ ok: true });
@@ -47,6 +55,9 @@ export async function POST(request: Request) {
 
   const r = Requete.safeParse(corps);
   if (!r.success) return Response.json({ erreur: tx('Requête invalide.') }, { status: 400 });
-  if (r.data.action === 'creer') return Response.json({ jeton: await creerAdresse(), domaine: domaineCourriel() });
+  if (r.data.action === 'creer') {
+    const jeton = await creerAdresse();
+    return Response.json({ jeton, domaine: domaineAffiche(), adresse: adresseDe(jeton) });
+  }
   return Response.json({ courriels: await releverCourriels(r.data.jeton) });
 }

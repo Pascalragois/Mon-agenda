@@ -181,7 +181,7 @@ export type Profil = {
   /** Notification du matin résumant la journée (absent = activée à 7 h 30). */
   resumeMatin?: { actif: boolean; heure: number };
   /** Adresse de transfert d'e-mails (<jeton>@<domaine>), si le serveur l'a activée. */
-  adresseCourriel?: { jeton: string; domaine: string };
+  adresseCourriel?: { jeton: string; domaine: string; adresse?: string };
   /** Point du mois (notification le 1er), actif par défaut. */
   pointDuMois?: boolean;
   /** Langue de l'application (absent = langue du téléphone). */

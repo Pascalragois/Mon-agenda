@@ -109,21 +109,53 @@ Le document est lu aussitôt et la fiche est préparée (contrat, invitation, PV
   4. Ensuite, dans n'importe quelle app : sélectionnez un texte › **Partager** › **Mon Agenda**.
 - **Partout** : copiez le texte puis touchez **Coller** dans Mon Agenda. Dans l'application, un rappel « Vous avez copié un texte » s'affiche au retour.
 
-## Transfert d'e-mails vers Reminder (facultatif, à brancher)
+## Transfert d'e-mails vers Reminder (facultatif)
 
-Chaque utilisateur peut avoir une adresse du type `k3m9…@recu.votre-domaine.fr` : il y transfère une facture,
-un contrat ou un rapport de contrôle, et Reminder le lit comme un document partagé. Tant que ce n'est pas
-configuré, rien n'apparaît dans l'application.
+Chaque utilisateur reçoit une adresse personnelle : il y transfère une facture, un contrat ou un rapport
+de contrôle, et Reminder le lit comme un document partagé (carte « 1 e-mail reçu à ajouter » sur l'accueil).
+Tant que ce n'est pas configuré, rien n'apparaît dans l'application.
 
-1. Choisir un sous-domaine (ex. `recu.votre-domaine.fr`) et un service de réception d'e-mails
-   (Postmark Inbound, Mailgun Routes, SendGrid Inbound Parse, Cloudflare Email Workers…), puis faire pointer
-   l'enregistrement MX du sous-domaine vers ce service.
-2. Dans le service, envoyer chaque e-mail reçu en **JSON** vers `https://votre-site/api/courriel`,
-   avec l'en-tête `x-reminder-secret: <secret>` (ou `?secret=<secret>` dans l'adresse).
-   Les champs Postmark (`To`, `From`, `Subject`, `TextBody`, `Attachments[].Name/ContentType/Content`)
-   et les noms génériques (`to`, `from`, `subject`, `text`, `attachments[].filename/contentType/content`) sont compris.
-3. Sur le serveur, définir :
-   `COURRIEL_DOMAINE=recu.votre-domaine.fr` et `COURRIEL_SECRET=<un long secret aléatoire>`.
+**Prérequis : le serveur doit garder ses fichiers.** Les e-mails attendent sur le serveur que l'appli les relève.
+Sur un hébergement sans disque (EAS Hosting), ils restent en mémoire d'une instance et peuvent se perdre.
+Il faut donc un hébergement avec disque permanent (VPS, Render avec disque, Railway ou Fly.io avec volume),
+avec `DATA_DIR` pointant vers ce disque, comme pour la sauvegarde.
+
+### 1. Créer le secret
+
+```
+node -e "console.log(require('crypto').randomBytes(24).toString('base64url'))"
+```
+
+Le résultat est le `COURRIEL_SECRET` : il ne doit être donné qu'au service de réception.
+
+### 2. Choisir le service de réception
+
+**Le plus simple, sans nom de domaine : Postmark** (offre gratuite pour commencer)
+1. Créer un compte sur postmarkapp.com, puis un *Server*.
+2. Onglet *Default Inbound Stream* › *Settings* : noter l'adresse de réception, du type `abc123@inbound.postmarkapp.com`.
+3. *Webhook URL* : `https://votre-site/api/courriel?secret=<COURRIEL_SECRET>` (laisser « Include raw email content » décoché).
+4. Sur le serveur Reminder : `COURRIEL_ADRESSE=abc123@inbound.postmarkapp.com` et `COURRIEL_SECRET=…`.
+   Chaque utilisateur reçoit alors `abc123+<code personnel>@inbound.postmarkapp.com`.
+
+**Avec votre propre nom de domaine** (adresse du type `k3m9…@recu.votre-domaine.fr`)
+- Sur le serveur Reminder : `COURRIEL_DOMAINE=recu.votre-domaine.fr` et `COURRIEL_SECRET=…`.
+- **Cloudflare Email Routing** (gratuit, si le domaine est chez Cloudflare) : suivre l'en-tête de
+  `scripts/courriel/cloudflare-email-worker.js` (Worker à coller, règle « Catch-all › Send to a Worker »).
+- **Mailgun** (Receiving › Routes) : *Match recipient* `.*@recu.votre-domaine.fr`, action *Forward* vers
+  `https://votre-site/api/courriel?secret=<COURRIEL_SECRET>`. Enregistrements MX donnés par Mailgun.
+- **SendGrid** (Inbound Parse) : hôte `recu.votre-domaine.fr`, URL `https://votre-site/api/courriel?secret=<COURRIEL_SECRET>`,
+  MX `mx.sendgrid.net`.
+- **Postmark** avec domaine : MX du sous-domaine vers `inbound.postmarkapp.com`, *Inbound domain* renseigné.
+
+Formats compris : JSON (Postmark, Worker Cloudflare, champs génériques `to`, `from`, `subject`, `text`,
+`attachments[].filename/contentType/content`) et formulaire multipart (Mailgun, SendGrid).
+
+### 3. Vérifier
+
+1. Redéployer le serveur avec les variables, puis dans l'appli : **Profil › Mon adresse Reminder › Créer mon adresse**.
+2. Depuis l'ordinateur : `node scripts/courriel/tester.mjs https://votre-site <COURRIEL_SECRET> <adresse> [un-document.pdf]`
+   (vérifie la configuration et dépose un e-mail de test).
+3. Rouvrir l'appli : la carte de l'e-mail reçu apparaît. Ensuite, essayer un vrai transfert depuis sa messagerie.
 
 Seules les adresses créées depuis l'application reçoivent du courrier ; le premier PDF (ou la première photo)
 est gardé, avec l'objet et le texte. Les e-mails sont effacés du serveur dès que l'application les relève,

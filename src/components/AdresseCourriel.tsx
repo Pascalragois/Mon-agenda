@@ -4,7 +4,7 @@ import { Text } from 'react-native';
 
 import { couleurs } from '@/components/theme';
 import { Bouton, Carte, styles, Titre } from '@/components/ui';
-import { creerAdresse, etatTransfert } from '@/lib/courriels';
+import { creerAdresse, etatTransfert, texteAdresse } from '@/lib/courriels';
 import { t } from '@/lib/i18n';
 import { useStore } from '@/lib/store';
 
@@ -24,7 +24,7 @@ export function AdresseCourriel() {
   }, []);
 
   if (!actif) return null;
-  const texte = adresse ? `${adresse.jeton}@${adresse.domaine}` : '';
+  const texte = adresse ? texteAdresse(adresse) : '';
   return (
     <>
       <Titre>{t('Mon adresse Reminder')}</Titre>

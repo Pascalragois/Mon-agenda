@@ -18,6 +18,9 @@ export type CourrielRecu = {
   autresPieces: number;
 };
 
+/** Adresse affichée : complète si le serveur l'a donnée (mode sous-adresse), sinon <jeton>@<domaine>. */
+export const texteAdresse = (a: { jeton: string; domaine: string; adresse?: string }) => a.adresse ?? `${a.jeton}@${a.domaine}`;
+
 /** Le serveur propose-t-il des adresses de transfert ? (domaine configuré) */
 export async function etatTransfert(): Promise<{ actif: boolean; domaine: string | null }> {
   try {
@@ -28,7 +31,7 @@ export async function etatTransfert(): Promise<{ actif: boolean; domaine: string
   }
 }
 
-export async function creerAdresse(): Promise<{ jeton: string; domaine: string } | null> {
+export async function creerAdresse(): Promise<{ jeton: string; domaine: string; adresse?: string } | null> {
   try {
     const r = await fetch(BASE + '/api/courriel', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'creer' }) });
     return r.ok ? await r.json() : null;
