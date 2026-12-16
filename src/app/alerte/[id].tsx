@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import { Linking, Platform, Pressable, Text, View } from 'react-native';
+import { enjeuAlerte } from '@/lib/enjeu';
 
 import { ChampDate } from '@/components/ChampDate';
 import { ChoixCategorie } from '@/components/ChoixCategorie';
@@ -345,6 +346,9 @@ export default function FormulaireAlerte() {
         valeur={date}
         onChange={setDate}
       />
+      {categorie === 'CTL-CTV' && (
+        <Text style={[styles.carteSousTitre, { color: couleurs.attention, paddingHorizontal: 4, marginTop: -8 }]}>{enjeuAlerte({ categorie, terminee: false } as Alerte)?.texte}</Text>
+      )}
       {dateALire && (
         <Text style={{ color: couleurs.danger, paddingHorizontal: 4, marginTop: -8 }}>
           {papier?.categorie.startsWith('ADM')

@@ -15,6 +15,8 @@ import { locale, t } from '@/lib/i18n';
 import { domaine, ESPACES } from '@/lib/nomenclature';
 import { phraseResume, resumeJour, resumeVide } from '@/lib/resume';
 import { useStore } from '@/lib/store';
+import { bilanAnnee, bilanVide } from '@/lib/enjeu';
+import { formatMontant } from '@/lib/contrats';
 
 /** duJour : élément d'aujourd'hui, seule l'heure est utile. */
 function LigneAgenda({ e, duJour = false }: { e: ElementAgenda; duJour?: boolean }) {
@@ -91,6 +93,7 @@ export default function Accueil() {
   const rappelNouvelle = quand && quand > maintenant ? formatDateHeure(quand.toISOString()) : null;
   const avecResume = aVenir.length > 0 || !resumeVide(jour);
   const offres = domainesAcceptes(profil);
+  const bilan = bilanAnnee(contrats, alertes, maintenant);
 
   useEffect(() => {
     if (!annonce) return;
@@ -127,6 +130,29 @@ export default function Accueil() {
           <View style={styles.ligne}>
             <Ionicons name="checkmark-circle" size={20} color={couleurs.succes} />
             <Text style={[styles.carteTitre, { flex: 1 }]}>{annonce}</Text>
+          </View>
+        </Carte>
+      )}
+
+      {!bilanVide(bilan) && (
+        <Carte accent={couleurs.succes}>
+          <View style={styles.ligne} accessibilityLabel={t('Bilan de l’année')}>
+            <Ionicons name="shield-checkmark" size={22} color={couleurs.succes} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.carteTitre}>
+                {bilan.economies > 0
+                  ? t('Cette année, Reminder vous a évité {montant}', { montant: formatMontant(bilan.economies) })
+                  : t('Cette année, rien d’oublié')}
+              </Text>
+              <Text style={styles.carteSousTitre}>
+                {[
+                  bilan.resiliations > 0 && (bilan.resiliations > 1 ? t('{n} résiliations envoyées à temps', { n: bilan.resiliations }) : t('1 résiliation envoyée à temps')),
+                  bilan.controlesATemps > 0 && (bilan.controlesATemps > 1 ? t('{n} contrôles faits à temps', { n: bilan.controlesATemps }) : t('1 contrôle fait à temps')),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </Text>
+            </View>
           </View>
         </Carte>
       )}

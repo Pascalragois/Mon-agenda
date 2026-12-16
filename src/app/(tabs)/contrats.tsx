@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { FlatList, Pressable, Text, TextInput, View } from 'react-native';
+import { enjeuContrat } from '@/lib/enjeu';
 
 import { DoublonsExistants } from '@/components/Doublons';
 import { LienExport } from '@/components/LienExport';
@@ -109,6 +110,9 @@ export default function ListeContrats() {
               {c.montant != null ? `${formatMontant(c.montant)}${t(SUFFIXE[c.periodicite])} · ` : ''}
               {c.dateFin ? t('fin le {date}', { date: formatDate(c.dateFin) }) : t('sans date de fin')}
             </Text>
+            {statut === 'a_surveiller' && enjeuContrat(c)?.montant != null && (
+              <Text style={[styles.carteSousTitre, { color: couleurs.attention, fontWeight: '600' }]}>{enjeuContrat(c)!.texte}</Text>
+            )}
           </Carte>
         )}
         ListEmptyComponent={

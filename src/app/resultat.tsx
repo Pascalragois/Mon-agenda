@@ -14,6 +14,7 @@ import { alerteDepuisBrouillon, contratDepuisBrouillon, rendezVousDepuisBrouillo
 import { estControle, libellePeriodicite } from '@/lib/controles';
 import { offresAcceptees } from '@/lib/consentement';
 import { dateLimiteResiliation, formatMontant } from '@/lib/contrats';
+import { enjeuAlerte, enjeuContrat } from '@/lib/enjeu';
 import { formatDate, formatDateHeure, libelleEcheance } from '@/lib/dates';
 import { t, tx } from '@/lib/i18n';
 import { categorie as infoCategorie, domaine } from '@/lib/nomenclature';
@@ -91,6 +92,8 @@ export default function Resultat() {
     if (c.dateFin) lignes.push({ icone: 'calendar-outline', texte: e.contrat?.reconduction_tacite ? t('Échéance : {date} (reconduction tacite)', { date: formatDate(c.dateFin) }) : t('Échéance : {date}', { date: formatDate(c.dateFin) }) });
     if (limite) {
       lignes.push({ icone: 'alarm-outline', texte: t('À résilier avant le {date} ({echeance})', { date: formatDate(limite.toISOString()), echeance: libelleEcheance(limite.toISOString()) }), fort: true, couleur: couleurs.attention });
+      const enjeu = enjeuContrat(c);
+      if (enjeu) lignes.push({ icone: 'cash-outline', texte: enjeu.texte, couleur: couleurs.attention });
       const quand = rappel ?? rappelContratParDefaut(limite);
       lignes.push({ icone: 'notifications-outline', texte: t('Je vous préviens le {date}', { date: formatDateHeure(quand.toISOString()) }) });
       choixRappel = { echeance: limite, valeur: quand, presets: PRESETS_CONTRAT, libelle: t('la date limite') };
@@ -211,6 +214,8 @@ export default function Resultat() {
         { icone: 'repeat-outline', texte: t('{periodicite} : le suivant sera planifié automatiquement', { periodicite: libellePeriodicite(a.periodiciteMois) }) },
         { icone: 'notifications-outline', texte: t('Je vous préviens le {date}', { date: formatDateHeure(quand.toISOString()) }) },
       ];
+      const ea = enjeuAlerte(a);
+      if (ea) lignes.push({ icone: 'cash-outline', texte: ea.texte, couleur: couleurs.attention });
       if (a.recevoirOffres) {
         lignes.push({
           icone: 'pricetags-outline',

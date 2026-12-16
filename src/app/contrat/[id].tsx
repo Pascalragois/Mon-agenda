@@ -17,6 +17,7 @@ import { chargerOffres, retirerLeads, type Offre } from '@/lib/api';
 import { contratDepuisBrouillon } from '@/lib/brouillon';
 import { ajouterAuCalendrier, lienEtNotes } from '@/lib/calendrier';
 import { domainesAcceptes, offresAcceptees, profilComplet, texteConsentement } from '@/lib/consentement';
+import { enjeuContrat } from '@/lib/enjeu';
 import { dateLimiteResiliation, formatMontant } from '@/lib/contrats';
 import { formatDate, libelleEcheance } from '@/lib/dates';
 import { supprimerFichier } from '@/lib/documents';
@@ -122,6 +123,7 @@ export default function FormulaireContrat() {
     notificationId: existant?.notificationId,
   };
   const limite = dateLimiteResiliation(brouillonContrat);
+  const enjeu = existant?.resiliationEnvoyeeLe ? null : enjeuContrat(brouillonContrat);
   const rappelEffectif = rappel ?? (limite ? rappelContratParDefaut(limite) : null);
 
   // Nouveau contrat qui ressemble à un contrat déjà enregistré (même fournisseur…)
@@ -217,6 +219,7 @@ export default function FormulaireContrat() {
             <Carte accent={couleurs.attention}>
               <Text style={styles.carteTitre}>{t('À résilier avant le {date}', { date: formatDate(limite.toISOString()) })}</Text>
               <Text style={styles.carteSousTitre}>{libelleEcheance(limite.toISOString())}</Text>
+              {enjeu && <Text style={[styles.carteSousTitre, { color: couleurs.attention, fontWeight: '600' }]}>{enjeu.texte}</Text>}
               <ChoixRappel
                 echeance={limite}
                 valeur={rappelEffectif!}
