@@ -27,7 +27,7 @@ import { ExportAgenda } from '@/components/ExportAgenda';
 import { evenementContrat } from '@/lib/ics';
 import { retour } from '@/lib/navigation';
 import { AvertissementDoublons } from '@/components/Doublons';
-import { contratsSemblables, fusionner } from '@/lib/doublons';
+import { contratsSemblables, documentsEcartes, fusionner } from '@/lib/doublons';
 import { useStore } from '@/lib/store';
 import type { Contrat, DocumentJoint, Periodicite } from '@/lib/types';
 
@@ -132,6 +132,7 @@ export default function FormulaireContrat() {
     await enregistrerContrat(maj);
     await synchroniserLead(maj, garde, profil);
     for (const x of autres) await supprimerContrat(x.id);
+    documentsEcartes(semblables, maj).forEach(supprimerFichier);
     setNouveaute({ route: `/contrat/${maj.id}`, misAJour: true });
     retour();
   };

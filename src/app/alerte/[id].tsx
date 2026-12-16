@@ -34,7 +34,7 @@ import { ExportAgenda } from '@/components/ExportAgenda';
 import { evenementAlerte } from '@/lib/ics';
 import { retour } from '@/lib/navigation';
 import { AvertissementDoublons } from '@/components/Doublons';
-import { alertesSemblables, fusionner } from '@/lib/doublons';
+import { alertesSemblables, documentsEcartes, fusionner } from '@/lib/doublons';
 import { useStore } from '@/lib/store';
 import type { Alerte, DocumentJoint, Priorite } from '@/lib/types';
 
@@ -198,6 +198,7 @@ export default function FormulaireAlerte() {
     await enregistrerAlerte(maj);
     await synchroniserLeadControle(maj, garde, profil);
     for (const x of autres) await supprimerAlerte(x.id);
+    documentsEcartes(semblables, maj).forEach(supprimerFichier);
     setNouveaute({ route: `/alerte/${maj.id}`, misAJour: true });
     retour();
   };

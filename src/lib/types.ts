@@ -9,6 +9,7 @@ export type DocumentJoint = {
   uri?: string; // fichier local (image / pdf)
   texte?: string; // texte collé
   ajouteLe: string; // ISO
+  empreinte?: string; // contenu du fichier résumé : reconnaît le même fichier ajouté deux fois
 };
 
 /** Fiches Pro partagées avec l'équipe. */

@@ -19,7 +19,8 @@ import { t, tx } from '@/lib/i18n';
 import { categorie as infoCategorie, domaine } from '@/lib/nomenclature';
 import { synchroniserLead, synchroniserLeadControle } from '@/lib/offres';
 import { retour } from '@/lib/navigation';
-import { alertesSemblables, contratsSemblables, fusionner, rendezVousSemblables } from '@/lib/doublons';
+import { alertesSemblables, contratsSemblables, documentsEcartes, fusionner, rendezVousSemblables } from '@/lib/doublons';
+import { supprimerFichier } from '@/lib/documents';
 import { useStore } from '@/lib/store';
 
 type Icone = keyof typeof Ionicons.glyphMap;
@@ -111,6 +112,7 @@ export default function Resultat() {
         await enregistrerContrat(maj);
         await synchroniserLead(maj, garde, profil);
         for (const x of autres) await supprimerContrat(x.id);
+        documentsEcartes([c, ...semblables], maj).forEach(supprimerFichier);
         return `/contrat/${maj.id}`;
       };
     }
@@ -132,6 +134,7 @@ export default function Resultat() {
         const maj = fusionner(autres.reduce((acc, x) => fusionner(acc, x), garde), r);
         await enregistrerRendezVous(maj);
         for (const x of autres) await supprimerRendezVous(x.id);
+        documentsEcartes([r, ...semblables], maj).forEach(supprimerFichier);
         return `/rendez-vous/${maj.id}`;
       };
     }
@@ -164,6 +167,7 @@ export default function Resultat() {
         const maj = fusionner(autres.reduce((acc, x) => fusionner(acc, x), garde), a);
         await enregistrerAlerte(maj);
         for (const x of autres) await supprimerAlerte(x.id);
+        documentsEcartes([a, ...semblables], maj).forEach(supprimerFichier);
         return `/alerte/${maj.id}`;
       };
     }

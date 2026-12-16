@@ -106,7 +106,7 @@ export function ZoneCapture({
 
   const depuisImage = async (asset: ImagePicker.ImagePickerAsset) => {
     const base64 = asset.base64 ?? (await lireBase64(asset.uri));
-    await lire({ type: 'image', mediaType: typeImage(asset.mimeType), base64 }, conserverFichier(asset.uri, asset.fileName ?? t('Photo'), 'image'));
+    await lire({ type: 'image', mediaType: typeImage(asset.mimeType), base64 }, conserverFichier(asset.uri, asset.fileName ?? t('Photo'), 'image', base64));
   };
 
   const scanner = async () => {
@@ -140,20 +140,22 @@ export function ZoneCapture({
     if (mime.startsWith('image/') || mime === 'application/pdf') {
       const base64 = await lireBase64(uri);
       if (mime.startsWith('image/')) {
-        return lire({ type: 'image', mediaType: typeImage(mime), base64 }, conserverFichier(uri, nom, 'image'));
+        return lire({ type: 'image', mediaType: typeImage(mime), base64 }, conserverFichier(uri, nom, 'image', base64));
       }
-      return lire({ type: 'pdf', base64 }, conserverFichier(uri, nom, 'pdf'));
+      return lire({ type: 'pdf', base64 }, conserverFichier(uri, nom, 'pdf', base64));
     }
     // Word, Excel, e-mail, texte… : on en tire le texte sur l'appareil ; le fichier est joint tel quel
     let contenu: string | null = null;
+    let base64: string | undefined;
     try {
+      base64 = await lireBase64(uri);
       if (TEXTE_BRUT.has(ext) || mime.startsWith('text/')) contenu = await fetch(uri).then((x) => x.text());
-      else if (BUREAUTIQUE.has(ext)) contenu = texteBureautique(nom, depuisBase64(await lireBase64(uri)));
+      else if (BUREAUTIQUE.has(ext)) contenu = texteBureautique(nom, depuisBase64(base64));
     } catch {
       contenu = null;
     }
     if (ext === 'html' || ext === 'htm') contenu = contenu?.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ') ?? null;
-    const document = conserverFichier(uri, nom, 'fichier');
+    const document = conserverFichier(uri, nom, 'fichier', base64);
     if (contenu && contenu.trim().length >= 5) {
       return lire({ type: 'texte', texte: `${nom}\n\n${contenu.trim()}`.slice(0, 100_000) }, document);
     }

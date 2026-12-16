@@ -5,7 +5,8 @@ import { Pressable, Text, View } from 'react-native';
 import { couleurs } from '@/components/theme';
 import { Carte, styles } from '@/components/ui';
 import { formatDate } from '@/lib/dates';
-import { alertesSemblables, contratsSemblables, declarerDistinctes, groupesDoublons, reunir } from '@/lib/doublons';
+import { supprimerFichier } from '@/lib/documents';
+import { alertesSemblables, contratsSemblables, declarerDistinctes, documentsEcartes, groupesDoublons, reunir } from '@/lib/doublons';
 import { t } from '@/lib/i18n';
 import { categorie as infoCategorie } from '@/lib/nomenclature';
 import { useStore } from '@/lib/store';
@@ -47,8 +48,10 @@ export function DoublonsExistants() {
       garder: async (id: string) => {
         const garde = g.find((a) => a.id === id)!;
         const autres = g.filter((a) => a.id !== id);
-        await enregistrerAlerte(reunir(garde, autres));
+        const maj = reunir(garde, autres);
+        await enregistrerAlerte(maj);
         for (const a of autres) await supprimerAlerte(a.id);
+        documentsEcartes(g, maj).forEach(supprimerFichier);
       },
       distinctes: async () => {
         for (const a of declarerDistinctes(g)) await enregistrerAlerte(a);
@@ -59,8 +62,10 @@ export function DoublonsExistants() {
       garder: async (id: string) => {
         const garde = g.find((c) => c.id === id)!;
         const autres = g.filter((c) => c.id !== id);
-        await enregistrerContrat(reunir(garde, autres));
+        const maj = reunir(garde, autres);
+        await enregistrerContrat(maj);
         for (const c of autres) await supprimerContrat(c.id);
+        documentsEcartes(g, maj).forEach(supprimerFichier);
       },
       distinctes: async () => {
         for (const c of declarerDistinctes(g)) await enregistrerContrat(c);

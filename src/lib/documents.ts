@@ -11,8 +11,20 @@ import { t } from './i18n';
 import type { DocumentJoint } from './types';
 
 /** Copie le fichier choisi/photographié dans le dossier de l'app pour qu'il ne soit pas effacé. */
-export function conserverFichier(uri: string, nom: string, type: 'image' | 'pdf' | 'fichier'): DocumentJoint {
-  const doc: DocumentJoint = { id: nouvelId(), nom, type, uri, ajouteLe: new Date().toISOString() };
+/** Empreinte du contenu (base64) : deux imports du même fichier ont la même. */
+export function empreinte(base64: string): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x01000193;
+  for (let i = 0; i < base64.length; i++) {
+    const c = base64.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193);
+    h2 = Math.imul(h2 + c, 0x5bd1e995) ^ (h2 >>> 15);
+  }
+  return `${base64.length}-${(h1 >>> 0).toString(36)}${(h2 >>> 0).toString(36)}`;
+}
+
+export function conserverFichier(uri: string, nom: string, type: 'image' | 'pdf' | 'fichier', base64?: string): DocumentJoint {
+  const doc: DocumentJoint = { id: nouvelId(), nom, type, uri, ajouteLe: new Date().toISOString(), ...(base64 ? { empreinte: empreinte(base64) } : {}) };
   if (Platform.OS === 'web') {
     // L'adresse du navigateur (blob:…) disparaît à la fermeture de la page : copie dans le coffre
     if (!COFFRE_DISPONIBLE) return doc;

@@ -62,10 +62,21 @@ export function rendezVousSemblables(r: RendezVous, rendezVous: RendezVous[]): R
   return rendezVous.filter((x) => x.id !== r.id && memeRangement(x, r) && !!titre && norm(x.titre) === titre && jour(x.date) === jour(r.date));
 }
 
+/** Même fichier : même identifiant, même contenu, ou (fichiers plus anciens, sans empreinte) même nom et même type. */
+const memeDocument = (a: DocumentJoint, b: DocumentJoint) =>
+  a.id === b.id || (a.empreinte && b.empreinte ? a.empreinte === b.empreinte : a.type === b.type && a.type !== 'texte' && a.nom === b.nom);
+
+/** Documents réunis, sans le même fichier en double : la copie la plus récente est gardée (l'ancienne a pu être perdue). */
 const documents = (a?: DocumentJoint[], b?: DocumentJoint[]) => {
   const tous = [...(a ?? []), ...(b ?? [])];
-  return tous.filter((d, i) => tous.findIndex((x) => x.id === d.id) === i);
+  return tous.filter((d, i) => !tous.some((x, j) => j > i && memeDocument(x, d)));
 };
+
+/** Fichiers mis de côté par une fusion (copies d'un fichier déjà joint) : à effacer de l'appareil. */
+export function documentsEcartes(avant: { documents?: DocumentJoint[] }[], apres: { documents?: DocumentJoint[] }): DocumentJoint[] {
+  const gardes = new Set((apres.documents ?? []).map((d) => d.id));
+  return avant.flatMap((f) => f.documents ?? []).filter((d) => !gardes.has(d.id));
+}
 
 /**
  * La fiche existante, mise à jour avec ce qui vient d'être lu ou saisi : elle garde son identifiant
