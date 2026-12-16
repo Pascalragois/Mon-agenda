@@ -67,6 +67,7 @@ const DOMAINES_BASE: Domaine[] = [
   { code: 'EVP', libelle: tx('Événements pro'), icone: 'mic-outline', couleur: '#BE185D', nature: 'evenement', espaces: ['pro'] },
   { code: 'RHA', libelle: tx('RH & administratif'), icone: 'id-card-outline', couleur: '#B45309', nature: 'rappel', espaces: ['pro'] },
   { code: 'DEP', libelle: tx('Déplacements'), icone: 'airplane-outline', couleur: '#0369A1', nature: 'rappel', espaces: ['pro'] },
+  { code: 'LOC', libelle: tx('Locaux & bail'), icone: 'business-outline', couleur: '#65A30D', nature: 'contrat', espaces: ['pro'] },
   { code: 'FOU', libelle: tx('Fournisseurs & matériel'), icone: 'construct-outline', couleur: '#57534E', nature: 'contrat', espaces: ['pro'] },
   { code: 'DIV', libelle: tx('Divers'), icone: 'ellipsis-horizontal-circle-outline', couleur: '#94A3B8', nature: 'rappel' },
 ];
@@ -165,6 +166,8 @@ const CATEGORIES_BASE: Categorie[] = [
   c('DEP-HOT', tx('Hôtel')),
   c('DEP-VEH', tx('Location de véhicule')),
 
+  pro(c('LOC-BAIL', tx('Bail commercial (3-6-9)'))),
+  pro(c('LOC-AUT', tx('Autre (locaux)'))),
   c('FOU-MAT', tx('Maintenance / matériel'), true),
   c('FOU-LOC', tx('Location / leasing matériel'), true),
   c('FOU-PRE', tx('Prestataire / sous-traitant')),

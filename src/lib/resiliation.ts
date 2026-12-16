@@ -6,7 +6,7 @@ import type { Contrat, Profil } from './types';
  * Les textes restent prudents : ils citent la loi seulement quand la règle est bien établie,
  * et l'utilisateur peut tout modifier avant l'envoi.
  */
-export type Motif = 'echeance' | 'hamon' | 'telecom' | 'energie' | 'emprunteur' | 'bail' | 'libre' | 'pro';
+export type Motif = 'echeance' | 'hamon' | 'telecom' | 'energie' | 'emprunteur' | 'bail' | 'bailcommercial' | 'libre' | 'pro';
 
 /** Libellé et conseil traduits au moment de la lecture (la lettre elle-même reste en français). */
 const motif = (valeur: Motif, libelle: string, conseil: string) => ({
@@ -51,6 +51,11 @@ export const MOTIFS: { valeur: Motif; libelle: string; conseil: string }[] = [
     tx('Préavis de 3 mois, ou 1 mois en zone tendue ou logement meublé. Le préavis court à partir de la réception par le propriétaire.'),
   ),
   motif(
+    'bailcommercial',
+    tx('Congé du bail commercial (3-6-9)'),
+    tx('Le locataire donne congé pour la fin de la période de 3 ans en cours, au moins 6 mois avant, par lettre recommandée avec accusé de réception ou par commissaire de justice (articles L145-4 et L145-9 du Code de commerce). Faites-le vérifier en cas de doute : passé la date, le bail continue.'),
+  ),
+  motif(
     'libre',
     tx('Résiliation simple'),
     tx('Pour un contrat sans engagement ou résiliable à tout moment.'),
@@ -66,8 +71,9 @@ const UN_AN = 365 * 86_400_000;
 
 /** Motif le plus probable pour ce contrat. */
 export function motifSuggere(c: Contrat, aujourdhui = new Date()): Motif {
-  if (c.espace === 'pro') return 'pro';
   const cat = c.categorie ?? '';
+  if (cat === 'LOC-BAIL') return 'bailcommercial';
+  if (c.espace === 'pro') return 'pro';
   const ancien = aujourdhui.getTime() - new Date(c.dateDebut).getTime() >= UN_AN;
   if (['ASS-AUTO', 'ASS-HAB', 'ASS-SAN'].includes(cat)) return ancien ? 'hamon' : 'echeance';
   if (cat === 'ASS-EMP') return 'emprunteur';
@@ -132,6 +138,12 @@ function paragraphe(m: Motif, c: Contrat, nous: boolean): string {
         `Le préavis${c.preavisJours ? ` de ${Math.max(1, Math.round(c.preavisJours / 30))} mois` : ''} commence à courir à la date de réception de ce courrier.\n\n` +
         `${f('Je vous propose', 'Nous vous proposons')} de convenir ensemble de la date de l'état des lieux de sortie et ${f('vous remercie de me restituer', 'vous remercions de nous restituer')} le dépôt de garantie dans les délais légaux.`
       );
+    case 'bailcommercial':
+      return (
+        `Par la présente, ${f('je vous donne', 'nous vous donnons')} congé du bail commercial portant sur les locaux que ${f('je loue', 'nous louons')}${ref('bail')}, ` +
+        `pour la fin de la période triennale en cours${fin}, conformément aux articles L145-4 et L145-9 du Code de commerce.\n\n` +
+        `${f('Je vous propose', 'Nous vous proposons')} de convenir ensemble de la date de l'état des lieux de sortie et ${f('vous remercie de me restituer', 'vous remercions de nous restituer')} le dépôt de garantie dans les conditions prévues au bail.`
+      );
     case 'pro':
       return `Nous vous informons de notre décision de résilier le contrat cité en référence à sa prochaine échéance${fin}, conformément à ses conditions générales${preavis}.`;
     default:
@@ -141,17 +153,19 @@ function paragraphe(m: Motif, c: Contrat, nous: boolean): string {
 
 /** Texte complet de la lettre, prêt à copier, envoyer ou imprimer. */
 export function texteLettre(c: Contrat, m: Motif, moi: Coordonnees, aujourdhui = new Date()): string {
-  const pro = m === 'pro' || c.espace === 'pro';
+  const pro = m === 'pro' || m === 'bailcommercial' || c.espace === 'pro';
   const nomComplet = [moi.prenom, moi.nom].filter(Boolean).join(' ');
   const expediteur = [pro && moi.entreprise ? moi.entreprise : '', nomComplet, moi.adresse, [moi.codePostal, moi.ville].filter(Boolean).join(' ')]
     .filter(Boolean)
     .join('\n');
-  const destinataire = [c.partenaire || 'Service clients', 'Service résiliation'].join('\n');
+  const destinataire = m === 'bailcommercial' ? c.partenaire || 'Le bailleur' : [c.partenaire || 'Service clients', 'Service résiliation'].join('\n');
   const lieu = moi.ville ? `À ${moi.ville}, le ${dateLongue(aujourdhui)}` : `Le ${dateLongue(aujourdhui)}`;
-  const objet = `Objet : résiliation du contrat « ${c.nom} »${c.reference ? ` n° ${c.reference}` : ''}`;
-  const montant = c.montant != null ? `\nMontant actuel : ${montantFr(c.montant)}` : '';
+  const objet = m === 'bailcommercial'
+    ? `Objet : congé du bail commercial « ${c.nom} »${c.reference ? ` n° ${c.reference}` : ''}`
+    : `Objet : résiliation du contrat « ${c.nom} »${c.reference ? ` n° ${c.reference}` : ''}`;
+  const montant = c.montant != null ? `\n${m === 'bailcommercial' ? 'Loyer actuel' : 'Montant actuel'} : ${montantFr(c.montant)}` : '';
   const confirmation =
-    m === 'bail'
+    m === 'bail' || m === 'bailcommercial'
       ? ''
       : `${pro ? 'Nous vous remercions' : 'Je vous remercie'} de bien vouloir ${pro ? 'nous adresser' : "m'adresser"} une confirmation écrite de cette résiliation, avec sa date de prise d'effet${m === 'energie' ? '' : ', ainsi que la facture de clôture le cas échéant'}.`;
   return [

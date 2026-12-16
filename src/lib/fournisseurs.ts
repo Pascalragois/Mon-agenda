@@ -73,6 +73,7 @@ const PRECISIONS: { motif: RegExp; categorie: string }[] = [
   { motif: /cr[ée]dit (renouvelable|conso)|pr[eê]t personnel/i, categorie: 'BAN-CRE' },
   { motif: /cr[ée]dit immobilier|pr[eê]t immobilier/i, categorie: 'BAN-IMM' },
   { motif: /\blld\b|\bloa\b|location longue dur[ée]e|leasing (auto|v[ée]hicule)/i, categorie: 'VEH-LOA' },
+  { motif: /bail commercial|bail professionnel|baux commerciaux|\b3[ -/]6[ -/]9\b|l\.? ?145-/i, categorie: 'LOC-BAIL' },
   { motif: /copieur|photocopieur|imprimante|location (de )?mat[ée]riel|leasing mat[ée]riel/i, categorie: 'FOU-LOC' },
   { motif: /contrat (de )?maintenance/i, categorie: 'FOU-MAT' },
   { motif: /salle de sport|fitness|musculation/i, categorie: 'ABO-SPO' },
@@ -125,6 +126,12 @@ export function regleResiliation(categorie: string): RegleResiliation | null {
     return { preavisJours: 30, aToutMoment: false, explication: t("Salle de sport : vérifier la durée d'engagement et le préavis (souvent 1 mois).") + ' ' + troisClics() };
   if (d === 'ABO')
     return { preavisJours: 0, aToutMoment: true, explication: t('Abonnement sans engagement : résiliable à tout moment depuis le compte en ligne.') + ' ' + troisClics() };
+  if (categorie === 'LOC-BAIL')
+    return {
+      preavisJours: 180,
+      aToutMoment: false,
+      explication: t('Bail commercial : le locataire peut donner congé à la fin de chaque période de 3 ans, au moins 6 mois avant, par lettre recommandée avec accusé de réception ou par commissaire de justice. Sans congé à temps, le bail continue pour une nouvelle période.'),
+    };
   if (d === 'FOU' || categorie === 'VEH-LOA')
     return {
       preavisJours: 90,

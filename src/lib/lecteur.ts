@@ -105,7 +105,7 @@ function roleDe(bas: string, d: DateTrouvee): Role {
 const compte = (bas: string, motif: RegExp) => (bas.match(motif) ?? []).length;
 
 function natureDe(bas: string, fournisseur: boolean): Extraction['nature'] {
-  const contrat = compte(bas, /contrat|abonnement|forfait|police|souscri|echeance|engagement|resili|assur|mensualite|prelevement|tarif|conditions (generales|particulieres)|avenant/g);
+  const contrat = compte(bas, /contrat|abonnement|forfait|police|souscri|echeance|engagement|resili|assur|mensualite|prelevement|tarif|conditions (generales|particulieres)|avenant|\bbail\b|\bbaux\b|loyer|bailleur|preneur/g);
   const invitation = compte(bas, /invit|mariage|anniversaire|bapteme|communion|pacs|fete|soiree|vin d'honneur|cocktail|salon|seminaire|conference|afterwork/g);
   const devoir = compte(bas, /devoir|expose|a rendre|exercice|controle|interro|dossier a|formulaire|a faire|declaration|relancer|livrable/g);
   const rdv = compte(bas, /rendez-vous|\brdv\b|consultation|docteur|\bdr\b|cabinet|dentiste|medecin|\bappointment\b|\bdoctor\b|\bdentist\b|\bcita\b|\bmedico\b|\bdentista\b|\bconsulta\b/g);
@@ -623,6 +623,17 @@ export function completerExtraction(e: Extraction, aujourdhuiISO: string): Extra
     c.reconduction_tacite ??= true;
     points.push(t("Échéance annuelle calculée à partir de la date d'effet."));
   }
+  // Bail commercial : congé possible à la fin de chaque période de 3 ans depuis la prise d'effet
+  if (e.categorie === 'LOC-BAIL' && c.date_debut) {
+    let fin = new Date(`${c.date_debut.slice(0, 10)}T09:00:00`);
+    do fin = ajouterMois(fin, 36);
+    while (fin <= aujourdhui);
+    if (!c.date_fin || new Date(c.date_fin) > fin) {
+      c.date_fin = versTexte(fin);
+      points.push(t('Fin de la période de 3 ans en cours, calculée depuis la prise d’effet du bail.'));
+    }
+    c.reconduction_tacite ??= true;
+  }
   if (c.preavis_jours == null && c.date_fin && c.date_limite_resiliation) {
     const ecart = Math.round((+new Date(c.date_fin) - +new Date(c.date_limite_resiliation)) / 86_400_000);
     if (ecart >= 0) c.preavis_jours = ecart;
@@ -646,13 +657,14 @@ export function completerExtraction(e: Extraction, aujourdhuiISO: string): Extra
       c.date_limite_resiliation = null;
     } else if (c.reconduction_tacite !== false) {
       // Reconduction : prochaine échéance annuelle dont la date limite est encore à venir
+      const bail = e.categorie === 'LOC-BAIL';
       let fin = finLue;
-      while (limiteDe(fin) < aujourdhui) fin = ajouterMois(fin, 12);
+      while (limiteDe(fin) < aujourdhui) fin = ajouterMois(fin, bail ? 36 : 12);
+      const vars = { date: finLue.toLocaleDateString(locale()), prochaine: fin.toLocaleDateString(locale()) };
       points.push(
-        t("La date limite de l'échéance du {date} est passée : prochaine échéance le {prochaine} (reconduction d'un an supposée).", {
-          date: finLue.toLocaleDateString(locale()),
-          prochaine: fin.toLocaleDateString(locale()),
-        }),
+        bail
+          ? t('Trop tard pour donner congé au {date} : prochaine fin de période de 3 ans le {prochaine}.', vars)
+          : t("La date limite de l'échéance du {date} est passée : prochaine échéance le {prochaine} (reconduction d'un an supposée).", vars),
       );
       c.date_fin = versTexte(fin);
       c.date_limite_resiliation = versTexte(limiteDe(fin));

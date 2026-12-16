@@ -94,7 +94,7 @@ export default function Resiliation() {
         </Text>
       </Carte>
 
-      <Choix<Motif> label={t('Type de résiliation')} valeur={motif} onChange={(m) => (setMotif(m), setTexteModifie(null))} options={MOTIFS.filter((m) => m.valeur !== 'pro' || espaces.includes('pro') || motif === 'pro').map((m) => ({ valeur: m.valeur, libelle: t(m.libelle) }))} />
+      <Choix<Motif> label={t('Type de résiliation')} valeur={motif} onChange={(m) => (setMotif(m), setTexteModifie(null))} options={MOTIFS.filter((m) => (m.valeur !== 'pro' && m.valeur !== 'bailcommercial') || espaces.includes('pro') || motif === m.valeur).map((m) => ({ valeur: m.valeur, libelle: t(m.libelle) }))} />
       <Carte accent={couleurs.primaire}>
         <Text style={styles.carteSousTitre}>{t(conseil)}</Text>
       </Carte>
