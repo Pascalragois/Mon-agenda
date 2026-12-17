@@ -1,4 +1,4 @@
-import { ajouterJours, joursAvant } from './dates';
+import { avantPreavis, joursAvant } from './dates';
 import { formatEuros, t } from './i18n';
 import type { Contrat } from './types';
 
@@ -17,7 +17,7 @@ export type StatutContrat = 'actif' | 'a_surveiller' | 'expire' | 'sans_fin' | '
 /** Date limite pour résilier (date de fin moins le préavis). */
 export function dateLimiteResiliation(c: Contrat): Date | null {
   if (!c.dateFin) return null;
-  return ajouterJours(c.dateFin, -c.preavisJours);
+  return avantPreavis(new Date(c.dateFin), c.preavisJours);
 }
 
 export function statutContrat(c: Contrat, seuilJours = 60): StatutContrat {

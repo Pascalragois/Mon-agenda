@@ -44,6 +44,22 @@ export function ajouterJours(iso: string, jours: number) {
   return new Date(new Date(iso).getTime() + jours * JOUR);
 }
 
+/**
+ * Dernier jour pour agir avant une échéance, préavis déduit.
+ * Un préavis en mois (180 jours = 6 mois) se compte en mois de calendrier :
+ * on retient la plus prudente des deux dates (6 mois avant le 15 mars = le 15 septembre, pas le 16).
+ */
+export function avantPreavis(fin: Date, jours: number) {
+  const enJours = new Date(fin);
+  enJours.setDate(enJours.getDate() - jours);
+  if (jours < 30 || jours % 30 !== 0) return enJours;
+  const enMois = new Date(fin);
+  const jour = enMois.getDate();
+  enMois.setMonth(enMois.getMonth() - jours / 30);
+  if (enMois.getDate() !== jour) enMois.setDate(0);
+  return enMois < enJours ? enMois : enJours;
+}
+
 export function nouvelId() {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 }

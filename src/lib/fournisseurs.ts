@@ -62,8 +62,8 @@ export const FOURNISSEURS: Fournisseur[] = [
 /** Affinage de la catégorie d'après les mots du document. */
 const PRECISIONS: { motif: RegExp; categorie: string }[] = [
   // Locaux et logement (avant les assurances : un bail parle d'« assurance » et de « locataire »)
-  { motif: /sous-location|sous-lou[ée]|convention d'occupation|cr[ée]dit-bail immobilier/i, categorie: 'LOC-AUT' },
-  { motif: /bail commercial|bail professionnel|\b3[ -/]6[ -/]9\b|l\.? ?145-/i, categorie: 'LOC-BAIL' },
+  { motif: /bail commercial|bail professionnel|\b3[ -/]6[ -/]9\b|l\.? ?145-|sous-location|sous-lou[ée]/i, categorie: 'LOC-BAIL' },
+  { motif: /convention d'occupation|cr[ée]dit-bail immobilier/i, categorie: 'LOC-AUT' },
   { motif: /bail d'habitation|bail (de location )?(meubl[ée]|vide)|contrat de location (d'un |du |de l')?(logement|appartement|maison|studio)|loyer (mensuel )?(hors charges|charges comprises)/i, categorie: 'LOG-BAIL' },
   { motif: /forfait (mobile|\d+ ?go)|carte sim|\bmobile\b|\b\d+ ?go\b/i, categorie: 'TEL-MOB' },
   { motif: /\bbox\b|fibre|adsl|freebox|livebox|bbox|internet/i, categorie: 'TEL-BOX' },

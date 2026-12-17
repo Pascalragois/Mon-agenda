@@ -8,6 +8,7 @@
  *
  * Utilisé par l'app quand le serveur est injoignable, et par le serveur quand Claude n'est pas configuré.
  */
+import { avantPreavis } from './dates';
 import { langue, locale, t, tx } from './i18n';
 import { estPhrase, lirePhrase } from './phrase';
 import { ajouterMois as ajouterMoisControle, estControle, reconnaitreControle, reconnaitreOrganisme, regleControle, type RegleControle } from './controles';
@@ -644,14 +645,16 @@ function lireTexteSansSource(texte: string, aujourdhuiISO: string, espace: Espac
     date_debut: debut ? versTexte(debut) : null,
     date_fin: fin ? versTexte(fin) : null,
     preavis_jours: preavisDe(bas),
+    // Bail commercial à durée ferme : pas de congé avant le terme, mais sans congé à temps le bail continue
     reconduction_tacite: dureeFerme
-      ? false
+      ? categorie === 'LOC-BAIL'
       : /tacite|reconduit\w* (?:automatiquement|tacitement)|renouvel\w* (?:automatiquement|tacitement)|reconduction/.test(bas)
       ? true
       : sansEngagement
         ? false
         : null,
     date_limite_resiliation: limiteLue ? versTexte(limiteLue) : null,
+    ...(dureeFerme ? { duree_ferme: true } : {}),
     explication_resiliation: sansEngagement
       ? t('Contrat sans engagement : résiliable à tout moment.')
       : dureeFerme && fin
@@ -699,7 +702,7 @@ export function completerExtraction(e: Extraction, aujourdhuiISO: string): Extra
     points.push(t("Échéance annuelle calculée à partir de la date d'effet."));
   }
   // Bail commercial : congé possible à la fin de chaque période de 3 ans depuis la prise d'effet
-  if (e.categorie === 'LOC-BAIL' && c.date_debut && c.reconduction_tacite !== false) {
+  if (e.categorie === 'LOC-BAIL' && c.date_debut && c.reconduction_tacite !== false && !c.duree_ferme) {
     let fin = new Date(`${c.date_debut.slice(0, 10)}T09:00:00`);
     do fin = ajouterMois(fin, 36);
     while (fin <= aujourdhui);
@@ -715,10 +718,16 @@ export function completerExtraction(e: Extraction, aujourdhuiISO: string): Extra
   }
   if (c.preavis_jours == null && regle && c.date_fin) {
     c.preavis_jours = regle.preavisJours;
-    points.push(t('Préavis non indiqué : {n} jours retenus par défaut.', { n: regle.preavisJours }));
+    points.push(
+      regle.preavisJours >= 60 && regle.preavisJours % 30 === 0
+        ? t('Préavis non indiqué : {n} mois retenus par défaut.', { n: regle.preavisJours / 30 })
+        : t('Préavis non indiqué : {n} jours retenus par défaut.', { n: regle.preavisJours }),
+    );
   }
-  if (regle && !explications.some((x) => x.includes(regle.explication.slice(0, 20)))) explications.push(regle.explication);
-  const limiteDe = (fin: Date) => ajouterJours(fin, -(c.preavis_jours ?? 0));
+  if (c.duree_ferme && e.categorie === 'LOC-BAIL') {
+    explications.push(t('Congé au moins 6 mois avant le terme, par lettre recommandée avec accusé de réception ou par commissaire de justice. Sans congé à temps, le bail continue.'));
+  } else if (regle && !explications.some((x) => x.includes(regle.explication.slice(0, 20)))) explications.push(regle.explication);
+  const limiteDe = (fin: Date) => avantPreavis(fin, c.preavis_jours ?? 0);
   if (!c.date_limite_resiliation && c.date_fin) {
     c.date_limite_resiliation = versTexte(limiteDe(new Date(`${c.date_fin.slice(0, 10)}T09:00:00`)));
   }

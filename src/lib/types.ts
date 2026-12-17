@@ -258,6 +258,8 @@ export type Extraction = {
     date_fin: string | null;
     preavis_jours: number | null;
     reconduction_tacite: boolean | null;
+    /** Durée ferme : pas de congé possible avant le terme. */
+    duree_ferme?: boolean;
     date_limite_resiliation: string | null;
     explication_resiliation: string;
   } | null;
