@@ -7,6 +7,7 @@
  * le plus de mots lisibles (ou dès qu'une date utile est trouvée).
  */
 import { expirationMrz } from './lecteur';
+import { signalerProgression } from './progressionLecture';
 
 type Mot = { text: string; confidence: number };
 type Resultat = { data: { text: string; blocks: { paragraphs: { lines: { words: Mot[] }[] }[] }[] | null } };
@@ -111,23 +112,32 @@ type Pdfjs = {
 // Chargé à la demande depuis public/ocr, hors du paquet de l'application
 const importer = new Function('u', 'return import(u)') as (u: string) => Promise<Pdfjs>;
 
-/** PDF scanné (une image par page) : les 3 premières pages sont dessinées puis lues. */
+/** Pages lues au plus : un bail ou des conditions générales ont souvent le montant en fin de document. */
+export const PAGES_MAX = 15;
+
+/** PDF scanné (une image par page) : chaque page (15 au plus) est dessinée puis lue. */
 export async function lirePdfSurAppareil(base64: string): Promise<string | null> {
   const pdfjs = await importer(adresse('/ocr/pdf.min.mjs'));
   pdfjs.GlobalWorkerOptions.workerSrc = adresse('/ocr/pdf.worker.min.mjs');
   const octets = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
   const [w, doc] = await Promise.all([moteur(), pdfjs.getDocument({ data: octets }).promise]);
   const textes: string[] = [];
-  for (let n = 1; n <= Math.min(3, doc.numPages); n++) {
-    const page = await doc.getPage(n);
-    const base = page.getViewport({ scale: 1 });
-    const vue = page.getViewport({ scale: Math.min(4, 2000 / base.width) });
-    const c = document.createElement('canvas');
-    c.width = Math.round(vue.width);
-    c.height = Math.round(vue.height);
-    await page.render({ canvasContext: c.getContext('2d')!, viewport: vue }).promise;
-    const texte = await lireDessin(w, c);
-    if (texte) textes.push(texte);
+  const total = Math.min(PAGES_MAX, doc.numPages);
+  try {
+    for (let n = 1; n <= total; n++) {
+      if (total > 1) signalerProgression({ page: n, total });
+      const page = await doc.getPage(n);
+      const base = page.getViewport({ scale: 1 });
+      const vue = page.getViewport({ scale: Math.min(4, 2000 / base.width) });
+      const c = document.createElement('canvas');
+      c.width = Math.round(vue.width);
+      c.height = Math.round(vue.height);
+      await page.render({ canvasContext: c.getContext('2d')!, viewport: vue }).promise;
+      const texte = await lireDessin(w, c);
+      if (texte) textes.push(texte);
+    }
+  } finally {
+    signalerProgression(null);
   }
   return textes.length ? textes.join('\n') : null;
 }

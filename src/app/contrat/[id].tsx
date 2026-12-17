@@ -43,7 +43,7 @@ export default function FormulaireContrat() {
   const { tout, espaceActif, societeActive, societes, equipeDe, profil, brouillon, setBrouillon, enregistrerContrat, supprimerContrat, setNouveaute, enregistrerProfil, enregistrerAlerte } = useStore();
   const existant = tout.contrats.find((c) => c.id === id);
   const espace = existant?.espace ?? espaceActif;
-  const [societeId, setSocieteId] = useState(existant?.societeId ?? societeActive ?? societes[0]?.id);
+  const [societeId, setSocieteId] = useState(existant?.societeId ?? (id === 'nouveau' ? brouillon?.societeId : undefined) ?? societeActive ?? societes[0]?.id);
   const equipe = espace === 'pro' ? equipeDe(societeId) : null;
   const changerSocieteFiche = (id: string) => {
     setSocieteId(id);

@@ -16,6 +16,8 @@ import { dicteeNavigateur, ecouter } from '@/lib/dictee';
 import { conserverFichier, documentTexte, lireBase64 } from '@/lib/documents';
 import { t } from '@/lib/i18n';
 import { ESPACES } from '@/lib/nomenclature';
+import { useProgressionLecture } from '@/lib/progressionLecture';
+import { societeDuDocument } from '@/lib/societeDocument';
 import { useStore } from '@/lib/store';
 import type { DocumentJoint } from '@/lib/types';
 
@@ -65,10 +67,11 @@ export function ZoneCapture({
   /** Texte qui accompagne le fichier (corps d'un e-mail) : lu si le fichier ne peut pas l'être (scan). */
   texteSecours?: string;
 }) {
-  const { setBrouillon, espaceActif } = useStore();
+  const { setBrouillon, espaceActif, societes } = useStore();
   const [texte, setTexte] = useState(initial ?? '');
   const dejaLu = useRef(false);
   const [enCours, setEnCours] = useState<false | SourceAnalyse['type']>(false);
+  const progression = useProgressionLecture();
   const [erreur, setErreur] = useState<string | null>(null);
   const [ecoute, setEcoute] = useState(false);
   const [astuce, setAstuce] = useState<string | null>(null);
@@ -83,7 +86,9 @@ export function ZoneCapture({
     setErreur(null);
     try {
       const extraction = await analyserDocument(source, espaceActif);
-      setBrouillon({ extraction, document });
+      // Pro : la société du groupe nommée dans le document (locataire d'un bail…)
+      const societeId = espaceActif === 'pro' && societes.length > 1 ? (societeDuDocument(extraction, societes) ?? undefined) : undefined;
+      setBrouillon({ extraction, document, societeId });
       setTexte('');
       if (remplacer) router.replace('/resultat');
       else router.push('/resultat');
@@ -314,7 +319,7 @@ export function ZoneCapture({
       {enCours && (
         <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 }}>
           <ActivityIndicator color={couleur} />
-          <Text style={{ color: couleurs.texteDoux }}>{enCours === 'image' ? t('Lecture de la photo… (quelques secondes)') : t('Lecture du document…')}</Text>
+          <Text style={{ color: couleurs.texteDoux }}>{enCours === 'image' ? t('Lecture de la photo… (quelques secondes)') : progression ? t('Lecture de la page {page} sur {total}…', progression) : t('Lecture du document…')}</Text>
         </View>
       )}
       {erreur && <Text style={{ color: couleurs.danger, textAlign: 'center' }}>{erreur}</Text>}

@@ -261,6 +261,10 @@ export type Extraction = {
     date_limite_resiliation: string | null;
     explication_resiliation: string;
   } | null;
+  /** Texte lu dans le document (lecture par les règles), pour reconnaître la société concernée. */
+  texte_lu?: string;
+  /** Locataire ou preneur nommé dans un bail (pour retrouver la société du groupe). */
+  preneur?: string;
   /** Contrôle périodique (contrôle technique, extincteurs, VGP…), si le document en est un. */
   controle?: {
     organisme: string | null;
@@ -280,6 +284,8 @@ export type Extraction = {
 /** Brouillon pré-rempli par l'analyse d'un document, consommé par les formulaires. */
 export type Brouillon = {
   extraction: Extraction;
+  /** Société du groupe nommée dans le document (Pro). */
+  societeId?: string;
   /** Absent pour une phrase tapée ou dictée (rien à joindre). */
   document: DocumentJoint | null;
 };

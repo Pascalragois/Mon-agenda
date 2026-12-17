@@ -67,10 +67,16 @@ export default function Resultat() {
   const e = brouillon.extraction;
   const nomDomaine = t(domaine(e.categorie).libelle);
   // Espace Pro avec une équipe : la fiche est partagée avec les collègues
-  const equipe = espaceActif === 'pro' ? equipeDe(societeActive ?? societes[0]?.id) : null;
+  // Pro : la société nommée dans le document, sinon celle qui est affichée
+  const societeFiche = espaceActif === 'pro' ? (brouillon.societeId ?? societeActive ?? societes[0]?.id) : undefined;
+  const equipe = espaceActif === 'pro' ? equipeDe(societeFiche) : null;
   const partage = !!equipe;
   // Rattachée à mon premier service, suivie par moi (modifiable avec « Modifier »)
-  const affectation = partage ? { partage, service: equipe!.mesServices[0], responsable: equipe!.pseudo } : { partage };
+  const affectation: { partage: boolean; service?: string; responsable?: string; societeId?: string } = {
+    partage,
+    ...(partage ? { service: equipe!.mesServices[0], responsable: equipe!.pseudo } : {}),
+    ...(societeFiche ? { societeId: societeFiche } : {}),
+  };
 
   let lignes: { icone: Icone; texte: string; fort?: boolean; couleur?: string }[] = [];
   let choixRappel: { echeance: Date; valeur: Date; presets: typeof PRESETS_CONTRAT; libelle: string } | null = null;
@@ -240,6 +246,8 @@ export default function Resultat() {
     }
   }
 
+  const nomSociete = societes.length > 1 ? societes.find((s) => s.id === societeFiche)?.nom : undefined;
+  if (nomSociete) lignes.push({ icone: 'briefcase-outline', texte: t('Société : {nom}', { nom: nomSociete }) });
   if (partage)
     lignes.push({
       icone: 'people-outline',

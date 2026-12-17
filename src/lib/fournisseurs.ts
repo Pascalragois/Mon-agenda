@@ -61,9 +61,13 @@ export const FOURNISSEURS: Fournisseur[] = [
 
 /** Affinage de la catégorie d'après les mots du document. */
 const PRECISIONS: { motif: RegExp; categorie: string }[] = [
+  // Locaux et logement (avant les assurances : un bail parle d'« assurance » et de « locataire »)
+  { motif: /sous-location|sous-lou[ée]|convention d'occupation|cr[ée]dit-bail immobilier/i, categorie: 'LOC-AUT' },
+  { motif: /bail commercial|bail professionnel|\b3[ -/]6[ -/]9\b|l\.? ?145-/i, categorie: 'LOC-BAIL' },
+  { motif: /bail d'habitation|bail (de location )?(meubl[ée]|vide)|contrat de location (d'un |du |de l')?(logement|appartement|maison|studio)|loyer (mensuel )?(hors charges|charges comprises)/i, categorie: 'LOG-BAIL' },
   { motif: /forfait (mobile|\d+ ?go)|carte sim|\bmobile\b|\b\d+ ?go\b/i, categorie: 'TEL-MOB' },
   { motif: /\bbox\b|fibre|adsl|freebox|livebox|bbox|internet/i, categorie: 'TEL-BOX' },
-  { motif: /assurance (auto|automobile|moto|v[ée]hicule)|flotte (automobile|de v[ée]hicules)|\bauto\b.*\bassur|\bassur\w*.{0,40}\b(auto|moto)\b|contrat (auto|moto|automobile)\b|immatricul|bonus.malus/i, categorie: 'ASS-AUTO' },
+  { motif: /assurance (auto|automobile|moto|v[ée]hicule)|flotte (automobile|de v[ée]hicules)|\bauto\b.*\bassur|\bassur\w*.{0,40}\b(auto|moto)\b|contrat (auto|moto|automobile)\b|certificat d'immatriculation|immatriculation (du v[ée]hicule|:)|bonus.malus/i, categorie: 'ASS-AUTO' },
   { motif: /(assurance )?(multirisque )?habitation|locataire|propri[ée]taire non occupant|\bmrh\b/i, categorie: 'ASS-HAB' },
   { motif: /mutuelle|compl[ée]mentaire sant[ée]|tiers payant/i, categorie: 'ASS-SAN' },
   { motif: /assurance emprunteur|assurance de pr[eê]t/i, categorie: 'ASS-EMP' },
@@ -73,7 +77,7 @@ const PRECISIONS: { motif: RegExp; categorie: string }[] = [
   { motif: /cr[ée]dit (renouvelable|conso)|pr[eê]t personnel/i, categorie: 'BAN-CRE' },
   { motif: /cr[ée]dit immobilier|pr[eê]t immobilier/i, categorie: 'BAN-IMM' },
   { motif: /\blld\b|\bloa\b|location longue dur[ée]e|leasing (auto|v[ée]hicule)/i, categorie: 'VEH-LOA' },
-  { motif: /bail commercial|bail professionnel|baux commerciaux|\b3[ -/]6[ -/]9\b|l\.? ?145-/i, categorie: 'LOC-BAIL' },
+  { motif: /baux commerciaux/i, categorie: 'LOC-BAIL' },
   { motif: /copieur|photocopieur|imprimante|location (de )?mat[ée]riel|leasing mat[ée]riel/i, categorie: 'FOU-LOC' },
   { motif: /contrat (de )?maintenance/i, categorie: 'FOU-MAT' },
   { motif: /salle de sport|fitness|musculation/i, categorie: 'ABO-SPO' },

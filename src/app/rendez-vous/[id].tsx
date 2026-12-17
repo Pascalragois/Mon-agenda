@@ -34,7 +34,7 @@ export default function FormulaireRendezVous() {
   const { tout, espaceActif, societeActive, societes, equipeDe, brouillon: b, setBrouillon, enregistrerRendezVous, supprimerRendezVous } = useStore();
   const existant = tout.rendezVous.find((r) => r.id === id);
   const espace = existant?.espace ?? espaceActif;
-  const [societeId, setSocieteId] = useState(existant?.societeId ?? societeActive ?? societes[0]?.id);
+  const [societeId, setSocieteId] = useState(existant?.societeId ?? (id === 'nouveau' ? b?.societeId : undefined) ?? societeActive ?? societes[0]?.id);
   const equipe = espace === 'pro' ? equipeDe(societeId) : null;
   const changerSocieteFiche = (id: string) => {
     setSocieteId(id);

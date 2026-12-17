@@ -85,7 +85,7 @@ const INDICES: { role: Role; motif: RegExp }[] = [
     role: 'fin',
     motif: /echeance|date anniversaire|renouvel\w*|reconduction|reconduit|fin (?:de (?:la periode d'|l')|d')?engagement|expire\w*|jusqu'au|prend fin|terme du contrat|valable jusqu/g,
   },
-  { role: 'debut', motif: /effet|debut|souscri\w*|a compter du|depuis le|activation|mise en service|signe le|date de signature|adhesion/g },
+  { role: 'debut', motif: /effet|debut|souscri\w*|a compter d|depuis le|activation|mise en service|signe le|date de signature|adhesion/g },
   { role: 'rendu', motif: /rendre|remettre|a faire pour|pour le|deposer|envoyer|a renvoyer/g },
 ];
 
@@ -174,22 +174,36 @@ function categorieDe(nature: Extraction['nature'], bas: string, espace: Espace):
   return pro ? 'FOU-PRE' : 'DIV-AUT';
 }
 
+/** Montants à ne jamais prendre pour le prix : capital social, dépôt de garantie, droit d'entrée… */
+const PAS_UN_PRIX_AVANT = /(capital(?: social)?(?: de)?|depot de garantie(?: de)?|droit d'entree|pas-de-porte|taxe d'amenagement|indemnite\w*|penalite\w*|amende|franchise|plafond|valeur (?:assuree|a neuf)|caution|frais de dossier)[^.\n€]{0,40}$/;
+const PAS_UN_PRIX_APRES = /^[^.\n]{0,40}(depot de garantie|droit d'entree|pas-de-porte|de capital)/;
+/** Mots qui annoncent le prix payé (le plus proche avant le montant l'emporte). */
+const PRIX = /loyer|lo\W{0,3}e?r mensuel|redevance|mensualite|cotisation|prime (?:annuelle|mensuelle|ttc|totale)|abonnement|forfait|prix|tarif|montant (?:du|de la|de l'|mensuel|annuel|total)|a payer|total ttc|net a payer/g;
+
 function montantDe(bas: string): { montant: number; periodicite: Periodicite | null } | null {
-  const re = /(\d{1,3}(?:[ .]\d{3})*(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)\s*(?:€|eur(?:os?)?\b)\s*(?:ttc\s*)?(?:(?:\/|par|chaque|tous les)\s*(mois|an|annee|trimestre))?/g;
-  let premierTrouve: { montant: number; periodicite: Periodicite | null } | null = null;
+  const re = /(\d{1,3}(?:[ .\u202f\u00a0]\d{3})*(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)\s*(?:€|eur(?:os?)?\b)\s*(?:ttc\s*|ht\s*)?(?:(?:\/|par|chaque|tous les)\s*(mois|an|annee|trimestre))?/g;
+  type Candidat = { montant: number; periodicite: Periodicite | null; score: number };
+  let meilleur: Candidat | null = null;
   for (const m of bas.matchAll(re)) {
-    const montant = Number(m[1].replace(/[ .](?=\d{3})/g, '').replace(',', '.'));
+    const montant = Number(m[1].replace(/[ .\u202f\u00a0](?=\d{3})/g, '').replace(',', '.'));
     if (!isFinite(montant) || montant <= 0) continue;
+    const avant = bas.slice(Math.max(0, m.index! - 220), m.index);
+    const apres = bas.slice(m.index! + m[0].length, m.index! + m[0].length + 90);
+    if (PAS_UN_PRIX_AVANT.test(avant) || PAS_UN_PRIX_APRES.test(apres)) continue;
     const p = m[2];
-    const periodicite: Periodicite | null = p === 'mois' ? 'mensuel' : p === 'trimestre' ? 'trimestriel' : p ? 'annuel' : null;
-    if (periodicite) return { montant, periodicite };
-    premierTrouve ??= { montant, periodicite: null };
+    let periodicite: Periodicite | null = p === 'mois' ? 'mensuel' : p === 'trimestre' ? 'trimestriel' : p ? 'annuel' : null;
+    // « un loyer mensuel de … », « … payable mensuellement »
+    const proche = avant.slice(-120) + ' ' + apres;
+    periodicite ??= /mensuel|par mois/.test(proche) ? 'mensuel' : /trimestr/.test(proche) ? 'trimestriel' : /annuel|par an\b/.test(proche) ? 'annuel' : null;
+    const mots = [...avant.matchAll(PRIX)];
+    const distance = mots.length ? avant.length - mots[mots.length - 1].index! : Infinity;
+    const score = (distance < 220 ? 4 - distance / 110 : 0) + (p ? 3 : 0) + (periodicite ? 1 : 0);
+    if (!meilleur || score > meilleur.score) meilleur = { montant, periodicite, score };
   }
-  if (premierTrouve) {
-    const p: Periodicite | null = /mensuel|par mois|\/mois/.test(bas) ? 'mensuel' : /annuel|par an/.test(bas) ? 'annuel' : /trimestr/.test(bas) ? 'trimestriel' : null;
-    return { ...premierTrouve, periodicite: p };
-  }
-  return null;
+  if (!meilleur) return null;
+  const periodicite: Periodicite | null =
+    meilleur.periodicite ?? (/mensuel|par mois|\/mois/.test(bas) ? 'mensuel' : /annuel|par an/.test(bas) ? 'annuel' : /trimestr/.test(bas) ? 'trimestriel' : null);
+  return { montant: meilleur.montant, periodicite };
 }
 
 function preavisDe(bas: string): number | null {
@@ -201,10 +215,41 @@ function preavisDe(bas: string): number | null {
 }
 
 function referenceDe(texte: string): string | null {
-  const m = texte.match(
-    /(?:^|[^A-Za-zÀ-ÿ])(?:n°|no\.?|num[ée]ro|identifiant|r[ée]f(?:[ée]rence)?\.?)\s*(?:de\s*|d')?(?:contrat|client|ligne|police|abonn[ée]|adh[ée]rent|soci[ée]taire|dossier)?\s*:?\s*([A-Z0-9][A-Z0-9\-/]{4,})/i,
-  );
-  return m?.[1] ?? null;
+  for (const m of texte.matchAll(
+    /(?:^|[^A-Za-zÀ-ÿ])(?:n°|no\.?|num[ée]ro|identifiant|r[ée]f(?:[ée]rence)?\.?)\s*(?:de\s*|d')?(?:contrat|client|ligne|police|abonn[ée]|adh[ée]rent|soci[ée]taire|dossier)?\s*:?\s*([A-Z0-9][A-Z0-9\-/]{4,})/gi,
+  )) {
+    // « Décret numéro 53-960 », « loi n° 89-462 » : une référence de texte de loi, pas du contrat
+    if (/(?:d[ée]cret|loi|ordonnance|arr[êe]t[ée])\s*$/i.test(texte.slice(Math.max(0, m.index! - 20), m.index! + 1))) continue;
+    // Une référence contient au moins un chiffre (« no uveau » n'en est pas une)
+    if (!/\d/.test(m[1])) continue;
+    return m[1];
+  }
+  return null;
+}
+
+/**
+ * Parties d'un bail ou d'une convention : « La Société SCI NOVA GAP …, Ci-après dénommée : LE BAILLEUR ».
+ * Le bailleur sert de « fournisseur », le preneur (locataire) dit quelle société du groupe est concernée.
+ */
+export function partiesDe(texte: string): { bailleur: string | null; preneur: string | null } {
+  const noms = [
+    ...texte.matchAll(
+      /(?:la soci[ée]t[ée]|la sci|la sas|la sarl|la sa|monsieur|madame)\s+([A-ZÀ-Ý0-9][A-Za-zÀ-ÿ0-9&'.\- ]{1,60}?)(?=\s*,|\s+soci[ée]t[ée]|\s+S\.?A\.?S\b|\s+SARL\b|\s+au capital|\s*\()/gi,
+    ),
+  ].map((m) => ({ nom: m[1].trim(), fin: m.index! + m[0].length, personne: /^(?:monsieur|madame)/i.test(m[0]) }));
+  const parties = { bailleur: null as string | null, preneur: null as string | null };
+  let debutBloc = 0;
+  for (const d of texte.matchAll(/ci-?apr[èe]s\s+d[ée]nomm[ée]e?s?\s*:?\s*([^\n]{0,120}(?:\n[^\n]{0,80})?)/gi)) {
+    // Le premier nommé du bloc est la partie ; les suivants la représentent (« représentée par la société … »)
+    const bloc = noms.filter((n) => n.fin > Math.max(debutBloc, d.index! - 900) && n.fin <= d.index!);
+    debutBloc = d.index! + d[0].length;
+    const nom = (bloc.find((n) => !n.personne) ?? bloc[0])?.nom;
+    if (!nom) continue;
+    const role = sansAccents(d[1]).toLowerCase();
+    if (/bailleur|locataire principal|proprietaire/.test(role)) parties.bailleur ??= nom;
+    else if (/locataire|preneur|occupant/.test(role)) parties.preneur ??= nom;
+  }
+  return parties;
 }
 
 const MAJ = "[A-ZÉÈÊÀÂÎÔÛÇ][a-zéèêëàâîïôûüç'-]+";
@@ -483,7 +528,12 @@ function quand(d: Date, heure: boolean) {
 }
 
 /** Lecture d'un texte par règles (sans IA). */
+/** Lecture par les règles ; le texte lu est gardé (société citée dans le document…). */
 export function lireTexte(texte: string, aujourdhuiISO: string, espace: Espace = 'perso'): Extraction {
+  return { ...lireTexteSansSource(texte, aujourdhuiISO, espace), texte_lu: texte.slice(0, 60_000) };
+}
+
+function lireTexteSansSource(texte: string, aujourdhuiISO: string, espace: Espace): Extraction {
   const aujourdhui = new Date(`${aujourdhuiISO}T12:00:00`);
   const bas = sansAccents(texte).toLowerCase();
   const ctl = reconnaitreControle(bas);
@@ -504,10 +554,16 @@ export function lireTexte(texte: string, aujourdhuiISO: string, espace: Espace =
     nature === 'contrat'
       ? (preciserCategorie(bas, fournisseur?.categorie ?? null) ?? categorieDe(nature, bas, espace))
       : categorieDe(nature, bas, espace);
+  // Bail : « Locaux & bail » en Pro, « Logement » en Perso
+  if (espace === 'pro' && categorie === 'LOG-BAIL') categorie = 'LOC-AUT';
+  if (espace !== 'pro' && categorie.startsWith('LOC-')) categorie = 'LOG-BAIL';
   if (!codesDeLEspace(espace).includes(categorie))
     categorie = espace === 'pro' ? (nature === 'contrat' ? 'FOU-PRE' : 'DIV-AUT') : categorie.startsWith('CTL-') ? 'CTL-AUT' : 'DIV-AUT';
 
-  const dates = trouverDates(texte, aujourdhui).map((d) => ({ ...d, role: roleDe(bas, d) }));
+  // « Décret n° 53-960 du 30 septembre 1953 », « loi du 6 juillet 1989 » : des références, pas des échéances
+  const dates = trouverDates(texte, aujourdhui)
+    .filter((d) => !/\b(?:decret|loi|ordonnance|arrete|directive)\b[^.\n]{0,40}$/.test(bas.slice(Math.max(0, d.index - 50), d.index)))
+    .map((d) => ({ ...d, role: roleDe(bas, d) }));
   if (dates.some((d) => d.anneeDeduite)) points.push(t("L'année n'est pas indiquée : vérifiez la date."));
   const avec = (r: Role) => dates.find((d) => d.role === r);
   const { titre, organisateurs } = titreDe(nature, categorie, texte, fournisseur?.nom ?? null);
@@ -553,12 +609,21 @@ export function lireTexte(texte: string, aujourdhuiISO: string, espace: Espace =
   const debut = avec('debut')?.date ?? null;
   let fin = avec('fin')?.date ?? null;
   const limiteLue = avec('limite')?.date ?? null;
-  const engagement =
-    bas.match(/engagement\s*(?:de\s*)?(\d+)\s*mois/) ?? bas.match(/duree\s*(?:d'engagement\s*|initiale\s*|ferme\s*)?(?:de\s*)?(\d+)\s*mois/);
+  // « engagement de 24 mois », « durée ferme et irrévocable de douze (12) ans »
+  const duree =
+    bas.match(/engagement\s*(?:de\s*)?(\d+)\s*(mois|ans?)\b/) ??
+    bas.match(/duree\s*(?:d'engagement\s*|initiale\s*|ferme\s*(?:et irrevocable\s*)?)?(?:de\s*)?(?:[a-z-]+\s*)?\(?(\d+)\)?\s*(mois|ans?|annees?)\b/);
   const sansEngagement = /sans engagement/.test(bas);
-  if (!fin && debut && engagement) {
-    fin = ajouterMois(debut, +engagement[1]);
-    points.push(t("Fin d'engagement calculée : {n} mois après la date de début.", { n: engagement[1] }));
+  // Durée ferme, congé impossible avant le terme
+  const dureeFerme = /duree ferme|renonc\w* a (?:la faculte de )?donner (?:son )?conge/.test(bas);
+  if (!fin && debut && duree) {
+    const enMois = duree[2].startsWith('mois') ? +duree[1] : +duree[1] * 12;
+    fin = ajouterMois(debut, enMois);
+    points.push(
+      duree[2].startsWith('mois')
+        ? t("Fin d'engagement calculée : {n} mois après la date de début.", { n: duree[1] })
+        : t('Fin calculée : {n} an(s) après la date de début.', { n: +duree[1] }),
+    );
   }
   if (!fin && !limiteLue && dates.length && !sansEngagement) {
     // Une seule date non classée sur un contrat : on la prend pour l'échéance
@@ -569,23 +634,33 @@ export function lireTexte(texte: string, aujourdhuiISO: string, espace: Espace =
     }
   }
   const m = montantDe(bas);
+  const bail = categorie.startsWith('LOC-') || categorie === 'LOG-BAIL';
+  const parties = bail ? partiesDe(texte) : null;
   base.contrat = {
-    partenaire: fournisseur?.nom ?? null,
+    partenaire: fournisseur?.nom ?? parties?.bailleur ?? null,
     reference: referenceDe(texte),
     montant: m?.montant ?? null,
     periodicite: m?.periodicite ?? null,
     date_debut: debut ? versTexte(debut) : null,
     date_fin: fin ? versTexte(fin) : null,
     preavis_jours: preavisDe(bas),
-    reconduction_tacite: /tacite|reconduit\w* (?:automatiquement|tacitement)|renouvel\w* (?:automatiquement|tacitement)|reconduction/.test(bas)
+    reconduction_tacite: dureeFerme
+      ? false
+      : /tacite|reconduit\w* (?:automatiquement|tacitement)|renouvel\w* (?:automatiquement|tacitement)|reconduction/.test(bas)
       ? true
       : sansEngagement
         ? false
         : null,
     date_limite_resiliation: limiteLue ? versTexte(limiteLue) : null,
-    explication_resiliation: sansEngagement ? t('Contrat sans engagement : résiliable à tout moment.') : '',
+    explication_resiliation: sansEngagement
+      ? t('Contrat sans engagement : résiliable à tout moment.')
+      : dureeFerme && fin
+        ? t('Durée ferme : pas de congé possible avant le terme, le {date}.', { date: fin.toLocaleDateString(locale()) })
+        : '',
   };
-  if (!fournisseur) points.push(t('Fournisseur non reconnu : indiquez-le.'));
+  if (dureeFerme) points.push(t('Durée ferme, avec renonciation au congé : vérifiez la date de fin.'));
+  if (parties?.preneur) base.preneur = parties.preneur;
+  if (!fournisseur && !parties?.bailleur) points.push(t('Fournisseur non reconnu : indiquez-le.'));
   if (!m) points.push(t('Montant non trouvé.'));
   const complet = completerExtraction(base, aujourdhuiISO);
   const c = complet.contrat!;
@@ -624,7 +699,7 @@ export function completerExtraction(e: Extraction, aujourdhuiISO: string): Extra
     points.push(t("Échéance annuelle calculée à partir de la date d'effet."));
   }
   // Bail commercial : congé possible à la fin de chaque période de 3 ans depuis la prise d'effet
-  if (e.categorie === 'LOC-BAIL' && c.date_debut) {
+  if (e.categorie === 'LOC-BAIL' && c.date_debut && c.reconduction_tacite !== false) {
     let fin = new Date(`${c.date_debut.slice(0, 10)}T09:00:00`);
     do fin = ajouterMois(fin, 36);
     while (fin <= aujourdhui);
