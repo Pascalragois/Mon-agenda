@@ -6,6 +6,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { PastilleCategorie } from '@/components/ChoixCategorie';
 import { ZoneCapture } from '@/components/ZoneCapture';
 import { LogoSociete, SocieteSiGroupe } from '@/components/LogoSociete';
+import { ouvrirMenuEspace, useMenuEspaceUtile } from '@/components/MenuEspace';
 import { couleurs } from '@/components/theme';
 import { Carte, styles } from '@/components/ui';
 import { elementsAgenda, type ElementAgenda } from '@/lib/agenda';
@@ -133,6 +134,7 @@ export default function Accueil() {
   const bilan = bilanAnnee(contrats, alertes, maintenant);
   const courriels = useCourrielsRecus();
   const dossier = etatDossier(espaceActif, alertes, contrats, dossierSansObjet);
+  const menuUtile = useMenuEspaceUtile();
 
   useEffect(() => {
     if (!annonce) return;
@@ -146,19 +148,40 @@ export default function Accueil() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('Société : {nom}. Changer de société', { nom: societe ? societe.nom : t('Tout le groupe') })}
-          onPress={() => router.push('/societes')}
-          style={{ alignItems: 'center', gap: 8 }}
+          onPress={menuUtile ? ouvrirMenuEspace : () => router.push('/societes')}
+          style={({ pressed }) => ({ alignItems: 'center', gap: 8, opacity: pressed ? 0.7 : 1 })}
         >
           <LogoSociete societe={societe} taille={64} />
-          <Text style={{ fontSize: 26, fontWeight: '800', color: ESPACES.pro.couleur, textAlign: 'center', letterSpacing: -0.5 }}>
-            {societe ? societe.nom : t('Tout le groupe')}
-          </Text>
-          {societes.length > 1 && <Text style={{ fontSize: 13, color: couleurs.texteDoux }}>{t('Touchez pour changer de société')}</Text>}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Text style={{ fontSize: 26, fontWeight: '800', color: ESPACES.pro.couleur, textAlign: 'center', letterSpacing: -0.5 }}>
+              {societe ? societe.nom : t('Tout le groupe')}
+            </Text>
+            {menuUtile && <Ionicons name="chevron-down" size={22} color={ESPACES.pro.couleur} />}
+          </View>
+          {menuUtile && (
+            <Text style={{ fontSize: 13, color: couleurs.texteDoux }}>
+              {societes.length > 1 ? t('Touchez pour changer de société ou passer en Perso') : t('Touchez pour passer en Perso')}
+            </Text>
+          )}
         </Pressable>
       ) : (
-        <Text style={{ fontSize: 34, fontWeight: '800', color: ESPACES[espaceActif].couleur, textAlign: 'center', letterSpacing: -0.5 }}>
-          Reminder
-        </Text>
+        <View style={{ alignItems: 'center', gap: 8 }}>
+          <Text style={{ fontSize: 34, fontWeight: '800', color: ESPACES[espaceActif].couleur, textAlign: 'center', letterSpacing: -0.5 }}>
+            Reminder
+          </Text>
+          {menuUtile && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('Espace Perso. Passer à une société')}
+              onPress={ouvrirMenuEspace}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 16, backgroundColor: ESPACES.perso.couleur + '1A', opacity: pressed ? 0.7 : 1 })}
+            >
+              <Ionicons name="home-outline" size={15} color={ESPACES.perso.couleur} />
+              <Text style={{ fontWeight: '700', color: ESPACES.perso.couleur }}>{t('Perso')}</Text>
+              <Ionicons name="chevron-down" size={15} color={ESPACES.perso.couleur} />
+            </Pressable>
+          )}
+        </View>
       )}
       <ZoneCapture />
 

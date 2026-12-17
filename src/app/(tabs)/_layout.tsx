@@ -4,6 +4,7 @@ import { Tabs } from 'expo-router/js-tabs';
 import type { ColorValue } from 'react-native';
 
 import { BoutonSociete } from '@/components/LogoSociete';
+import { MenuEspace } from '@/components/MenuEspace';
 import { SelecteurEspace } from '@/components/SelecteurEspace';
 import { couleurs } from '@/components/theme';
 import { t } from '@/lib/i18n';
@@ -25,6 +26,7 @@ export default function TabsLayout() {
   if (!profil.typeCompte) return <Redirect href="/bienvenue" />;
   const teinte = ESPACES[espaceActif].couleur;
   return (
+    <>
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: teinte,
@@ -41,5 +43,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="contrats" options={{ title: t('Contrats'), tabBarIcon: icone('document-text-outline') }} />
       <Tabs.Screen name="profil" options={{ title: t('Profil'), tabBarIcon: icone('person-circle-outline') }} />
     </Tabs>
+    <MenuEspace />
+    </>
   );
 }

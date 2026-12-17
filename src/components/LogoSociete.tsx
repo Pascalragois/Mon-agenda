@@ -1,10 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
 import { Image, Pressable, Text, View } from 'react-native';
 
 import { t } from '@/lib/i18n';
 import { useStore } from '@/lib/store';
 import type { Societe } from '@/lib/types';
+import { ouvrirMenuEspace } from './MenuEspace';
 import { couleurs } from './theme';
 
 /** Initiales d'une société : « Nova Location » → NL, « Medimat » → ME. */
@@ -49,7 +49,7 @@ export function BoutonSociete() {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={t('Société : {nom}. Changer de société', { nom })}
-      onPress={() => router.push('/societes')}
+      onPress={ouvrirMenuEspace}
       style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: 210, opacity: pressed ? 0.7 : 1 })}
     >
       <LogoSociete societe={societe} taille={30} />
